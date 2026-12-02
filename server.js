@@ -139,6 +139,9 @@ async function activateUserVipInFirestore(uid, paymentId, paymentType = 'pix') {
 }
 
 const DEFAULT_CHANNEL_MEMBER_FEE_PERCENT = 20;
+const DEFAULT_USER_STORAGE_LIMIT_BYTES = 15 * 1024 * 1024 * 1024;
+const STORAGE_UPGRADE_EXTRA_BYTES = 15 * 1024 * 1024 * 1024;
+const STORAGE_UPGRADE_PRICE_BRL = 20.00;
 
 function normalizeChannelMemberFeePercent(raw) {
     if (raw === undefined || raw === null || raw === '') return DEFAULT_CHANNEL_MEMBER_FEE_PERCENT;
@@ -321,6 +324,92 @@ async function activateChannelMembershipInFirestore(channelOwnerUid, subscriberU
     } catch (e) {
         console.error('[CHANNEL MEMBER] Erro ao ativar membro no Firestore:', e);
         return { alreadyCredited: false, tier, error: e.message };
+    }
+}
+
+/**
+ * Libera +15 GB cumulativos de armazenamento na conta após pagamento Pix de R$ 20,00 (idempotente)
+ */
+async function activateUserStorageUpgradeInFirestore(uid, paymentId, amount = STORAGE_UPGRADE_PRICE_BRL) {
+    if (!uid || !paymentId) return { alreadyCredited: false, skipped: true };
+    const safeUid = String(uid);
+    const safePaymentId = String(paymentId);
+    const now = Date.now();
+    const resolvedAmount = Number(amount || STORAGE_UPGRADE_PRICE_BRL);
+
+    if (!db) {
+        return {
+            alreadyCredited: false,
+            addedBytes: STORAGE_UPGRADE_EXTRA_BYTES,
+            newBonusBytes: STORAGE_UPGRADE_EXTRA_BYTES,
+            newLimitBytes: DEFAULT_USER_STORAGE_LIMIT_BYTES + STORAGE_UPGRADE_EXTRA_BYTES
+        };
+    }
+
+    try {
+        const payRef = db.collection('storage_upgrade_payments').doc(safePaymentId);
+        const existingSnap = await payRef.get();
+        if (existingSnap.exists && existingSnap.data()?.credited === true) {
+            const existing = existingSnap.data() || {};
+            return {
+                alreadyCredited: true,
+                addedBytes: Number(existing.addedBytes || STORAGE_UPGRADE_EXTRA_BYTES),
+                newBonusBytes: Number(existing.newBonusBytes || STORAGE_UPGRADE_EXTRA_BYTES),
+                newLimitBytes: Number(existing.newLimitBytes || (DEFAULT_USER_STORAGE_LIMIT_BYTES + STORAGE_UPGRADE_EXTRA_BYTES))
+            };
+        }
+
+        const userRef = db.collection('users').doc(safeUid);
+        const userSnap = await userRef.get();
+        const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+        const prevBonus = Math.max(0, Number(userData.storageBonusBytes || 0));
+        const prevCount = Math.max(0, Number(userData.storageUpgradeCount || 0));
+        const newBonusBytes = prevBonus + STORAGE_UPGRADE_EXTRA_BYTES;
+        const newLimitBytes = DEFAULT_USER_STORAGE_LIMIT_BYTES + newBonusBytes;
+        const newUpgradeCount = prevCount + 1;
+
+        await payRef.set({
+            paymentId: safePaymentId,
+            uid: safeUid,
+            amount: resolvedAmount,
+            addedBytes: STORAGE_UPGRADE_EXTRA_BYTES,
+            newBonusBytes,
+            newLimitBytes,
+            upgradeCount: newUpgradeCount,
+            status: 'approved',
+            credited: true,
+            approvedAt: now
+        }, { merge: true });
+
+        await userRef.set({
+            storageBonusBytes: newBonusBytes,
+            storageLimitBytes: newLimitBytes,
+            storageUpgradeCount: newUpgradeCount,
+            lastStorageUpgradeAt: now,
+            lastStoragePaymentId: safePaymentId
+        }, { merge: true });
+
+        const totalLimitGb = Math.round(newLimitBytes / (1024 * 1024 * 1024));
+        await db.collection('notifications').add({
+            toUid: safeUid,
+            type: 'storage_upgrade',
+            title: 'Mais 15 GB Liberados! 💾',
+            message: `Seu pagamento Pix de R$ ${resolvedAmount.toFixed(2).replace('.', ',')} foi aprovado! Seu limite de armazenamento na VORTEX VIP agora é de ${totalLimitGb} GB.`,
+            read: false,
+            createdAt: now,
+            author: 'VORTEX VIP'
+        }).catch(() => {});
+
+        return {
+            alreadyCredited: false,
+            addedBytes: STORAGE_UPGRADE_EXTRA_BYTES,
+            newBonusBytes,
+            newLimitBytes,
+            upgradeCount: newUpgradeCount
+        };
+    } catch (e) {
+        console.error('[STORAGE UPGRADE] Erro ao ativar armazenamento extra no Firestore:', e);
+        return { alreadyCredited: false, error: e.message };
     }
 }
 
@@ -565,6 +654,12 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
                                 channelName: mpData.metadata?.channel_name || '',
                                 feePercent
                             });
+                        }
+                    } else if (mpData.metadata?.type === 'storage_upgrade') {
+                        const uid = mpData.metadata?.uid;
+                        const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || STORAGE_UPGRADE_PRICE_BRL);
+                        if (uid) {
+                            await activateUserStorageUpgradeInFirestore(uid, paymentId, amount);
                         }
                     } else {
                         const uid = mpData.metadata?.uid;
@@ -815,6 +910,147 @@ app.get('/api/channel-membership-payment-status/:id', async (req, res) => {
     } catch (err) {
         console.error('Erro ao consultar pagamento Seja Membro:', err);
         res.status(500).json({ error: 'Erro ao consultar pagamento Pix Seja Membro.' });
+    }
+});
+
+// 5d. Criação de Pagamento Pix para Expansão de Armazenamento (+15 GB por R$ 20,00)
+app.post('/api/create-storage-pix-payment', async (req, res) => {
+    try {
+        const { uid, name, cpf, email } = req.body || {};
+        if (!uid) {
+            return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
+        }
+
+        const cleanCpf = String(cpf || '').replace(/\D/g, '');
+        if (cleanCpf.length !== 11) {
+            return res.status(400).json({ error: 'CPF inválido. Informe os 11 dígitos.' });
+        }
+
+        const payerEmail = (email && String(email).includes('@')) ? String(email).trim() : 'cliente@vortex.vip';
+        const nameParts = String(name || 'Usuário VORTEX').trim().split(/\s+/);
+        const firstName = nameParts[0] || 'Usuário';
+        const lastName = nameParts.slice(1).join(' ') || 'VIP';
+
+        const host = req.get('host') || '';
+        const isPublicDomain = host && !host.includes('localhost') && !host.includes('127.0.0.1');
+
+        const paymentPayload = {
+            transaction_amount: STORAGE_UPGRADE_PRICE_BRL,
+            description: 'Expansão de Armazenamento +15 GB - VORTEX VIP',
+            payment_method_id: 'pix',
+            payer: {
+                email: payerEmail,
+                first_name: firstName,
+                last_name: lastName,
+                identification: {
+                    type: 'CPF',
+                    number: cleanCpf
+                }
+            },
+            ...(isPublicDomain ? { notification_url: `${req.protocol}://${host}/api/mercadopago-webhook` } : {}),
+            metadata: {
+                type: 'storage_upgrade',
+                uid: String(uid),
+                extra_bytes: STORAGE_UPGRADE_EXTRA_BYTES,
+                amount: STORAGE_UPGRADE_PRICE_BRL
+            }
+        };
+
+        const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': `${uid}_storage_${Date.now()}`
+            },
+            body: JSON.stringify(paymentPayload)
+        });
+
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            console.error('Erro Mercado Pago Pix Armazenamento:', mpData);
+            return res.status(mpRes.status).json({
+                error: mpData.message || 'Erro ao gerar Pix de expansão de armazenamento.',
+                details: mpData
+            });
+        }
+
+        const pointOfInteraction = mpData.point_of_interaction || {};
+        const transactionData = pointOfInteraction.transaction_data || {};
+
+        if (db && mpData.id) {
+            db.collection('storage_upgrade_payments').doc(String(mpData.id)).set({
+                paymentId: String(mpData.id),
+                uid: String(uid),
+                amount: STORAGE_UPGRADE_PRICE_BRL,
+                addedBytes: STORAGE_UPGRADE_EXTRA_BYTES,
+                status: mpData.status || 'pending',
+                credited: false,
+                createdAt: Date.now()
+            }, { merge: true }).catch(() => {});
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            amount: STORAGE_UPGRADE_PRICE_BRL,
+            extraBytes: STORAGE_UPGRADE_EXTRA_BYTES,
+            qr_code: transactionData.qr_code || '',
+            qr_code_base64: transactionData.qr_code_base64 || '',
+            ticket_url: transactionData.ticket_url || ''
+        });
+    } catch (err) {
+        console.error('Erro ao gerar Pix de Armazenamento:', err);
+        res.status(500).json({ error: 'Erro interno ao gerar pagamento Pix de armazenamento.' });
+    }
+});
+
+// 5e. Consulta de Status do Pix de Expansão de Armazenamento (+15 GB por R$ 20,00)
+app.get('/api/storage-payment-status/:id', async (req, res) => {
+    const paymentId = req.params.id;
+    if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
+
+    try {
+        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+            }
+        });
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            return res.status(mpRes.status).json(mpData);
+        }
+
+        let uid = mpData.metadata?.uid || '';
+        const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || STORAGE_UPGRADE_PRICE_BRL);
+
+        if (!uid && db) {
+            try {
+                const paySnap = await db.collection('storage_upgrade_payments').doc(String(paymentId)).get();
+                if (paySnap.exists) {
+                    uid = paySnap.data()?.uid || '';
+                }
+            } catch (_) {}
+        }
+
+        const isApproved = mpData.status === 'approved';
+        let actRes = null;
+        if (isApproved && uid) {
+            actRes = await activateUserStorageUpgradeInFirestore(uid, paymentId, amount);
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            status_detail: mpData.status_detail,
+            isApproved,
+            uid: uid || null,
+            addedBytes: actRes?.addedBytes || STORAGE_UPGRADE_EXTRA_BYTES,
+            newLimitBytes: actRes?.newLimitBytes || null
+        });
+    } catch (err) {
+        console.error('Erro ao verificar status do pagamento de armazenamento:', err);
+        res.status(500).json({ error: 'Erro ao consultar pagamento de armazenamento.' });
     }
 });
 

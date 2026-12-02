@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.350">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.350">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.350">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.350">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.361">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.361">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.361">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.361">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.350" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.350" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.350"></noscript>
+    <link rel="preload" href="style.css?v=1.0.361" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.361" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.361"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.350" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.361" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.350">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.350">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.361">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.361">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.350</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.361</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -1190,7 +1190,7 @@
                 <div class="story-ngl-card">
                     <div class="story-ngl-top">
                         <i data-lucide="help-circle" class="story-ngl-icon"></i>
-                        <span id="story-ngl-prompt" class="story-ngl-prompt">Mande uma mensagem anônima...</span>
+                        <span id="story-ngl-prompt" class="story-ngl-prompt">Pergunta anônima...</span>
                     </div>
                     <div class="story-ngl-badge"><i data-lucide="lock" style="width:11px; height:11px;"></i> 100% Anônimo</div>
                 </div>
@@ -1245,6 +1245,7 @@
                     <div class="reply-area">
                         <label for="story-reply-input" class="sr-only">Responder ao status</label>
                         <input type="text" id="story-reply-input" placeholder="Responder (máx 20 letras)..." maxlength="20" title="Responder ao status" aria-label="Responder ao status">
+                        <span id="story-reply-counter" class="story-reply-char-counter" style="display: none;">0/25</span>
                         <button id="send-reply-btn" class="icon-btn" aria-label="Enviar resposta" title="Enviar resposta">
                             <i data-lucide="send"></i>
                         </button>
@@ -2520,10 +2521,13 @@
                         <input type="checkbox" id="story-anonymous-toggle" class="custom-toggle">
                     </div>
                     <div id="story-anonymous-input-box" class="story-anonymous-input-box" style="display:none;">
-                        <label for="story-anonymous-prompt" class="story-anonymous-prompt-label">Texto da caixinha no Story:</label>
+                        <div class="story-anonymous-prompt-header">
+                            <label for="story-anonymous-prompt" class="story-anonymous-prompt-label">Texto da caixinha no Story:</label>
+                            <span id="story-anonymous-prompt-counter" class="story-anonymous-char-counter">0/25</span>
+                        </div>
                         <div class="story-anonymous-input-wrapper">
                             <i data-lucide="message-circle" class="story-anonymous-input-icon"></i>
-                            <input type="text" id="story-anonymous-prompt" class="story-anonymous-input" placeholder="Ex: Mande uma mensagem anônima..." maxlength="60">
+                            <input type="text" id="story-anonymous-prompt" class="story-anonymous-input" placeholder="Ex: Pergunta anônima... (máx. 25)" maxlength="25">
                         </div>
                         <small class="story-anonymous-hint">Seus seguidores poderão enviar perguntas secretas que chegam para você no chat de forma 100% anônima.</small>
                     </div>
@@ -2609,12 +2613,18 @@
             </div>
             <div class="settings-content">
                 <div class="setting-item">
-                    <label for="group-name-input" class="setting-info"><span>Nome do Grupo</span></label>
-                    <input type="text" id="group-name-input" placeholder="Ex: Projeto VORTEX">
+                    <div class="group-field-label-row">
+                        <label for="group-name-input" class="setting-info"><span>Nome do Grupo</span></label>
+                        <span id="group-name-counter" class="vortex-field-char-counter">0/15</span>
+                    </div>
+                    <input type="text" id="group-name-input" maxlength="15" placeholder="Ex: Projeto VORTEX">
                 </div>
                 <div class="setting-item">
-                    <label for="group-desc-input" class="setting-info"><span>Descrição</span></label>
-                    <input type="text" id="group-desc-input" placeholder="Finalidade do grupo">
+                    <div class="group-field-label-row">
+                        <label for="group-desc-input" class="setting-info"><span>Descrição</span></label>
+                        <span id="group-desc-counter" class="vortex-field-char-counter">0/160</span>
+                    </div>
+                    <input type="text" id="group-desc-input" maxlength="160" placeholder="Finalidade do grupo">
                 </div>
                 <div class="setting-item group-members-wrapper">
                     <label class="setting-info"><span>Adicionar Membros</span><small>Selecione dos seus contatos</small></label>
@@ -2641,12 +2651,18 @@
 
                 <div id="group-admin-fields" class="group-admin-fields">
                     <div class="setting-item">
-                        <label for="group-profile-name" class="setting-info"><span>Nome do grupo</span></label>
-                        <input type="text" id="group-profile-name" maxlength="60">
+                        <div class="group-field-label-row">
+                            <label for="group-profile-name" class="setting-info"><span>Nome do grupo</span></label>
+                            <span id="group-profile-name-counter" class="vortex-field-char-counter">0/15</span>
+                        </div>
+                        <input type="text" id="group-profile-name" maxlength="15">
                     </div>
                     <div class="setting-item">
-                        <label for="group-profile-description" class="setting-info"><span>Descrição</span></label>
-                        <input type="text" id="group-profile-description" maxlength="120">
+                        <div class="group-field-label-row">
+                            <label for="group-profile-description" class="setting-info"><span>Descrição</span></label>
+                            <span id="group-profile-desc-counter" class="vortex-field-char-counter">0/160</span>
+                        </div>
+                        <input type="text" id="group-profile-description" maxlength="160">
                     </div>
                     <button id="save-group-profile" class="danger-btn">Salvar alterações</button>
                     <button id="toggle-group-pause" class="group-action-btn" type="button" title="Pausar ou despausar grupo">Pausar grupo</button>
@@ -3068,6 +3084,21 @@
                     </div>
                     <button id="share-vortex-app-btn" type="button" class="danger-btn share-app-action-btn" title="Compartilhar Link do App">
                         <i data-lucide="share-2"></i> <span>Compartilhar</span>
+                    </button>
+                </div>
+
+                <div class="setting-item storage-quota-setting-item" id="storage-quota-setting-item">
+                    <div class="storage-quota-header-row">
+                        <span class="storage-cleaner-title"><i data-lucide="database" class="storage-cleaner-icon"></i> Armazenamento da Conta</span>
+                        <span id="storage-quota-limit-badge" class="storage-quota-limit-badge">15 GB</span>
+                    </div>
+                    <div id="storage-quota-usage-text" class="storage-quota-usage-text">0 MB de 15 GB usados (0%)</div>
+                    <div class="storage-quota-progress-track">
+                        <div id="storage-quota-progress-fill" class="storage-quota-progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <small id="storage-quota-status-desc" class="storage-quota-status-desc">Todos os usuários têm 15 GB gratuitos. Ao encher, pague R$ 20,00 para liberar +15 GB.</small>
+                    <button id="open-storage-upgrade-btn" type="button" class="danger-btn storage-upgrade-cta-btn">
+                        <i data-lucide="plus-circle"></i> <span>Liberar +15 GB • R$ 20,00</span>
                     </button>
                 </div>
 
@@ -4124,8 +4155,8 @@
 
             <div class="post-composer">
                 <div class="post-media-box">
-                    <input type="file" id="post-media-input" accept="image/*,video/*" multiple class="hidden-file-input" aria-label="Escolher fotos ou vídeo">
-                    <input type="file" id="post-add-image-input" accept="image/*" multiple class="hidden-file-input" aria-label="Adicionar mais imagens">
+                    <input type="file" id="post-media-input" accept=".jpg,.jpeg,.png,.webp,.mp4,.webm,image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple class="hidden-file-input" aria-label="Escolher fotos ou vídeo">
+                    <input type="file" id="post-add-image-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple class="hidden-file-input" aria-label="Adicionar mais imagens">
                     <label for="post-media-input" class="post-media-trigger">
                         <i data-lucide="image-plus"></i>
                         <span>Escolher fotos (até 5) ou vídeo</span>
@@ -4168,6 +4199,63 @@
                             </div>
                         </div>
                     </div>
+
+                    <div id="post-format-feedback" class="post-format-feedback" style="display: none;"></div>
+
+                    <div id="post-storage-quota-banner" class="post-storage-quota-banner" style="display: none;">
+                        <div class="post-storage-quota-banner-info">
+                            <i data-lucide="hard-drive"></i>
+                            <span id="post-storage-quota-banner-text">Seu armazenamento de 15 GB está cheio. Pague R$ 20,00 via Pix para liberar +15 GB.</span>
+                        </div>
+                        <button type="button" id="post-storage-upgrade-btn" class="post-storage-upgrade-btn">
+                            <i data-lucide="plus-circle"></i> Liberar +15 GB (R$ 20,00)
+                        </button>
+                    </div>
+
+                    <div id="post-format-guide-card" class="post-format-guide-card">
+                        <button type="button" id="post-format-guide-toggle" class="post-format-guide-toggle" aria-expanded="true">
+                            <span class="post-format-guide-toggle-left">
+                                <i data-lucide="file-check-2"></i>
+                                <span>Formatos Aceitos na VORTEX VIP</span>
+                            </span>
+                            <span class="post-format-guide-badge">Obrigatório</span>
+                        </button>
+                        <div id="post-format-guide-body" class="post-format-guide-body">
+                            <div id="post-format-guide-tabs" class="post-format-guide-tabs" role="group">
+                                <button type="button" class="post-format-guide-tab-btn active" data-format-tab="all">Todos</button>
+                                <button type="button" class="post-format-guide-tab-btn" data-format-tab="video">Vídeo</button>
+                                <button type="button" class="post-format-guide-tab-btn" data-format-tab="image">Imagem</button>
+                            </div>
+                            <div class="post-format-spec-grid">
+                                <div id="post-format-spec-video" class="post-format-spec-card">
+                                    <div class="post-format-spec-title">
+                                        <i data-lucide="video"></i>
+                                        <span>Vídeo (Em Pé / Vertical)</span>
+                                    </div>
+                                    <div class="post-format-spec-pills">
+                                        <span class="post-format-spec-pill">MP4</span>
+                                        <span class="post-format-spec-pill">WEBM</span>
+                                        <span class="post-format-spec-pill">Em pé (9:16)</span>
+                                    </div>
+                                    <p class="post-format-spec-desc">Obrigatório em pé (vertical): <strong>9:16</strong> (1080 × 1920 px). Vídeos horizontais ou quadrados são recusados.</p>
+                                </div>
+                                <div id="post-format-spec-image" class="post-format-spec-card">
+                                    <div class="post-format-spec-title">
+                                        <i data-lucide="image"></i>
+                                        <span>Imagem (Horizontal / Deitada)</span>
+                                    </div>
+                                    <div class="post-format-spec-pills">
+                                        <span class="post-format-spec-pill">JPG</span>
+                                        <span class="post-format-spec-pill">PNG</span>
+                                        <span class="post-format-spec-pill">WEBP</span>
+                                        <span class="post-format-spec-pill">Deitada (16:9)</span>
+                                    </div>
+                                    <p class="post-format-spec-desc">Obrigatória horizontal (deitada): <strong>16:9</strong> (1920 × 1080 px). Imagens em pé ou quadradas são recusadas.</p>
+                                </div>
+                            </div>
+                            <p class="post-format-guide-note">⚠️ A VORTEX VIP recusa automaticamente arquivos fora destes formatos ou proporções.</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="post-music-section">
@@ -4207,10 +4295,10 @@
 
                 <div class="post-title-wrap" id="post-title-wrap">
                     <div class="post-field-header-row">
-                        <label for="post-title-input" class="post-caption-label">Título do Post</label>
+                        <label for="post-title-input" class="post-caption-label">Título do Post <span class="post-required-mark">*</span></label>
                         <span id="post-title-char-count" class="post-char-counter">0/80</span>
                     </div>
-                    <input type="text" id="post-title-input" class="post-title-input" maxlength="80" placeholder="Digite o título do post..." autocomplete="off">
+                    <input type="text" id="post-title-input" class="post-title-input" maxlength="80" placeholder="Digite o título do post..." autocomplete="off" required>
                 </div>
 
                 <div class="post-channel-format-wrap" id="post-channel-format-wrap">
@@ -4252,10 +4340,10 @@
 
                 <div class="post-caption-wrap">
                     <div class="post-field-header-row">
-                        <label for="post-caption-input" class="post-caption-label">Legenda</label>
+                        <label for="post-caption-input" class="post-caption-label">Legenda <span class="post-required-mark">*</span></label>
                         <span id="post-caption-char-count" class="post-char-counter">0/500</span>
                     </div>
-                    <textarea id="post-caption-input" rows="4" maxlength="500" placeholder="Escreva algo incrível..."></textarea>
+                    <textarea id="post-caption-input" rows="4" maxlength="500" placeholder="Escreva algo incrível..." required></textarea>
                 </div>
 
                 <div class="post-hashtags-wrap" id="post-hashtags-wrap">
@@ -4264,6 +4352,7 @@
                         <span id="post-hashtags-count" class="post-hashtags-counter">0/3 #</span>
                     </div>
                     <input type="text" id="post-hashtags-input" class="post-hashtags-input" placeholder="Ex: #vortex #reels #vip (máximo 3 #)" autocomplete="off">
+                    <div id="post-hashtags-suggestions" class="post-hashtags-suggestions" style="display: none;"></div>
                     <div id="post-hashtags-chips" class="post-hashtags-chips"></div>
                     <small id="post-hashtags-limit-hint" class="post-hashtags-limit-hint" style="display: none;">
                         <i data-lucide="lock"></i>
@@ -4514,7 +4603,8 @@
                 <div id="comment-modal-list" class="comment-modal-list"></div>
                 <div id="comment-modal-member-emojis" class="comment-member-emojis-bar" role="group" style="display:none;" aria-label="Emojis animados exclusivos de Membro"></div>
                 <div class="comment-input-row">
-                    <input id="comment-modal-input" type="text" maxlength="220" placeholder="Escreva um comentário..." aria-label="Escreva um comentário">
+                    <input id="comment-modal-input" type="text" maxlength="250" placeholder="Escreva um comentário..." aria-label="Escreva um comentário">
+                    <span id="comment-modal-counter" class="post-comment-char-counter">0/250</span>
                     <button id="comment-modal-send" type="button" class="comment-send-btn">Enviar</button>
                 </div>
             </div>
@@ -4868,6 +4958,96 @@
                         <h3 class="vip-success-title">Selo VIP Ativado! ⭐</h3>
                         <p class="vip-success-msg">Seu pagamento de R$ 30,00 foi confirmado. Seu Selo de Verificado e acesso aos recursos VIP estão ativos pelos próximos 30 dias!</p>
                         <button type="button" id="close-vip-success-btn" class="danger-btn vip-pay-action-btn">Concluir</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Expansão de Armazenamento (+15 GB por R$ 20,00 via Pix) (v1.0.361) -->
+        <div id="storage-upgrade-modal" class="settings-panel vip-payment-modal storage-upgrade-modal" style="display: none;">
+            <div class="panel-header">
+                <div class="header-icon-btn" id="close-storage-upgrade-modal" title="Voltar" aria-label="Voltar" role="button" tabindex="0">
+                    <i data-lucide="arrow-left"></i>
+                </div>
+                <h2>Expandir Armazenamento • Pix</h2>
+            </div>
+
+            <div class="vip-payment-content">
+                <div class="vip-plan-card storage-plan-card">
+                    <div class="vip-plan-badge">
+                        <i data-lucide="database"></i> EXPANSÃO DE ARMAZENAMENTO
+                    </div>
+                    <div class="vip-plan-info">
+                        <h3>Pacote +15 GB Extras</h3>
+                        <p>Seu limite gratuito inicial é de 15 GB. Ao ficar cheio, pague a taxa única de R$ 20,00 para liberar mais 15 GB imediatos na sua conta.</p>
+                        <div id="storage-modal-usage-summary" class="storage-modal-usage-summary">Uso atual: 0 MB / 15 GB • Novo limite após pagamento: 30 GB</div>
+                        <div class="vip-price-tag">
+                            <span class="vip-price-currency">R$</span>
+                            <span class="vip-price-amount">20,00</span>
+                            <span class="vip-price-period">/ +15 GB</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="storage-payment-panel-pix" class="payment-subpanel active">
+                    <div id="storage-pix-step-form" class="pix-step-view">
+                        <p class="payment-instruction">Preencha seus dados para gerar o QR Code Pix de R$ 20,00 com liberação automática:</p>
+                        <div class="vip-form-group">
+                            <label for="storage-pix-payer-name">Nome Completo</label>
+                            <input type="text" id="storage-pix-payer-name" placeholder="Ex: João da Silva">
+                        </div>
+                        <div class="vip-form-group">
+                            <label for="storage-pix-payer-cpf">CPF do Pagador</label>
+                            <input type="text" id="storage-pix-payer-cpf" placeholder="000.000.000-00" maxlength="14">
+                        </div>
+                        <div class="vip-form-group">
+                            <label for="storage-pix-payer-email">E-mail para Comprovante</label>
+                            <input type="email" id="storage-pix-payer-email" placeholder="seu-email@exemplo.com">
+                        </div>
+                        <button type="button" id="generate-storage-pix-btn" class="danger-btn vip-pay-action-btn">
+                            <i data-lucide="qr-code"></i> Gerar Pix de R$ 20,00
+                        </button>
+                    </div>
+
+                    <div id="storage-pix-step-qrcode" class="pix-step-view" style="display: none;">
+                        <div class="pix-qr-container">
+                            <div class="pix-qr-box">
+                                <img id="storage-pix-qr-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="QR Code Pix Armazenamento" class="pix-qr-img" width="220" height="220" loading="lazy" decoding="async">
+                            </div>
+                            <div class="pix-status-badge">
+                                <span class="pix-pulse-dot"></span>
+                                <span id="storage-pix-status-text">Aguardando pagamento de R$ 20,00 via Pix...</span>
+                            </div>
+                        </div>
+
+                        <div class="pix-copy-section">
+                            <label for="storage-pix-copy-paste-input">Pix Copia e Cola:</label>
+                            <div class="pix-copy-row">
+                                <input type="text" id="storage-pix-copy-paste-input" readonly value="">
+                                <button type="button" id="copy-storage-pix-btn" class="danger-btn copy-pix-action-btn" title="Copiar código Pix">
+                                    <i data-lucide="copy" id="copy-storage-pix-icon"></i>
+                                    <span id="copy-storage-pix-text">Copiar</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pix-helper-text">
+                            <p>1. Abra o app do seu banco e escolha <strong>Pix</strong> &gt; <strong>Pagar com QR Code</strong> ou <strong>Copia e Cola</strong>.</p>
+                            <p>2. Assim que o pagamento de R$ 20,00 for aprovado, mais <strong>15 GB</strong> serão liberados automaticamente!</p>
+                        </div>
+
+                        <button type="button" id="storage-pix-back-form-btn" class="close-btn drawer-cancel-btn" style="margin-top: 15px;">Gerar Novo Código</button>
+                    </div>
+                </div>
+
+                <div id="storage-payment-success-view" class="payment-subpanel" style="display: none;">
+                    <div class="vip-success-box">
+                        <div class="vip-success-icon-wrap">
+                            <i data-lucide="hard-drive" class="vip-success-icon"></i>
+                        </div>
+                        <h3 id="storage-success-title" class="vip-success-title">+15 GB Liberados! 💾</h3>
+                        <p id="storage-success-msg" class="vip-success-msg">Seu pagamento de R$ 20,00 foi confirmado. Agora você já pode enviar novas fotos, vídeos e mídias normalmente!</p>
+                        <button type="button" id="close-storage-success-btn" class="danger-btn vip-pay-action-btn">Concluir</button>
                     </div>
                 </div>
             </div>
@@ -7639,15 +7819,42 @@
                             <div id="channel-customize-banner-preview" class="channel-customize-banner-preview">
                                 <span id="channel-customize-banner-placeholder">Sem banner configurado</span>
                             </div>
+                            <p id="channel-banner-format-hint" class="channel-banner-format-hint">Formato recomendado: <strong>2560 &times; 1440 px</strong> (16:9) &bull; Celular e Tablet: <strong>1546 &times; 423 px</strong> &bull; Notebook e PC: <strong>2560 &times; 423 px</strong></p>
                             <div class="channel-customize-banner-actions">
                                 <button type="button" id="channel-customize-banner-upload-btn" class="channel-pill-btn">
                                     <i data-lucide="upload"></i>
                                     <span>Adicionar / Alterar banner</span>
                                 </button>
+                                <button type="button" id="channel-banner-guide-toggle-btn" class="channel-pill-btn channel-banner-guide-toggle-btn" aria-expanded="false" title="Visualizar formato exato do banner por dispositivo">
+                                    <i data-lucide="monitor-smartphone"></i>
+                                    <span>Formato exato e prévia</span>
+                                </button>
                                 <button type="button" id="channel-customize-banner-remove-btn" class="channel-pill-btn channel-danger-pill" style="display:none;">
                                     <i data-lucide="trash-2"></i>
                                     <span>Remover</span>
                                 </button>
+                            </div>
+                            <div id="channel-banner-studio-panel" class="channel-banner-studio-panel" style="display:none;" role="region" aria-label="Prévia do banner por dispositivo">
+                                <div id="channel-banner-device-tabs" class="channel-banner-device-tabs" role="tablist" aria-label="Escolher dispositivo da prévia do banner">
+                                    <button type="button" class="channel-banner-device-tab active" data-banner-device="all" role="tab" aria-selected="true">Todas as áreas</button>
+                                    <button type="button" class="channel-banner-device-tab" data-banner-device="mobile" role="tab" aria-selected="false">Celular e Tablet</button>
+                                    <button type="button" class="channel-banner-device-tab" data-banner-device="desktop" role="tab" aria-selected="false">Notebook e PC</button>
+                                    <button type="button" class="channel-banner-device-tab" data-banner-device="tv" role="tab" aria-selected="false">TV e Console</button>
+                                </div>
+                                <div id="channel-banner-studio-stage" class="channel-banner-studio-stage is-mode-all" data-device="all">
+                                    <div id="channel-banner-stage-bg" class="channel-banner-stage-bg"></div>
+                                    <div class="channel-banner-zone channel-banner-zone-tv">
+                                        <span class="channel-banner-zone-tag">TV e Console &bull; 2560 &times; 1440</span>
+                                    </div>
+                                    <div class="channel-banner-zone channel-banner-zone-desktop">
+                                        <span class="channel-banner-zone-tag">Notebook e PC &bull; 2560 &times; 423</span>
+                                    </div>
+                                    <div class="channel-banner-zone channel-banner-zone-mobile">
+                                        <span class="channel-banner-zone-tag">Celular e Tablet &bull; 1546 &times; 423</span>
+                                    </div>
+                                </div>
+                                <div id="channel-banner-device-mockup" class="channel-banner-device-mockup"></div>
+                                <div id="channel-banner-spec-summary" class="channel-banner-spec-summary"></div>
                             </div>
                         </div>
 
@@ -7671,7 +7878,10 @@
                         </div>
 
                         <div class="channel-customize-section">
-                            <label for="channel-customize-bio-input" class="channel-modal-label">Descrição do Canal</label>
+                            <div class="channel-playlist-field-head">
+                                <label for="channel-customize-bio-input" class="channel-modal-label">Descrição do Canal</label>
+                                <span id="channel-customize-bio-counter" class="channel-playlist-counter">0/300</span>
+                            </div>
                             <textarea id="channel-customize-bio-input" class="channel-modal-textarea" rows="4" maxlength="300" placeholder="Conte ao público sobre seus vídeos e Reels..."></textarea>
                         </div>
 
@@ -7738,7 +7948,8 @@
             <div id="channel-community-scroll-body" class="channel-scroll-body channel-community-scroll-body">
                 <div class="channel-container channel-community-container">
                     <div id="channel-community-composer" class="channel-community-composer" style="display:none;">
-                        <textarea id="channel-community-input" class="channel-modal-textarea" rows="3" maxlength="300" placeholder="Publique um aviso, foto ou enquete rápida para sua comunidade..."></textarea>
+                        <textarea id="channel-community-input" class="channel-modal-textarea" rows="3" maxlength="500" placeholder="Publique um aviso, foto ou enquete rápida para sua comunidade..."></textarea>
+                        <div class="channel-community-char-meta"><span id="channel-community-input-counter" class="channel-community-char-counter">0/500</span></div>
                         <div id="channel-community-photo-preview-grid" class="channel-community-photo-preview-grid" style="display:none;"></div>
                         <div class="channel-community-composer-toolbar">
                             <input type="file" id="channel-community-photo-input" accept="image/*" multiple hidden>
@@ -7768,7 +7979,8 @@
                                 <button type="button" id="channel-community-poll-mode-text-btn" class="channel-community-poll-mode-btn active" data-poll-mode="text" aria-pressed="true">Texto (até 5)</button>
                                 <button type="button" id="channel-community-poll-mode-image-btn" class="channel-community-poll-mode-btn" data-poll-mode="image" aria-pressed="false">Com imagem (até 3)</button>
                             </div>
-                            <input type="text" id="channel-community-poll-question" class="channel-community-poll-input" maxlength="180" placeholder="Digite a pergunta da enquete..." aria-label="Pergunta da enquete">
+                            <input type="text" id="channel-community-poll-question" class="channel-community-poll-input" maxlength="130" placeholder="Digite a pergunta da enquete..." aria-label="Pergunta da enquete">
+                            <div class="channel-community-char-meta"><span id="channel-community-poll-question-counter" class="channel-community-char-counter">0/130</span></div>
                             <div id="channel-community-poll-options-list" class="channel-community-poll-options-list"></div>
                             <button type="button" id="channel-community-poll-add-option-btn" class="channel-community-poll-add-option-btn">
                                 <i data-lucide="plus"></i>
@@ -8155,6 +8367,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.350" defer></script>
+    <script type="module" src="script.js?v=1.0.361" defer></script>
 </body>
 </html>

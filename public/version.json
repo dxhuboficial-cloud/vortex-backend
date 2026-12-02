@@ -1,6 +1,6 @@
 {
-  "version": "1.0.350",
-  "build": 350,
+  "version": "1.0.361",
+  "build": 361,
   "releaseDate": "2026-12-02",
-  "notes": "Criação, renomeação (até 20 caracteres), descrição curta (até 120 caracteres) e capa personalizada para Playlists do Canal v1.0.350"
+  "notes": "Limite de armazenamento de 15 GB para todos os usuários e expansão +15 GB por R$ 20,00 via Pix (v1.0.361)"
 }

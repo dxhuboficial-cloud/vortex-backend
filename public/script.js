@@ -3472,7 +3472,7 @@ export function renderNotifications() {
         if (isSecurityAiNotif && !isAdmin) return false;
 
         if (currentNotifFilter === 'vip') return n.type === 'vip';
-        if (currentNotifFilter === 'warning') return !n.type || n.type === 'warning' || n.type === 'group_add' || n.type === 'group_promote' || n.type === 'withdrawal_paid' || n.type === 'business_approved' || /Saque Pix Pago/i.test(n.title || '') || /Conta Empresa Aprovada/i.test(n.title || '');
+        if (currentNotifFilter === 'warning') return !n.type || n.type === 'warning' || n.type === 'group_add' || n.type === 'group_promote' || n.type === 'withdrawal_paid' || n.type === 'channel_membership_payout' || n.type === 'business_approved' || /Saque Pix Pago/i.test(n.title || '') || /Repasse Pix/i.test(n.title || '') || /Conta Empresa Aprovada/i.test(n.title || '');
         if (currentNotifFilter === 'alert') return n.type === 'alert' || n.type === 'link_risk_warning' || n.type === 'business_blocked' || n.type === 'business_rejected' || /Acesso Bloqueado.*Conta Empresa/i.test(n.title || '') || /Conta Empresa Reprovada/i.test(n.title || '');
         return true;
     });
@@ -3513,6 +3513,13 @@ export function renderNotifications() {
         const isVip = type === 'vip';
         const isAlert = type === 'alert';
         const isWithdrawalPaid = type === 'withdrawal_paid' || /Saque Pix Pago/i.test(titleRaw) || /saque.*Ba[úu] Di[áa]rio.*pago/i.test(msgRaw);
+        const isPayoutRefunded = /estornado|recusad/i.test(titleRaw) || /recusad.*estorn|voltou ao seu saldo/i.test(msgRaw);
+        const isChannelPayoutPaid = !isPayoutRefunded && (
+            type === 'channel_membership_payout' ||
+            /Repasse Pix Enviado/i.test(titleRaw) ||
+            (/repasse/i.test(titleRaw) && /enviado|pago|conclu[íi]do/i.test(titleRaw)) ||
+            /saque.*Seja Membro.*enviado para a chave Pix/i.test(msgRaw)
+        );
         const isBusinessApproved = type === 'business_approved' || (type === 'business' && /aprovad/i.test(titleRaw)) || /Conta Empresa Aprovada/i.test(titleRaw) || /perfil empresarial está liberado/i.test(msgRaw);
         const isBusinessRejected = type === 'business_rejected' || (type === 'business' && /reprovad/i.test(titleRaw)) || /Conta Empresa Reprovada/i.test(titleRaw) || /solicitação de Conta Empresa foi reprovada/i.test(msgRaw);
         const isBusinessBlocked = type === 'business_blocked' || /Acesso Bloqueado.*Conta Empresa/i.test(titleRaw) || /não tem permissão e acesso à conta empresa/i.test(msgRaw);
@@ -3523,6 +3530,11 @@ export function renderNotifications() {
         const isLike = !isGroupPromote && !isStoryLike && (type === 'like_post' || type === 'like' || /curtiu|reagiu/i.test(titleRaw) || /curtiu a sua publica/i.test(msgRaw));
         const isComment = !isGroupPromote && (type === 'comment_post' || type === 'comment' || /comentou/i.test(titleRaw) || /comentou na sua publica/i.test(msgRaw));
         const isGroupAdd = !isGroupPromote && (type === 'group_add' || /adicionado a um grupo|adicionado ao grupo/i.test(titleRaw) || /adicionado ao grupo/i.test(msgRaw));
+        const isNewFollower = !isGroupPromote && (
+            type === 'new_follower' ||
+            /Novo seguidor/i.test(titleRaw) ||
+            /come[çc]ou a seguir voc[êe]/i.test(msgRaw)
+        );
         const isSecurityAdmin = (n.toUid === 'admin' || n.forAdmin || /Seguran[çc]a IA/i.test(titleRaw) || /algoritmo de den[úu]ncia/i.test(msgRaw) || /algoritmo de seguran[çc]a/i.test(msgRaw));
         const isLinkRisk = type === 'link_risk_warning' || n.hasJustificationAction || /taxa de risco enorme em links/i.test(msgRaw) || /taxa de risco enorme/i.test(titleRaw);
 
@@ -3558,6 +3570,12 @@ export function renderNotifications() {
             badgeText = 'PAGO 💸';
             iconHTML = `
                 <img src="icons/pix-wallet-paid.png?v=1.0.248" alt="Saque Pix Pago" class="notif-wallet-icon-img" width="28" height="28">
+            `;
+        } else if (isChannelPayoutPaid) {
+            typeClass = 'payout-sent';
+            badgeText = 'REPASSE 💸';
+            iconHTML = `
+                <img src="icons/payout-sent.png?v=1.0.357" alt="Repasse Pix Enviado" class="notif-payout-sent-img" width="30" height="30">
             `;
         } else if (isSecurityAdmin) {
             typeClass = isAlert ? 'alert' : 'warning';
@@ -3617,6 +3635,12 @@ export function renderNotifications() {
                     <path d="M10.5 3C5.8 3 2 6.13 2 10c0 1.78.8 3.4 2.13 4.64-.18.96-.68 2.1-1.35 2.86-.2.22-.04.58.26.55 1.48-.15 3.02-.68 4.12-1.35.99.2 2.04.3 3.14.3 4.7 0 8.5-3.13 8.5-7S15.2 3 10.5 3z" fill="currentColor"/>
                     <path d="M19.87 17.64C21.2 16.4 22 14.78 22 13c0-2.98-2.26-5.52-5.46-6.52.29.88.46 1.82.46 2.82 0 4.86-4.48 8.7-10.12 8.98 1.25 1.65 3.51 2.72 6.12 2.72.9 0 1.77-.1 2.58-.28.98.6 2.34 1.08 3.66 1.22.28.03.44-.31.25-.52-.6-.68-1.05-1.7-1.22-2.58z" fill="currentColor"/>
                 </svg>
+            `;
+        } else if (isNewFollower) {
+            typeClass = 'new-follower';
+            badgeText = 'SEGUIDOR';
+            iconHTML = `
+                <img src="icons/new-follower.png?v=1.0.356" alt="Novo seguidor" class="notif-new-follower-img" width="30" height="30">
             `;
         }
 
@@ -6818,6 +6842,9 @@ function updateProfileDOM() {
         }
     }
     checkVipSubscriptionLifecycle();
+    if (typeof renderUserStorageQuotaUI === 'function') {
+        renderUserStorageQuotaUI(currentProfile);
+    }
     if (typeof syncOpenChannelProfileIfMatches === 'function') {
         syncOpenChannelProfileIfMatches(currentUser?.uid);
     }
@@ -12970,6 +12997,9 @@ function closeStoryViewer() {
     document.getElementById('story-viewer')?.classList.remove('active', 'story-paused', 'story-holding');
     const replyInput = document.getElementById('story-reply-input');
     if (replyInput) replyInput.value = '';
+    if (typeof syncStoryReplyInputLimits === 'function') {
+        syncStoryReplyInputLimits(null);
+    }
     const previewIndicator = document.getElementById('story-preview-indicator');
     if (previewIndicator) previewIndicator.style.display = 'none';
     const storyAdBadge = document.getElementById('story-ad-badge');
@@ -13132,11 +13162,13 @@ async function displayCurrentStory() {
     const nglPrompt = document.getElementById('story-ngl-prompt');
     if (story.hasAnonymousQuestion) {
         if (nglContainer) nglContainer.style.display = 'flex';
-        if (nglPrompt) nglPrompt.textContent = story.anonymousQuestionPrompt || 'Mande uma mensagem anônima...';
+        const rawAnonPrompt = String(story.anonymousQuestionPrompt || '').trim();
+        if (nglPrompt) nglPrompt.textContent = (rawAnonPrompt || DEFAULT_STORY_ANONYMOUS_PROMPT).slice(0, MAX_STORY_ANONYMOUS_QUESTION_LENGTH);
         if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     } else {
         if (nglContainer) nglContainer.style.display = 'none';
     }
+    syncStoryReplyInputLimits(story);
 
     storyStartTime = Date.now();
     const customDurSec = Number(story.customDuration) || 15;
@@ -13373,7 +13405,7 @@ export function resumeCurrentStory() {
 
 function handleStoryPointerDown(e) {
     if (e && e.button && e.button !== 0) return;
-    if (e && e.target && e.target.closest && e.target.closest('#close-story, #download-story-btn, #report-story-btn, #delete-story-btn, #story-views-pill-btn, .story-emoji-btn, #send-reply-btn, #story-reply-input, #story-music-mute-btn, #story-preview-footer, #story-preview-back-btn, #story-preview-publish-now-btn, #story-link-cta-container, #story-link-cta-btn, .story-link-cta-btn, #story-ngl-container, .story-ngl-card')) {
+    if (e && e.target && e.target.closest && e.target.closest('#close-story, #download-story-btn, #report-story-btn, #delete-story-btn, #story-views-pill-btn, .story-emoji-btn, #send-reply-btn, #story-reply-input, #story-reply-counter, #story-music-mute-btn, #story-preview-footer, #story-preview-back-btn, #story-preview-publish-now-btn, #story-link-cta-container, #story-link-cta-btn, .story-link-cta-btn, #story-ngl-container, .story-ngl-card')) {
         return;
     }
 
@@ -13810,10 +13842,12 @@ async function sendStoryReply(text) {
     const story = activeStoryList[currentStoryIndex];
     if (!story) return;
 
-    const cleanText = text.trim().slice(0, 50);
+    const isAnon = Boolean(story.hasAnonymousQuestion);
+    const maxReplyLen = isAnon ? MAX_STORY_ANONYMOUS_QUESTION_LENGTH : MAX_STORY_REGULAR_REPLY_LENGTH;
+    const cleanText = String(text).trim().slice(0, maxReplyLen);
+    if (!cleanText) return;
     const storyRef = doc(db, 'stories', story.id);
 
-    const isAnon = Boolean(story.hasAnonymousQuestion);
     const fullName = (currentProfile.name || 'Contato') + (currentProfile.surname ? ' ' + currentProfile.surname : '');
     const username = currentProfile.username ? (currentProfile.username.startsWith('@') ? currentProfile.username : '@' + currentProfile.username) : '';
     const replyItem = {
@@ -13852,6 +13886,7 @@ async function sendStoryReply(text) {
         }
         const input = document.getElementById('story-reply-input');
         if (input) input.value = '';
+        syncStoryReplyInputLimits(story);
     } catch (err) {
         console.error("Erro ao enviar resposta do story:", err);
         showToast("Erro", "Não foi possível enviar a resposta.", "red");
@@ -14347,6 +14382,79 @@ export function updateStatusBusinessLinkVisibility(profile = currentProfile) {
     }
 }
 
+export const MAX_STORY_ANONYMOUS_QUESTION_LENGTH = 25;
+export const MAX_STORY_REGULAR_REPLY_LENGTH = 20;
+export const DEFAULT_STORY_ANONYMOUS_PROMPT = 'Pergunta anônima...';
+
+function applyCounterBadgeState(counterEl, len, maxLen, nearThreshold) {
+    if (!counterEl) return;
+    const text = `${len}/${maxLen}`;
+    counterEl.textContent = text;
+    counterEl.innerText = text;
+    if (counterEl.classList && typeof counterEl.classList.toggle === 'function') {
+        counterEl.classList.toggle('limit-near', len >= nearThreshold && len < maxLen);
+        counterEl.classList.toggle('limit-reached', len >= maxLen);
+    }
+}
+
+export function syncStoryAnonymousPromptCounter() {
+    const promptInput = document.getElementById('story-anonymous-prompt');
+    const promptCounter = document.getElementById('story-anonymous-prompt-counter');
+    if (promptInput) {
+        if (typeof promptInput.setAttribute === 'function') {
+            promptInput.setAttribute('maxlength', String(MAX_STORY_ANONYMOUS_QUESTION_LENGTH));
+        }
+        promptInput.maxLength = MAX_STORY_ANONYMOUS_QUESTION_LENGTH;
+        if (String(promptInput.value || '').length > MAX_STORY_ANONYMOUS_QUESTION_LENGTH) {
+            promptInput.value = String(promptInput.value).slice(0, MAX_STORY_ANONYMOUS_QUESTION_LENGTH);
+        }
+    }
+    const len = promptInput ? String(promptInput.value || '').length : 0;
+    applyCounterBadgeState(promptCounter, len, MAX_STORY_ANONYMOUS_QUESTION_LENGTH, 20);
+    return len;
+}
+
+export function syncStoryReplyInputLimits(storyOverride) {
+    const story = storyOverride !== undefined
+        ? storyOverride
+        : (Array.isArray(activeStoryList) ? activeStoryList[currentStoryIndex] : null);
+    const isAnon = Boolean(story && story.hasAnonymousQuestion);
+    const maxLen = isAnon ? MAX_STORY_ANONYMOUS_QUESTION_LENGTH : MAX_STORY_REGULAR_REPLY_LENGTH;
+
+    const replyInput = document.getElementById('story-reply-input');
+    const replyCounter = document.getElementById('story-reply-counter');
+
+    if (replyInput) {
+        if (typeof replyInput.setAttribute === 'function') {
+            replyInput.setAttribute('maxlength', String(maxLen));
+        }
+        replyInput.maxLength = maxLen;
+        replyInput.placeholder = isAnon
+            ? 'Pergunta anônima (máx. 25)... 🤫'
+            : 'Responder (máx 20 letras)...';
+        if (String(replyInput.value || '').length > maxLen) {
+            replyInput.value = String(replyInput.value).slice(0, maxLen);
+        }
+    }
+
+    const len = replyInput ? String(replyInput.value || '').length : 0;
+    if (replyCounter) {
+        if (isAnon) {
+            replyCounter.style.display = 'inline-flex';
+            applyCounterBadgeState(replyCounter, len, MAX_STORY_ANONYMOUS_QUESTION_LENGTH, 20);
+        } else {
+            replyCounter.style.display = 'none';
+            replyCounter.textContent = `0/${MAX_STORY_ANONYMOUS_QUESTION_LENGTH}`;
+            replyCounter.innerText = `0/${MAX_STORY_ANONYMOUS_QUESTION_LENGTH}`;
+            if (replyCounter.classList && typeof replyCounter.classList.remove === 'function') {
+                replyCounter.classList.remove('limit-near', 'limit-reached');
+            }
+        }
+    }
+
+    return { isAnon, maxLen, length: len };
+}
+
 export function initStoryCaptionAndLinkControls() {
     const captionInput = document.getElementById('status-caption-input');
     const captionCounter = document.getElementById('status-caption-counter');
@@ -14407,23 +14515,41 @@ export function initStoryCaptionAndLinkControls() {
         });
     }
 
-    // Perguntas Anônimas nos Stories (Estilo NGL / Caixa Secreta) (v1.0.172)
+    // Perguntas Anônimas nos Stories (Estilo NGL / Caixa Secreta) (v1.0.172) + Limite 25 caracteres (v1.0.354)
     const anonymousToggle = document.getElementById('story-anonymous-toggle');
     const anonymousBox = document.getElementById('story-anonymous-input-box');
-    if (anonymousToggle) {
+    const anonymousPromptInput = document.getElementById('story-anonymous-prompt');
+    if (anonymousToggle && !anonymousToggle.dataset?.boundAnonToggle) {
+        if (anonymousToggle.dataset) anonymousToggle.dataset.boundAnonToggle = 'true';
         anonymousToggle.addEventListener('change', () => {
             if (anonymousBox) anonymousBox.style.display = anonymousToggle.checked ? 'flex' : 'none';
+            syncStoryAnonymousPromptCounter();
         });
+    }
+    if (anonymousPromptInput && !anonymousPromptInput.dataset?.boundAnonPrompt) {
+        if (anonymousPromptInput.dataset) anonymousPromptInput.dataset.boundAnonPrompt = 'true';
+        anonymousPromptInput.addEventListener('input', syncStoryAnonymousPromptCounter);
+        anonymousPromptInput.addEventListener('change', syncStoryAnonymousPromptCounter);
+    }
+    syncStoryAnonymousPromptCounter();
+
+    const storyReplyInput = document.getElementById('story-reply-input');
+    if (storyReplyInput && !storyReplyInput.dataset?.boundStoryReplyLimit) {
+        if (storyReplyInput.dataset) storyReplyInput.dataset.boundStoryReplyLimit = 'true';
+        const syncReplyFromEvent = () => syncStoryReplyInputLimits();
+        storyReplyInput.addEventListener('input', syncReplyFromEvent);
+        storyReplyInput.addEventListener('change', syncReplyFromEvent);
     }
 
     const nglContainer = document.getElementById('story-ngl-container');
     if (nglContainer) {
         nglContainer.addEventListener('click', (e) => {
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            syncStoryReplyInputLimits();
             const replyInput = document.getElementById('story-reply-input');
             if (replyInput) {
                 replyInput.focus();
-                replyInput.placeholder = 'Digite sua mensagem anônima... 🤫';
+                replyInput.placeholder = 'Pergunta anônima (máx. 25)... 🤫';
             }
         });
         nglContainer.addEventListener('pointerdown', (e) => {
@@ -14822,6 +14948,7 @@ function openStatusCreator() {
         captionCounter.classList.toggle('limit-near', captionInput.value.length >= 75 && captionInput.value.length < 90);
         captionCounter.classList.toggle('limit-reached', captionInput.value.length >= 90);
     }
+    syncStoryAnonymousPromptCounter();
     document.getElementById('post-status-overlay')?.classList.add('active');
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
@@ -16000,6 +16127,13 @@ function openStoryPreview() {
         ? rawStoryCat
         : null;
 
+    const anonymousToggle = document.getElementById('story-anonymous-toggle');
+    const hasAnonymousPreview = Boolean(anonymousToggle && anonymousToggle.checked);
+    const anonymousPromptInputPreview = document.getElementById('story-anonymous-prompt');
+    const anonymousPromptPreview = hasAnonymousPreview
+        ? (String(anonymousPromptInputPreview?.value || '').trim().slice(0, MAX_STORY_ANONYMOUS_QUESTION_LENGTH) || DEFAULT_STORY_ANONYMOUS_PROMPT)
+        : '';
+
     const previewStory = {
         id: 'preview-' + Date.now(),
         isPreview: true,
@@ -16008,6 +16142,8 @@ function openStoryPreview() {
         storyCategory: validStoryCat,
         personalCategory: validStoryCat,
         category: validStoryCat,
+        hasAnonymousQuestion: hasAnonymousPreview,
+        anonymousQuestionPrompt: anonymousPromptPreview,
         type: isVideo ? 'video' : 'image',
         src: pendingStatusFileSrc,
         isTrimmed: !!(pendingStatusMediaInfo && pendingStatusMediaInfo.isTrimmed) || !!pendingStatusFile.isTrimmed,
@@ -16207,7 +16343,9 @@ document.getElementById('publish-status-btn')?.addEventListener('click', async (
             const anonymousToggle = document.getElementById('story-anonymous-toggle');
             const hasAnonymous = Boolean(anonymousToggle && anonymousToggle.checked);
             const anonymousPromptInput = document.getElementById('story-anonymous-prompt');
-            const anonymousPrompt = hasAnonymous ? (anonymousPromptInput?.value?.trim() || 'Mande uma mensagem anônima...') : '';
+            const anonymousPrompt = hasAnonymous
+                ? (String(anonymousPromptInput?.value || '').trim().slice(0, MAX_STORY_ANONYMOUS_QUESTION_LENGTH) || DEFAULT_STORY_ANONYMOUS_PROMPT)
+                : '';
 
             // Validação de Programação de Story (v1.0.199)
             const storySchedToggle = document.getElementById('story-schedule-toggle');
@@ -16328,11 +16466,29 @@ document.getElementById('publish-status-btn')?.addEventListener('click', async (
                 storyData.aiRecommendationScore = adRecScore.aiScore;
             }
 
+            const incomingStoryBytes = (typeof estimateMediaPayloadBytes === 'function'
+                ? estimateMediaPayloadBytes(mediaSrc, pendingStatusFile?.size || 0) + estimateMediaPayloadBytes(localAudioPayload)
+                : 0);
+            if (typeof checkUserStorageQuotaForUpload === 'function') {
+                const storyStorageCheck = checkUserStorageQuotaForUpload(incomingStoryBytes, currentProfile);
+                if (!storyStorageCheck.allowed) {
+                    handleStorageQuotaExceeded(storyStorageCheck);
+                    return;
+                }
+            }
+            if (incomingStoryBytes > 0) {
+                storyData.storageBytes = incomingStoryBytes;
+            }
+
             const storyDocRef = await saveMediaWithChunks('stories', storyData, 'src', mediaSrc);
 
             if (localAudioPayload && storyDocRef && storyDocRef.id) {
                 await saveMediaWithChunks('story_audio', { storyId: storyDocRef.id }, 'audioData', localAudioPayload, storyDocRef.id);
                 mediaChunkCache.set(`story_audio_${storyDocRef.id}`, localAudioPayload);
+            }
+
+            if (incomingStoryBytes > 0 && typeof recordUserStorageUsageDelta === 'function') {
+                await recordUserStorageUsageDelta(incomingStoryBytes);
             }
 
             if (isStoryScheduled) {
@@ -16373,6 +16529,7 @@ document.getElementById('publish-status-btn')?.addEventListener('click', async (
             const anonymousBox = document.getElementById('story-anonymous-input-box');
             if (anonymousBox) anonymousBox.style.display = 'none';
             if (anonymousPromptInput) anonymousPromptInput.value = '';
+            syncStoryAnonymousPromptCounter();
             resetStoryPersonalCategory();
             if (composerPreviewAudio) {
                 try { composerPreviewAudio.pause(); } catch(e) {}
@@ -17792,6 +17949,7 @@ async function openGroupProfile(group) {
     if (count) count.innerText = `${(managedGroup.members || []).length} membros`;
     if (nameInput) nameInput.value = managedGroup.name || '';
     if (descriptionInput) descriptionInput.value = managedGroup.description || '';
+    if (typeof syncGroupProfileCounters === 'function') syncGroupProfileCounters();
 
     // Mostrar descrição para todos os membros (somente leitura)
     const descView = document.getElementById('group-profile-desc-view');
@@ -24906,7 +25064,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.350';
+export const CURRENT_APP_VERSION = '1.0.361';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -25654,6 +25812,204 @@ export async function cleanStorageCache() {
     return { success: true, cachesPurged, keysRemoved };
 }
 document.getElementById('clean-storage-btn')?.addEventListener('click', cleanStorageCache);
+
+// Sistema de Limite de Armazenamento de 15 GB para todos os usuários + Expansão +15 GB por R$ 20,00 (v1.0.361)
+export const DEFAULT_USER_STORAGE_LIMIT_BYTES = 15 * 1024 * 1024 * 1024; // 15 GB
+export const STORAGE_UPGRADE_EXTRA_BYTES = 15 * 1024 * 1024 * 1024; // +15 GB por pagamento
+export const STORAGE_UPGRADE_PRICE_BRL = 20.00;
+
+export function formatStorageBytes(bytes) {
+    const safeBytes = Math.max(0, Number(bytes || 0));
+    if (!Number.isFinite(safeBytes) || safeBytes === 0) return '0 MB';
+    const gb = safeBytes / (1024 * 1024 * 1024);
+    if (gb >= 1) {
+        const rounded = Math.round(gb * 100) / 100;
+        const formatted = Number.isInteger(rounded)
+            ? String(rounded)
+            : rounded.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+        return `${formatted} GB`;
+    }
+    const mb = safeBytes / (1024 * 1024);
+    if (mb >= 1) {
+        const rounded = Math.round(mb * 10) / 10;
+        const formatted = Number.isInteger(rounded)
+            ? String(rounded)
+            : rounded.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+        return `${formatted} MB`;
+    }
+    const kb = safeBytes / 1024;
+    if (kb >= 1) {
+        return `${Math.round(kb)} KB`;
+    }
+    return `${Math.round(safeBytes)} B`;
+}
+
+export function estimateMediaPayloadBytes(payload, fallbackSize = 0) {
+    const explicitSize = Number(fallbackSize || 0);
+    if (Number.isFinite(explicitSize) && explicitSize > 0) {
+        return Math.round(explicitSize);
+    }
+    if (!payload) return 0;
+    if (typeof payload === 'object') {
+        if (typeof payload.size === 'number' && payload.size > 0) return Math.round(payload.size);
+        const nested = payload.dataUrl || payload.previewUrl || payload.src || payload.url || '';
+        if (nested) return estimateMediaPayloadBytes(nested, 0);
+        return 0;
+    }
+    const str = String(payload);
+    if (!str) return 0;
+    if (str.startsWith('data:')) {
+        const commaIdx = str.indexOf(',');
+        const body = commaIdx >= 0 ? str.slice(commaIdx + 1) : str;
+        return Math.max(1, Math.ceil(body.length * 0.75));
+    }
+    return str.length;
+}
+
+export function getUserStorageQuotaState(profile = currentProfile) {
+    const p = profile && typeof profile === 'object' ? profile : {};
+    const usedBytes = Math.max(0, Number(p.storageUsedBytes || 0));
+    const bonusBytes = Math.max(0, Number(p.storageBonusBytes || 0));
+    const baseLimitBytes = DEFAULT_USER_STORAGE_LIMIT_BYTES;
+    const limitBytes = Math.max(baseLimitBytes + bonusBytes, Number(p.storageLimitBytes || 0));
+    const remainingBytes = Math.max(0, limitBytes - usedBytes);
+    const percentUsed = limitBytes > 0 ? Math.min(100, Number(((usedBytes / limitBytes) * 100).toFixed(1))) : 100;
+    const isFull = usedBytes >= limitBytes;
+    const isNearFull = !isFull && percentUsed >= 85;
+    const upgradeCount = Math.max(0, Number(p.storageUpgradeCount || 0));
+    return {
+        usedBytes,
+        bonusBytes,
+        baseLimitBytes,
+        limitBytes,
+        remainingBytes,
+        percentUsed,
+        isFull,
+        isNearFull,
+        upgradeCount,
+        upgradePriceBrl: STORAGE_UPGRADE_PRICE_BRL,
+        upgradeExtraBytes: STORAGE_UPGRADE_EXTRA_BYTES
+    };
+}
+
+export function checkUserStorageQuotaForUpload(incomingBytes = 0, profile = currentProfile) {
+    const state = getUserStorageQuotaState(profile);
+    const safeIncoming = Math.max(0, Number(incomingBytes || 0));
+    const projectedBytes = state.usedBytes + safeIncoming;
+    const allowed = !state.isFull && projectedBytes <= state.limitBytes;
+    const priceFormatted = STORAGE_UPGRADE_PRICE_BRL.toFixed(2).replace('.', ',');
+    const extraFormatted = formatStorageBytes(STORAGE_UPGRADE_EXTRA_BYTES);
+    const reason = allowed
+        ? ''
+        : `Seu armazenamento de ${formatStorageBytes(state.limitBytes)} está cheio! Pague a taxa de R$ ${priceFormatted} via Pix para liberar +${extraFormatted} extras.`;
+    return {
+        allowed,
+        reason,
+        state,
+        incomingBytes: safeIncoming,
+        projectedBytes
+    };
+}
+
+export function renderUserStorageQuotaUI(profile = currentProfile) {
+    const state = getUserStorageQuotaState(profile);
+    const usedStr = formatStorageBytes(state.usedBytes);
+    const limitStr = formatStorageBytes(state.limitBytes);
+    const extraStr = formatStorageBytes(state.upgradeExtraBytes);
+    const nextLimitStr = formatStorageBytes(state.limitBytes + state.upgradeExtraBytes);
+    const priceStr = state.upgradePriceBrl.toFixed(2).replace('.', ',');
+
+    const settingCard = document.getElementById('storage-quota-setting-item');
+    const limitBadge = document.getElementById('storage-quota-limit-badge');
+    const usageText = document.getElementById('storage-quota-usage-text');
+    const progressFill = document.getElementById('storage-quota-progress-fill');
+    const statusDesc = document.getElementById('storage-quota-status-desc');
+    const upgradeBtn = document.getElementById('open-storage-upgrade-btn');
+
+    if (settingCard) {
+        settingCard.classList.toggle('is-full', state.isFull);
+        settingCard.classList.toggle('is-warning', state.isNearFull);
+    }
+    if (limitBadge) {
+        limitBadge.textContent = limitStr;
+    }
+    if (usageText) {
+        usageText.textContent = `${usedStr} de ${limitStr} usados (${state.percentUsed}%)`;
+    }
+    if (progressFill) {
+        progressFill.style.width = `${state.percentUsed}%`;
+        progressFill.classList.toggle('is-full', state.isFull);
+        progressFill.classList.toggle('is-warning', state.isNearFull);
+    }
+    if (statusDesc) {
+        if (state.isFull) {
+            statusDesc.textContent = `Armazenamento cheio! Pague a taxa de R$ ${priceStr} via Pix para liberar +${extraStr} e continuar enviando mídias.`;
+        } else if (state.isNearFull) {
+            statusDesc.textContent = `Quase cheio (${state.percentUsed}%). Libere +${extraStr} extras por R$ ${priceStr} antes de atingir o limite.`;
+        } else if (state.bonusBytes > 0) {
+            statusDesc.textContent = `Você possui ${limitStr} (15 GB iniciais + ${formatStorageBytes(state.bonusBytes)} liberados).`;
+        } else {
+            statusDesc.textContent = `Todos os usuários têm 15 GB gratuitos. Ao encher, pague R$ ${priceStr} para liberar +${extraStr}.`;
+        }
+    }
+    if (upgradeBtn) {
+        upgradeBtn.innerHTML = `<i data-lucide="plus-circle"></i> <span>Liberar +${extraStr} • R$ ${priceStr}</span>`;
+    }
+
+    const postBanner = document.getElementById('post-storage-quota-banner');
+    const postBannerText = document.getElementById('post-storage-quota-banner-text');
+    if (postBanner && postBannerText) {
+        if (state.isFull || state.isNearFull) {
+            postBanner.style.display = 'flex';
+            postBanner.classList.toggle('is-full', state.isFull);
+            postBanner.classList.toggle('is-warning', state.isNearFull);
+            postBannerText.textContent = state.isFull
+                ? `Seu armazenamento de ${limitStr} está cheio! Pague R$ ${priceStr} via Pix para liberar +${extraStr} e postar novamente.`
+                : `Atenção: você já usou ${usedStr} de ${limitStr} (${state.percentUsed}%). Libere +${extraStr} por R$ ${priceStr} quando precisar.`;
+        } else {
+            postBanner.style.display = 'none';
+            postBanner.classList.remove('is-full', 'is-warning');
+        }
+    }
+
+    const modalSummary = document.getElementById('storage-modal-usage-summary');
+    if (modalSummary) {
+        modalSummary.textContent = `Uso atual: ${usedStr} / ${limitStr} • Novo limite após pagamento: ${nextLimitStr}`;
+    }
+
+    return state;
+}
+
+export function handleStorageQuotaExceeded(checkResult, options = {}) {
+    const state = checkResult?.state || getUserStorageQuotaState(currentProfile);
+    const msg = checkResult?.reason || `Seu armazenamento de ${formatStorageBytes(state.limitBytes)} está cheio! Pague a taxa de R$ 20,00 via Pix para liberar +15 GB extras.`;
+    showToast('Armazenamento Cheio 💾', msg, 'red');
+    renderUserStorageQuotaUI(currentProfile);
+    if (options.openModal !== false && typeof openStorageUpgradeModal === 'function') {
+        openStorageUpgradeModal();
+    }
+    return false;
+}
+
+export async function recordUserStorageUsageDelta(deltaBytes) {
+    const delta = Math.round(Number(deltaBytes || 0));
+    if (!Number.isFinite(delta) || delta === 0) return getUserStorageQuotaState(currentProfile).usedBytes;
+    if (!currentProfile) currentProfile = {};
+    const prev = Math.max(0, Number(currentProfile.storageUsedBytes || 0));
+    const nextUsed = Math.max(0, prev + delta);
+    currentProfile.storageUsedBytes = nextUsed;
+    renderUserStorageQuotaUI(currentProfile);
+
+    if (currentUser && currentUser.uid) {
+        try {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                storageUsedBytes: nextUsed,
+                storageUpdatedAt: Date.now()
+            }, { merge: true });
+        } catch (_) {}
+    }
+    return nextUsed;
+}
 
 // Listener de toque e clique no Selo de Administrador ou Empresa VORTEX VIP (💥Admin⚡ ou ⚔️ Empresa Verificada ⚡)
 document.addEventListener('click', (e) => {
@@ -29034,6 +29390,18 @@ async function sendChatMessage(type = 'text', payload = {}) {
         const uniqueMsgId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_${currentUser.uid.substring(0, 5)}`;
         msgData.clientMsgId = uniqueMsgId;
 
+        const incomingChatMediaBytes = msgData.fileData
+            ? estimateMediaPayloadBytes(msgData.fileData, Number(payload?.fileSize || 0))
+            : 0;
+        if (incomingChatMediaBytes > 0) {
+            const chatStorageCheck = checkUserStorageQuotaForUpload(incomingChatMediaBytes, currentProfile);
+            if (!chatStorageCheck.allowed) {
+                handleStorageQuotaExceeded(chatStorageCheck);
+                return null;
+            }
+            msgData.storageBytes = incomingChatMediaBytes;
+        }
+
         let messageRef;
         if (msgData.fileData && msgData.fileData.length > MAX_DIRECT_PAYLOAD_CHARS) {
             messageRef = await saveMediaWithChunks(`chats/${chatId}/messages`, msgData, 'fileData', msgData.fileData, uniqueMsgId);
@@ -29041,6 +29409,9 @@ async function sendChatMessage(type = 'text', payload = {}) {
             const targetDocRef = doc(db, 'chats', chatId, 'messages', uniqueMsgId);
             await setDoc(targetDocRef, msgData);
             messageRef = targetDocRef;
+        }
+        if (incomingChatMediaBytes > 0) {
+            recordUserStorageUsageDelta(incomingChatMediaBytes).catch(() => {});
         }
         playSound(replySendSound);
         return messageRef;
@@ -35058,7 +35429,10 @@ function resetPostComposer() {
     if (postMediaInput) postMediaInput.value = '';
     if (postPreview) postPreview.innerHTML = '';
     if (postPreviewBox) postPreviewBox.classList.add('hidden');
-    if (postCaptionInput) postCaptionInput.value = '';
+    if (postCaptionInput) {
+        postCaptionInput.value = '';
+        postCaptionInput.classList?.remove('post-field-invalid');
+    }
     const postCaptionCounter = document.getElementById('post-caption-char-count');
     if (postCaptionCounter) {
         postCaptionCounter.innerText = '0/500';
@@ -35066,7 +35440,10 @@ function resetPostComposer() {
     }
 
     const postTitleInp = document.getElementById('post-title-input');
-    if (postTitleInp) postTitleInp.value = '';
+    if (postTitleInp) {
+        postTitleInp.value = '';
+        postTitleInp.classList?.remove('post-field-invalid');
+    }
     const postTitleCounter = document.getElementById('post-title-char-count');
     if (postTitleCounter) postTitleCounter.innerText = '0/80';
 
@@ -35082,8 +35459,15 @@ function resetPostComposer() {
     }
     const postHashtagsChips = document.getElementById('post-hashtags-chips');
     if (postHashtagsChips) postHashtagsChips.innerHTML = '';
+    const postHashtagsSuggestions = document.getElementById('post-hashtags-suggestions');
+    if (postHashtagsSuggestions) {
+        postHashtagsSuggestions.innerHTML = '';
+        postHashtagsSuggestions.style.display = 'none';
+    }
     const postHashtagsHint = document.getElementById('post-hashtags-limit-hint');
     if (postHashtagsHint) postHashtagsHint.style.display = 'none';
+    if (typeof showPostMediaFormatFeedback === 'function') showPostMediaFormatFeedback('clear');
+    if (typeof syncPostFormatGuideUI === 'function') syncPostFormatGuideUI('all');
 
     const personalCatSelect = document.getElementById('post-personal-category-select');
     if (personalCatSelect) personalCatSelect.value = '';
@@ -35178,9 +35562,15 @@ export async function deletePost(postId) {
         if (currentFeedMusicPostId && String(currentFeedMusicPostId) === String(postId) && typeof stopFeedPostMusic === 'function') {
             stopFeedPostMusic();
         }
-        const postToDelete = Array.isArray(cachedFeedPosts)
+        let postToDelete = Array.isArray(cachedFeedPosts)
             ? cachedFeedPosts.find(p => p && String(p.id) === String(postId))
             : null;
+        if (!postToDelete) {
+            try {
+                const snap = await getDoc(doc(db, 'posts', postId));
+                if (snap && snap.exists()) postToDelete = snap.data();
+            } catch (_) {}
+        }
         await deleteDoc(doc(db, 'posts', postId));
         getDocs(collection(db, 'posts', postId, 'chunks')).then(snap => {
             if (snap && snap.docs) snap.docs.forEach(d => deleteDoc(d.ref).catch(() => {}));
@@ -35207,6 +35597,13 @@ export async function deletePost(postId) {
         mediaChunkCache.delete(`post_audio_${postId}`);
         if (Array.isArray(cachedFeedPosts)) {
             cachedFeedPosts = cachedFeedPosts.filter(p => p && String(p.id) !== String(postId));
+        }
+        if (currentUser && postToDelete && postToDelete.authorUid === currentUser.uid) {
+            const reclaimedBytes = Number(postToDelete.storageBytes || 0)
+                || estimateMediaPayloadBytes(postToDelete.mediaData || '', 0);
+            if (reclaimedBytes > 0) {
+                await recordUserStorageUsageDelta(-reclaimedBytes);
+            }
         }
         showToast('Post excluído', 'A publicação foi removida com sucesso.', 'green');
         return true;
@@ -35456,6 +35853,68 @@ export async function deletePostComment(postId, commentIndexOrId) {
     }
 }
 
+export const MAX_GROUP_NAME_LENGTH = 15;
+export const MAX_GROUP_DESCRIPTION_LENGTH = 160;
+export const MAX_POST_COMMENT_LENGTH = 250;
+
+function clampFieldAndSyncCounter(inputEl, counterEl, maxLen, nearThreshold) {
+    if (inputEl) {
+        if (typeof inputEl.setAttribute === 'function') {
+            inputEl.setAttribute('maxlength', String(maxLen));
+        }
+        inputEl.maxLength = maxLen;
+        if (String(inputEl.value || '').length > maxLen) {
+            inputEl.value = String(inputEl.value).slice(0, maxLen);
+        }
+    }
+    const len = inputEl ? String(inputEl.value || '').length : 0;
+    applyCounterBadgeState(counterEl, len, maxLen, nearThreshold);
+    return len;
+}
+
+export function syncGroupCreateCounters() {
+    const nameInput = document.getElementById('group-name-input');
+    const nameCounter = document.getElementById('group-name-counter');
+    const descInput = document.getElementById('group-desc-input');
+    const descCounter = document.getElementById('group-desc-counter');
+    return {
+        nameLength: clampFieldAndSyncCounter(nameInput, nameCounter, MAX_GROUP_NAME_LENGTH, 12),
+        descLength: clampFieldAndSyncCounter(descInput, descCounter, MAX_GROUP_DESCRIPTION_LENGTH, 135)
+    };
+}
+
+export function syncGroupProfileCounters() {
+    const nameInput = document.getElementById('group-profile-name');
+    const nameCounter = document.getElementById('group-profile-name-counter');
+    const descInput = document.getElementById('group-profile-description');
+    const descCounter = document.getElementById('group-profile-desc-counter');
+    return {
+        nameLength: clampFieldAndSyncCounter(nameInput, nameCounter, MAX_GROUP_NAME_LENGTH, 12),
+        descLength: clampFieldAndSyncCounter(descInput, descCounter, MAX_GROUP_DESCRIPTION_LENGTH, 135)
+    };
+}
+
+export function syncCommentModalCounter() {
+    const input = document.getElementById('comment-modal-input');
+    const counter = document.getElementById('comment-modal-counter');
+    return clampFieldAndSyncCounter(input, counter, MAX_POST_COMMENT_LENGTH, 210);
+}
+
+export function syncFeedCommentInputCounter(inputEl) {
+    if (!inputEl) return 0;
+    let counterEl = inputEl.parentElement?.querySelector?.('.feed-comment-counter') || null;
+    if (!counterEl && inputEl.dataset?.postId && typeof document !== 'undefined') {
+        counterEl = document.querySelector(`.feed-comment-counter[data-post-id="${inputEl.dataset.postId}"]`);
+    }
+    return clampFieldAndSyncCounter(inputEl, counterEl, MAX_POST_COMMENT_LENGTH, 210);
+}
+
+export function syncCommentInlineEditCounter(inputEl) {
+    if (!inputEl) return 0;
+    const counterEl = inputEl.parentElement?.querySelector?.('.comment-inline-edit-counter') || null;
+    return clampFieldAndSyncCounter(inputEl, counterEl, MAX_POST_COMMENT_LENGTH, 210);
+}
+
 export async function submitInlineComment(postId, text) {
     if (!currentUser) {
         showToast('Login necessário', 'Entre para comentar.', 'red');
@@ -35473,7 +35932,7 @@ export async function submitInlineComment(postId, text) {
             return;
         }
     }
-    const cleanText = text?.trim();
+    const cleanText = String(text || '').trim().slice(0, MAX_POST_COMMENT_LENGTH);
     if (!cleanText) return;
 
     try {
@@ -35625,7 +36084,7 @@ export async function editPostComment(postId, commentIdOrIdx, newText) {
         showRestrictionActionNotice();
         return false;
     }
-    const cleanText = (newText || '').trim();
+    const cleanText = String(newText || '').trim().slice(0, MAX_POST_COMMENT_LENGTH);
     if (!cleanText) {
         showToast('Texto vazio', 'O comentário não pode ficar vazio.', 'yellow');
         return false;
@@ -37245,6 +37704,224 @@ export function enforcePostCaptionLimit(captionEl = document.getElementById('pos
     };
 }
 
+export const HASHTAG_NEW_BADGE_THRESHOLD = 3;
+
+export function formatHashtagUsageCount(count = 0) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (n >= 1000000) {
+        const val = (n / 1000000).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+        return `${val} mi`;
+    }
+    if (n >= 1000) {
+        const val = (n / 1000).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+        return `${val} mil`;
+    }
+    return String(n);
+}
+
+export function formatHashtagUsersLabel(count = 0) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (n === 1) return '1 usuário';
+    return `${formatHashtagUsageCount(n)} usuários`;
+}
+
+export function collectPlatformHashtagStats(postsList = cachedFeedPosts) {
+    const map = new Map();
+    const listInput = Array.isArray(postsList) ? postsList : [];
+
+    for (const post of listInput) {
+        if (!post || typeof post !== 'object') continue;
+        const userKey = String(post.authorUid || post.authorEmail || post.authorUsername || post.id || '').trim();
+        const rawTags = [];
+        if (Array.isArray(post.hashtags)) {
+            rawTags.push(...post.hashtags);
+        }
+        if (typeof post.caption === 'string' && post.caption.includes('#')) {
+            const matches = post.caption.match(/#[\p{L}\p{N}_]+/gu) || [];
+            rawTags.push(...matches);
+        }
+
+        const seenInPost = new Set();
+        for (const rawTag of rawTags) {
+            const cleanBody = String(rawTag || '').replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '');
+            if (!cleanBody) continue;
+            const key = '#' + cleanBody.toLowerCase();
+            if (seenInPost.has(key)) continue;
+            seenInPost.add(key);
+
+            let entry = map.get(key);
+            if (!entry) {
+                entry = {
+                    tag: '#' + cleanBody,
+                    normalizedKey: key,
+                    users: new Set(),
+                    postCount: 0
+                };
+                map.set(key, entry);
+            }
+            if (userKey) entry.users.add(userKey);
+            entry.postCount += 1;
+        }
+    }
+
+    const list = [];
+    for (const entry of map.values()) {
+        const userCount = entry.users.size;
+        const statObj = {
+            tag: entry.tag,
+            normalizedKey: entry.normalizedKey,
+            userCount,
+            postCount: entry.postCount,
+            isNew: userCount < HASHTAG_NEW_BADGE_THRESHOLD,
+            isTrending: userCount >= HASHTAG_NEW_BADGE_THRESHOLD,
+            formattedCount: formatHashtagUsageCount(userCount),
+            usersLabel: formatHashtagUsersLabel(userCount)
+        };
+        list.push(statObj);
+        map.set(entry.normalizedKey, statObj);
+    }
+
+    list.sort((a, b) => {
+        if (b.userCount !== a.userCount) return b.userCount - a.userCount;
+        if (b.postCount !== a.postCount) return b.postCount - a.postCount;
+        return a.normalizedKey.localeCompare(b.normalizedKey);
+    });
+
+    return { list, map };
+}
+
+export function getPostHashtagSuggestions(rawInput = '', postsList = cachedFeedPosts, options = {}) {
+    const raw = typeof rawInput === 'string' ? rawInput : '';
+    const limit = Math.max(1, Number(options.limit) || 6);
+    const activeMatch = raw.match(/(?:^|[\s,])(#([^\s,]*))$/);
+    if (!activeMatch) {
+        return { isActive: false, activeQuery: null, suggestions: [] };
+    }
+
+    const fullToken = activeMatch[1];
+    const tokenStart = raw.length - fullToken.length;
+    const prefixRaw = raw.slice(0, tokenStart);
+    const prefixParsed = parsePostHashtags(prefixRaw);
+    if (prefixParsed.hashtags.length >= MAX_POST_HASHTAGS) {
+        return { isActive: false, activeQuery: fullToken, suggestions: [] };
+    }
+
+    const usedSet = new Set(prefixParsed.hashtags.map(t => t.toLowerCase()));
+    const cleanQueryBody = String(activeMatch[2] || '').replace(/[^\p{L}\p{N}_]/gu, '');
+    const queryLower = cleanQueryBody.toLowerCase();
+    const stats = collectPlatformHashtagStats(postsList);
+
+    const matched = stats.list.filter(item => {
+        if (usedSet.has(item.normalizedKey)) return false;
+        if (!queryLower) return true;
+        return item.normalizedKey.slice(1).includes(queryLower);
+    });
+
+    if (queryLower) {
+        matched.sort((a, b) => {
+            const aStarts = a.normalizedKey.slice(1).startsWith(queryLower) ? 1 : 0;
+            const bStarts = b.normalizedKey.slice(1).startsWith(queryLower) ? 1 : 0;
+            if (bStarts !== aStarts) return bStarts - aStarts;
+            if (b.userCount !== a.userCount) return b.userCount - a.userCount;
+            return a.normalizedKey.localeCompare(b.normalizedKey);
+        });
+    }
+
+    const suggestions = matched.slice(0, limit);
+    if (queryLower) {
+        const exactKey = '#' + queryLower;
+        if (!stats.map.has(exactKey) && !usedSet.has(exactKey)) {
+            suggestions.unshift({
+                tag: '#' + cleanQueryBody,
+                normalizedKey: exactKey,
+                userCount: 0,
+                postCount: 0,
+                isNew: true,
+                isTrending: false,
+                isCustomCandidate: true,
+                formattedCount: '0',
+                usersLabel: formatHashtagUsersLabel(0)
+            });
+        }
+    }
+
+    return {
+        isActive: true,
+        activeQuery: fullToken,
+        suggestions: suggestions.slice(0, limit)
+    };
+}
+
+export function applyPostHashtagSuggestion(selectedTag, inputEl = document.getElementById('post-hashtags-input')) {
+    if (!inputEl || !selectedTag) return null;
+    const cleanTag = '#' + String(selectedTag).replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '');
+    if (cleanTag.length <= 1) return null;
+
+    const currentVal = String(inputEl.value || '');
+    const activeMatch = currentVal.match(/(?:^|[\s,])(#([^\s,]*))$/);
+    if (activeMatch) {
+        const tokenStart = currentVal.length - activeMatch[1].length;
+        const prefix = currentVal.slice(0, tokenStart);
+        inputEl.value = `${prefix}${cleanTag} `;
+    } else {
+        const trimmed = currentVal.trim();
+        inputEl.value = trimmed ? `${trimmed} ${cleanTag} ` : `${cleanTag} `;
+    }
+
+    const result = enforcePostHashtagsLimit(inputEl, true);
+    const box = document.getElementById('post-hashtags-suggestions');
+    if (box) {
+        box.innerHTML = '';
+        box.style.display = 'none';
+    }
+    inputEl.focus?.();
+    return result;
+}
+
+export function renderPostHashtagSuggestions(inputEl = document.getElementById('post-hashtags-input'), postsList = cachedFeedPosts) {
+    if (typeof document === 'undefined') return [];
+    const box = document.getElementById('post-hashtags-suggestions');
+    if (!box || !inputEl) return [];
+
+    const { isActive, activeQuery, suggestions } = getPostHashtagSuggestions(inputEl.value || '', postsList);
+    if (!isActive) {
+        box.innerHTML = '';
+        box.style.display = 'none';
+        return [];
+    }
+
+    if (!suggestions.length) {
+        box.innerHTML = '<div class="post-hashtags-suggestions-empty">Digite sua hashtag (começa com etiqueta Nova até 3 usuários usarem).</div>';
+        box.style.display = 'flex';
+        return [];
+    }
+
+    const headerTitle = activeQuery === '#' ? 'Hashtags usadas & em alta' : 'Sugestões na plataforma';
+    box.innerHTML = `
+        <div class="post-hashtags-suggestions-header">${headerTitle}</div>
+        ${suggestions.map(item => `
+            <button type="button" class="post-hashtag-suggestion-item" data-suggest-hashtag="${escapeHTML(item.tag)}">
+                <span class="post-hashtag-suggestion-main">
+                    <span class="post-hashtag-suggestion-tag">${escapeHTML(item.tag)}</span>
+                    ${item.isNew ? '<span class="post-hashtag-badge-new">Nova</span>' : '<span class="post-hashtag-badge-trending">Em alta 🔥</span>'}
+                </span>
+                <span class="post-hashtag-suggestion-count">${escapeHTML(item.usersLabel)}</span>
+            </button>
+        `).join('')}
+    `;
+    box.style.display = 'flex';
+
+    box.querySelectorAll?.('[data-suggest-hashtag]')?.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            e?.stopPropagation?.();
+            applyPostHashtagSuggestion(btn.dataset?.suggestHashtag || '', inputEl);
+        });
+    });
+
+    return suggestions;
+}
+
 export function parsePostHashtags(raw = '') {
     if (!raw || typeof raw !== 'string') {
         return {
@@ -37300,12 +37977,21 @@ export function renderPostHashtagsChips(hashtags = []) {
         chipsContainer.innerHTML = '';
         return;
     }
-    chipsContainer.innerHTML = hashtags.slice(0, MAX_POST_HASHTAGS).map((tag, idx) => `
+    const { map: statsMap } = collectPlatformHashtagStats(cachedFeedPosts);
+    chipsContainer.innerHTML = hashtags.slice(0, MAX_POST_HASHTAGS).map((tag, idx) => {
+        const stat = statsMap.get(String(tag).toLowerCase());
+        const userCount = stat ? stat.userCount : 0;
+        const badgeHtml = userCount < HASHTAG_NEW_BADGE_THRESHOLD
+            ? '<span class="post-hashtag-badge-new">Nova</span>'
+            : `<span class="post-hashtag-chip-count">${escapeHTML(formatHashtagUsageCount(userCount))}</span>`;
+        return `
         <span class="post-hashtag-chip" data-hashtag-idx="${idx}">
             <span>${escapeHTML(tag)}</span>
+            ${badgeHtml}
             <button type="button" class="post-hashtag-chip-remove" data-remove-hashtag-idx="${idx}" title="Remover ${escapeHTML(tag)}" aria-label="Remover ${escapeHTML(tag)}">&times;</button>
         </span>
-    `).join('');
+    `;
+    }).join('');
 
     chipsContainer.querySelectorAll('[data-remove-hashtag-idx]').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -37354,6 +38040,15 @@ export function enforcePostHashtagsLimit(inputEl = document.getElementById('post
     }
 
     renderPostHashtagsChips(result.hashtags);
+    if (result.wasBlocked) {
+        const sugBox = document.getElementById('post-hashtags-suggestions');
+        if (sugBox) {
+            sugBox.innerHTML = '';
+            sugBox.style.display = 'none';
+        }
+    } else {
+        renderPostHashtagSuggestions(inputEl);
+    }
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
     }
@@ -37369,6 +38064,9 @@ export function initPostTitleAndHashtagsControls() {
             if (titleInp.value.length > 80) {
                 titleInp.value = titleInp.value.slice(0, 80);
             }
+            if (titleInp.value.trim()) {
+                titleInp.classList?.remove('post-field-invalid');
+            }
             if (titleCount) {
                 titleCount.innerText = `${titleInp.value.length}/80`;
             }
@@ -37381,9 +38079,15 @@ export function initPostTitleAndHashtagsControls() {
         captionInp.setAttribute('maxlength', String(MAX_POST_CAPTION_LENGTH));
         captionInp.addEventListener('input', () => {
             enforcePostCaptionLimit(captionInp);
+            if (captionInp.value.trim()) {
+                captionInp.classList?.remove('post-field-invalid');
+            }
         });
         captionInp.addEventListener('change', () => {
             enforcePostCaptionLimit(captionInp);
+            if (captionInp.value.trim()) {
+                captionInp.classList?.remove('post-field-invalid');
+            }
         });
         enforcePostCaptionLimit(captionInp);
     }
@@ -37392,6 +38096,14 @@ export function initPostTitleAndHashtagsControls() {
     if (hashtagsInp && !hashtagsInp.dataset.boundHashtags) {
         hashtagsInp.dataset.boundHashtags = 'true';
         hashtagsInp.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const sugBox = document.getElementById('post-hashtags-suggestions');
+                if (sugBox) {
+                    sugBox.innerHTML = '';
+                    sugBox.style.display = 'none';
+                }
+                return;
+            }
             const currentVal = hashtagsInp.value || '';
             const currentParsed = parsePostHashtags(currentVal);
             const hashMatches = (currentVal.match(/#/g) || []).length;
@@ -37409,6 +38121,9 @@ export function initPostTitleAndHashtagsControls() {
                 }
                 showToast('Limite de 3 # Atingido 🔒', 'Só é permitido colocar até 3 hashtags (#) no post.', 'red');
             }
+        });
+        hashtagsInp.addEventListener('focus', () => {
+            renderPostHashtagSuggestions(hashtagsInp);
         });
         hashtagsInp.addEventListener('input', () => {
             enforcePostHashtagsLimit(hashtagsInp, true);
@@ -38527,8 +39242,9 @@ function renderFeedCardHTML(post) {
                                         </div>
                                         ${isEditingThisComment ? `
                                             <div class="comment-inline-edit-box">
-                                                <input type="text" class="comment-inline-edit-input" data-post-id="${post.id}" data-comment-id="${commentId}" value="${escapeHTML(comment.text || '')}" maxlength="220" />
+                                                <input type="text" class="comment-inline-edit-input" data-post-id="${post.id}" data-comment-id="${commentId}" value="${escapeHTML(comment.text || '')}" maxlength="${MAX_POST_COMMENT_LENGTH}" />
                                                 <div class="comment-inline-edit-actions">
+                                                    <span class="post-comment-char-counter comment-inline-edit-counter">${Math.min(String(comment.text || '').length, MAX_POST_COMMENT_LENGTH)}/${MAX_POST_COMMENT_LENGTH}</span>
                                                     <button type="button" class="comment-inline-save-btn" data-action="save-comment-edit" data-post-id="${post.id}" data-comment-id="${commentId}">Salvar</button>
                                                     <button type="button" class="comment-inline-cancel-btn" data-action="cancel-comment-edit" data-post-id="${post.id}" data-comment-id="${commentId}">Cancelar</button>
                                                 </div>
@@ -38573,7 +39289,8 @@ function renderFeedCardHTML(post) {
 
                     ${buildMemberEmojiPickerBarHTML(post, 'inline')}
                     <div class="feed-comment-form">
-                        <input type="text" class="feed-comment-input" data-post-id="${post.id}" maxlength="220" placeholder="Escreva um comentário..." aria-label="Escreva um comentário">
+                        <input type="text" class="feed-comment-input" data-post-id="${post.id}" maxlength="${MAX_POST_COMMENT_LENGTH}" placeholder="Escreva um comentário..." aria-label="Escreva um comentário">
+                        <span class="post-comment-char-counter feed-comment-counter" data-post-id="${post.id}">0/${MAX_POST_COMMENT_LENGTH}</span>
                         <button class="feed-comment-send-btn" type="button" data-action="send-inline-comment" data-post-id="${post.id}" title="Enviar comentário">
                             <i data-lucide="send"></i>
                         </button>
@@ -38679,7 +39396,8 @@ function bindFeedInteractions(feedList, posts = []) {
                                     const emoji = eb.dataset.emoji || '';
                                     const targetInp = commentsSection.querySelector(`.feed-comment-input[data-post-id="${postId}"]`);
                                     if (targetInp && emoji) {
-                                        targetInp.value = `${targetInp.value || ''}${emoji}`.slice(0, 220);
+                                        targetInp.value = `${targetInp.value || ''}${emoji}`.slice(0, MAX_POST_COMMENT_LENGTH);
+                                        syncFeedCommentInputCounter(targetInp);
                                         targetInp.focus?.();
                                     }
                                 });
@@ -38767,6 +39485,10 @@ function bindFeedInteractions(feedList, posts = []) {
 
     feedList.querySelectorAll('.comment-inline-edit-input').forEach(input => {
         if (!markFeedNodeBound(input)) return;
+        const syncInlineCounter = () => syncCommentInlineEditCounter(input);
+        input.addEventListener('input', syncInlineCounter);
+        input.addEventListener('change', syncInlineCounter);
+        syncCommentInlineEditCounter(input);
         input.addEventListener('keydown', async (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -38804,7 +39526,8 @@ function bindFeedInteractions(feedList, posts = []) {
             const emoji = btn.dataset.emoji || '';
             const input = feedList.querySelector(`.feed-comment-input[data-post-id="${postId}"]`);
             if (input && emoji) {
-                input.value = `${input.value || ''}${emoji}`.slice(0, 220);
+                input.value = `${input.value || ''}${emoji}`.slice(0, MAX_POST_COMMENT_LENGTH);
+                syncFeedCommentInputCounter(input);
                 input.focus?.();
             }
         });
@@ -38818,12 +39541,17 @@ function bindFeedInteractions(feedList, posts = []) {
             if (input && input.value.trim()) {
                 submitInlineComment(postId, input.value);
                 input.value = '';
+                syncFeedCommentInputCounter(input);
             }
         });
     });
 
     feedList.querySelectorAll('.feed-comment-input').forEach(input => {
         if (!markFeedNodeBound(input)) return;
+        const syncFeedCounter = () => syncFeedCommentInputCounter(input);
+        input.addEventListener('input', syncFeedCounter);
+        input.addEventListener('change', syncFeedCounter);
+        syncFeedCommentInputCounter(input);
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -38831,6 +39559,7 @@ function bindFeedInteractions(feedList, posts = []) {
                 if (postId && input.value.trim()) {
                     submitInlineComment(postId, input.value);
                     input.value = '';
+                    syncFeedCommentInputCounter(input);
                 }
             }
         });
@@ -39574,6 +40303,7 @@ export function openPostCommentModal(post) {
     if (typeof syncCommentInputLockUI === 'function') syncCommentInputLockUI();
     if (input) {
         input.value = '';
+        syncCommentModalCounter();
         if (!input.disabled) setTimeout(() => input.focus(), 80);
     }
 }
@@ -39654,8 +40384,9 @@ export function renderCommentsModalList() {
                     </div>
                     ${isEditingThisComment ? `
                         <div class="comment-inline-edit-box">
-                            <input type="text" class="comment-inline-edit-input" data-post-id="${activeCommentPost.id}" data-comment-id="${commentId}" value="${escapeHTML(text)}" maxlength="220" />
+                            <input type="text" class="comment-inline-edit-input" data-post-id="${activeCommentPost.id}" data-comment-id="${commentId}" value="${escapeHTML(text)}" maxlength="${MAX_POST_COMMENT_LENGTH}" />
                             <div class="comment-inline-edit-actions">
+                                <span class="post-comment-char-counter comment-inline-edit-counter">${Math.min(String(text || '').length, MAX_POST_COMMENT_LENGTH)}/${MAX_POST_COMMENT_LENGTH}</span>
                                 <button type="button" class="comment-inline-save-btn" data-action="save-comment-edit" data-post-id="${activeCommentPost.id}" data-comment-id="${commentId}">Salvar</button>
                                 <button type="button" class="comment-inline-cancel-btn" data-action="cancel-comment-edit" data-post-id="${activeCommentPost.id}" data-comment-id="${commentId}">Cancelar</button>
                             </div>
@@ -39765,6 +40496,9 @@ export function renderCommentsModalList() {
     });
 
     list.querySelectorAll('.comment-inline-edit-input').forEach(input => {
+        input.oninput = () => syncCommentInlineEditCounter(input);
+        input.onchange = () => syncCommentInlineEditCounter(input);
+        syncCommentInlineEditCounter(input);
         input.onkeydown = async (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -39841,7 +40575,7 @@ export async function submitPostComment() {
     if (!activeCommentPost) return;
 
     const input = document.getElementById('comment-modal-input');
-    const text = input?.value?.trim();
+    const text = String(input?.value || '').trim().slice(0, MAX_POST_COMMENT_LENGTH);
     if (!text) return;
 
     if (activeCommentPost.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
@@ -39856,7 +40590,10 @@ export async function submitPostComment() {
             account: currentProfile
         });
         if (!aiCheck.allowed) {
-            if (input) input.value = '';
+            if (input) {
+                input.value = '';
+                syncCommentModalCounter();
+            }
             const cachedPost = Array.isArray(cachedFeedPosts) ? cachedFeedPosts.find(p => p && p.id === activeCommentPost.id) : null;
             if (cachedPost) cachedPost.comments = activeCommentPost.comments;
             renderCommentsModalList();
@@ -39904,7 +40641,10 @@ export async function submitPostComment() {
                 senderAvatar: currentProfile?.avatar || ''
             });
         }
-        if (input) input.value = '';
+        if (input) {
+            input.value = '';
+            syncCommentModalCounter();
+        }
         syncPostCommentsStateInDOM(activeCommentPost.id, updated);
         if (matchedCelebrationKw.length > 0) {
             triggerSuperFanCelebrationBurst(matchedCelebrationKw);
@@ -39921,12 +40661,19 @@ export async function submitPostComment() {
 
 document.getElementById('close-comment-modal')?.addEventListener('click', closePostCommentModal);
 document.getElementById('comment-modal-send')?.addEventListener('click', submitPostComment);
-document.getElementById('comment-modal-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-        e.preventDefault();
-        submitPostComment();
-    }
-});
+const commentModalInputEl = document.getElementById('comment-modal-input');
+if (commentModalInputEl && !commentModalInputEl.dataset?.boundCommentModalLimit) {
+    if (commentModalInputEl.dataset) commentModalInputEl.dataset.boundCommentModalLimit = 'true';
+    commentModalInputEl.addEventListener('input', syncCommentModalCounter);
+    commentModalInputEl.addEventListener('change', syncCommentModalCounter);
+    commentModalInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            submitPostComment();
+        }
+    });
+    syncCommentModalCounter();
+}
 document.getElementById('post-comment-modal')?.addEventListener('click', (e) => {
     if (e.target.id === 'post-comment-modal') {
         closePostCommentModal();
@@ -40229,10 +40976,301 @@ function listenToPosts(options = {}) {
     });
 }
 
+export const POST_MEDIA_FORMAT_RULES = {
+    video: {
+        extensions: ['mp4', 'webm'],
+        mimeTypes: ['video/mp4', 'video/webm'],
+        aspects: [
+            { id: '9:16', label: '9:16 (1080 × 1920 px)', ratio: 9 / 16, minRatio: 0.48, maxRatio: 0.78, orientation: 'vertical' }
+        ]
+    },
+    image: {
+        extensions: ['jpg', 'jpeg', 'png', 'webp'],
+        mimeTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+        aspects: [
+            { id: '16:9', label: '16:9 (1920 × 1080 px)', ratio: 16 / 9, minRatio: 1.2, maxRatio: 2.1, orientation: 'horizontal' }
+        ]
+    }
+};
+
+export function showPostMediaFormatFeedback(status = 'clear', text = '') {
+    if (typeof document === 'undefined') return;
+    const fb = document.getElementById('post-format-feedback');
+    if (!fb) return;
+    if (!status || status === 'clear' || !text) {
+        fb.style.display = 'none';
+        fb.innerHTML = '';
+        fb.classList?.remove('is-valid', 'is-error');
+        return;
+    }
+    fb.style.display = 'flex';
+    const isErr = status === 'error';
+    fb.classList?.toggle('is-error', isErr);
+    fb.classList?.toggle('is-valid', !isErr);
+    fb.innerHTML = `<span>${isErr ? '❌' : '✅'} ${escapeHTML(text)}</span>`;
+}
+
+export function syncPostFormatGuideUI(tab = null) {
+    if (typeof document === 'undefined') return;
+    const activeTab = (tab === 'video' || tab === 'image' || tab === 'all') ? tab : 'all';
+    document.querySelectorAll?.('.post-format-guide-tab-btn')?.forEach(btn => {
+        btn.classList?.toggle('active', btn.dataset?.formatTab === activeTab);
+    });
+    const videoCard = document.getElementById('post-format-spec-video');
+    const imageCard = document.getElementById('post-format-spec-image');
+    const fmt = document.getElementById('post-channel-format-select')?.value || 'auto';
+    if (videoCard) {
+        videoCard.style.display = (activeTab === 'all' || activeTab === 'video') ? 'flex' : 'none';
+        videoCard.classList?.toggle('is-highlighted', fmt === 'video' || fmt === 'short' || fmt === 'podcast');
+    }
+    if (imageCard) {
+        imageCard.style.display = (activeTab === 'all' || activeTab === 'image') ? 'flex' : 'none';
+        imageCard.classList?.toggle('is-highlighted', fmt === 'image');
+    }
+}
+
+export function validatePostMediaFile(file, options = {}) {
+    if (!file) {
+        return {
+            valid: false,
+            mediaKind: null,
+            formatExt: '',
+            matchedAspect: null,
+            width: 0,
+            height: 0,
+            code: 'missing_file',
+            reason: 'Selecione uma imagem (JPG, PNG, WEBP) ou vídeo (MP4, WEBM) antes de publicar.'
+        };
+    }
+
+    const channelFormat = options.channelFormat
+        || (typeof document !== 'undefined' ? document.getElementById('post-channel-format-select')?.value : null)
+        || 'auto';
+
+    const fileName = String(file.name || '').trim();
+    const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
+    const ext = extMatch ? extMatch[1].toLowerCase() : '';
+    const mime = String(file.type || '').toLowerCase().split(';')[0].trim();
+
+    let mediaKind = null;
+    if (mime.startsWith('video/')) {
+        if (POST_MEDIA_FORMAT_RULES.video.mimeTypes.includes(mime) && (!ext || POST_MEDIA_FORMAT_RULES.video.extensions.includes(ext))) {
+            mediaKind = 'video';
+        }
+    } else if (mime.startsWith('image/')) {
+        if (POST_MEDIA_FORMAT_RULES.image.mimeTypes.includes(mime) && (!ext || POST_MEDIA_FORMAT_RULES.image.extensions.includes(ext))) {
+            mediaKind = 'image';
+        }
+    } else if (!mime && ext) {
+        if (POST_MEDIA_FORMAT_RULES.video.extensions.includes(ext)) mediaKind = 'video';
+        else if (POST_MEDIA_FORMAT_RULES.image.extensions.includes(ext)) mediaKind = 'image';
+    }
+
+    if (!mediaKind) {
+        return {
+            valid: false,
+            mediaKind: null,
+            formatExt: ext || mime,
+            matchedAspect: null,
+            width: 0,
+            height: 0,
+            code: 'unsupported_format',
+            reason: 'Formato recusado pela VORTEX VIP! Use apenas Vídeo (MP4 ou WEBM) ou Imagem (JPG, PNG ou WEBP).'
+        };
+    }
+
+    if (mediaKind === 'video' && channelFormat === 'image') {
+        return {
+            valid: false,
+            mediaKind,
+            formatExt: ext || mime.split('/')[1] || 'mp4',
+            matchedAspect: null,
+            width: 0,
+            height: 0,
+            code: 'channel_format_mismatch',
+            reason: 'A aba "Imagem" não aceita arquivos de vídeo. Selecione JPG/PNG/WEBP ou mude a Aba no Canal.'
+        };
+    }
+
+    const width = Number(options.width ?? file.videoWidth ?? file.naturalWidth ?? file.width) || 0;
+    const height = Number(options.height ?? file.videoHeight ?? file.naturalHeight ?? file.height) || 0;
+    let matchedAspect = null;
+
+    if (width > 0 && height > 0) {
+        const ratio = width / height;
+        const specs = POST_MEDIA_FORMAT_RULES[mediaKind].aspects;
+        matchedAspect = specs.find(spec => {
+            const orientationOk = mediaKind === 'video' ? height > width : width > height;
+            if (!orientationOk) return false;
+            return ratio >= spec.minRatio && ratio <= spec.maxRatio;
+        }) || null;
+
+        if (!matchedAspect) {
+            const reasonMsg = mediaKind === 'video'
+                ? `Formato recusado (${width}×${height}). O vídeo precisa estar em pé (vertical 9:16 • 1080×1920 px).`
+                : `Formato recusado (${width}×${height}). A imagem precisa estar horizontal/deitada (16:9 • 1920×1080 px).`;
+            return {
+                valid: false,
+                mediaKind,
+                formatExt: ext || mime.split('/')[1] || '',
+                matchedAspect: null,
+                width,
+                height,
+                code: 'invalid_aspect',
+                reason: reasonMsg
+            };
+        }
+    }
+
+    return {
+        valid: true,
+        mediaKind,
+        formatExt: (ext || mime.split('/')[1] || '').toUpperCase(),
+        matchedAspect: matchedAspect ? matchedAspect.id : null,
+        width,
+        height,
+        code: 'ok',
+        reason: ''
+    };
+}
+
+export function validatePostRequiredFields() {
+    const titleEl = typeof document !== 'undefined' ? document.getElementById('post-title-input') : null;
+    const captionEl = (typeof postCaptionInput !== 'undefined' && postCaptionInput)
+        || (typeof document !== 'undefined' ? document.getElementById('post-caption-input') : null);
+
+    const title = String(titleEl?.value || '').trim();
+    const caption = String(captionEl?.value || '').trim();
+    const missingTitle = !title;
+    const missingCaption = !caption;
+
+    titleEl?.classList?.toggle('post-field-invalid', missingTitle);
+    captionEl?.classList?.toggle('post-field-invalid', missingCaption);
+
+    if (missingTitle && missingCaption) {
+        return {
+            valid: false,
+            missingTitle: true,
+            missingCaption: true,
+            title,
+            caption,
+            reason: 'O Título do Post e a Legenda são obrigatórios para publicar.'
+        };
+    }
+    if (missingTitle) {
+        return {
+            valid: false,
+            missingTitle: true,
+            missingCaption: false,
+            title,
+            caption,
+            reason: 'O Título do Post é obrigatório para publicar.'
+        };
+    }
+    if (missingCaption) {
+        return {
+            valid: false,
+            missingTitle: false,
+            missingCaption: true,
+            title,
+            caption,
+            reason: 'A Legenda do post é obrigatória para publicar.'
+        };
+    }
+
+    return {
+        valid: true,
+        missingTitle: false,
+        missingCaption: false,
+        title,
+        caption,
+        reason: ''
+    };
+}
+
+function clearInvalidPendingPostMedia() {
+    pendingPostFile = null;
+    pendingPostMediaData = null;
+    pendingPostMediaInfo = null;
+    pendingPostImages = [];
+    pendingPostVideoCoverData = null;
+    pendingPostVideoCoverInfo = null;
+    pendingPostAutoThumbnailData = null;
+    postImageSelectionSeq++;
+    postVideoCoverSeq++;
+    if (postMediaInput) {
+        try { postMediaInput.value = ''; } catch (e) {}
+    }
+    const addImgInp = document.getElementById('post-add-image-input');
+    if (addImgInp) {
+        try { addImgInp.value = ''; } catch (e) {}
+    }
+    if (postPreview) postPreview.innerHTML = '';
+    if (postPreviewBox) postPreviewBox.classList?.add('hidden');
+    const infoBar = document.getElementById('post-media-info-bar');
+    if (infoBar) infoBar.style.display = 'none';
+    const controlsBar = document.getElementById('post-carousel-controls-bar');
+    if (controlsBar) controlsBar.style.display = 'none';
+    syncPostVideoCoverUI(false);
+}
+
+async function readPostImageDimensions(file) {
+    if (!file) return null;
+    const presetW = Number(file.naturalWidth ?? file.width) || 0;
+    const presetH = Number(file.naturalHeight ?? file.height) || 0;
+    if (presetW > 0 && presetH > 0) return { width: presetW, height: presetH };
+    if (typeof window === 'undefined' || typeof window.Image !== 'function') return null;
+
+    let srcUrl = (typeof file.dataUrl === 'string' && file.dataUrl.startsWith('data:image/')) ? file.dataUrl : '';
+    let shouldRevoke = false;
+    if (!srcUrl && typeof Blob !== 'undefined' && file instanceof Blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        try {
+            srcUrl = URL.createObjectURL(file);
+            shouldRevoke = true;
+        } catch (_) {
+            srcUrl = '';
+        }
+    }
+    if (!srcUrl) return null;
+
+    return await new Promise((resolve) => {
+        const img = new window.Image();
+        let settled = false;
+        const finish = (dims) => {
+            if (settled) return;
+            settled = true;
+            if (shouldRevoke) {
+                try { URL.revokeObjectURL(srcUrl); } catch (_) {}
+            }
+            resolve(dims);
+        };
+        const timer = setTimeout(() => finish(null), 1500);
+        img.onload = () => {
+            clearTimeout(timer);
+            const w = Number(img.naturalWidth || img.width) || 0;
+            const h = Number(img.naturalHeight || img.height) || 0;
+            finish((w > 0 && h > 0) ? { width: w, height: h } : null);
+        };
+        img.onerror = () => {
+            clearTimeout(timer);
+            finish(null);
+        };
+        img.src = srcUrl;
+    });
+}
+
 export function handlePostMediaSelection(file) {
-    if (!file) return;
+    if (!file) return false;
+    const formatCheck = validatePostMediaFile(file);
+    if (!formatCheck.valid) {
+        clearInvalidPendingPostMedia();
+        showPostMediaFormatFeedback('error', formatCheck.reason);
+        showToast('Formato Recusado ❌', formatCheck.reason, 'red');
+        return false;
+    }
+
     pendingPostFile = file;
-    const isVideo = (file.type && file.type.startsWith('video'));
+    const isVideo = formatCheck.mediaKind === 'video';
     pendingPostVideoCoverData = null;
     pendingPostVideoCoverInfo = null;
     pendingPostAutoThumbnailData = null;
@@ -40253,7 +41291,9 @@ export function handlePostMediaSelection(file) {
             dataUrl: seedUrl,
             previewUrl: seedUrl,
             sizeBytes: file.size || 102400,
-            name: file.name || 'imagem.jpg'
+            name: file.name || 'imagem.jpg',
+            width: formatCheck.width,
+            height: formatCheck.height
         }];
     }
     let objectUrl = null;
@@ -40278,8 +41318,19 @@ export function handlePostMediaSelection(file) {
         sizeFormatted: initialSize,
         isTrimmed: isTrimmedInitial,
         duration: initialDuration,
-        durationFormatted: formatDurationSeconds(initialDuration)
+        durationFormatted: formatDurationSeconds(initialDuration),
+        width: formatCheck.width,
+        height: formatCheck.height,
+        matchedAspect: formatCheck.matchedAspect,
+        formatExt: formatCheck.formatExt
     };
+
+    showPostMediaFormatFeedback(
+        'valid',
+        isVideo
+            ? `Vídeo ${formatCheck.formatExt || 'MP4/WEBM'} validado${formatCheck.matchedAspect ? ` (${formatCheck.matchedAspect})` : ''}.`
+            : `Imagem ${formatCheck.formatExt || 'JPG/PNG/WEBP'} validada${formatCheck.matchedAspect ? ` (${formatCheck.matchedAspect})` : ''}.`
+    );
 
     if (pendingPostMusic) {
         updateMusicSnippetUI('post');
@@ -40292,6 +41343,26 @@ export function handlePostMediaSelection(file) {
             const vEl = postPreview.querySelector('video');
             if (vEl) {
                 vEl.onloadedmetadata = () => {
+                    const vw = Number(vEl.videoWidth) || 0;
+                    const vh = Number(vEl.videoHeight) || 0;
+                    if (vw > 0 && vh > 0) {
+                        const metaCheck = validatePostMediaFile(file, { width: vw, height: vh });
+                        if (!metaCheck.valid) {
+                            clearInvalidPendingPostMedia();
+                            showPostMediaFormatFeedback('error', metaCheck.reason);
+                            showToast('Formato Recusado ❌', metaCheck.reason, 'red');
+                            return;
+                        }
+                        if (pendingPostMediaInfo) {
+                            pendingPostMediaInfo.width = vw;
+                            pendingPostMediaInfo.height = vh;
+                            pendingPostMediaInfo.matchedAspect = metaCheck.matchedAspect;
+                        }
+                        showPostMediaFormatFeedback(
+                            'valid',
+                            `Vídeo ${metaCheck.formatExt} (${metaCheck.matchedAspect || `${vw}×${vh}`}) validado pela VORTEX VIP.`
+                        );
+                    }
                     if (vEl.duration && !isNaN(vEl.duration) && isFinite(vEl.duration)) {
                         if (pendingPostMediaInfo) pendingPostMediaInfo.duration = Math.round(vEl.duration);
                         if (pendingPostMusic) updateMusicSnippetUI('post');
@@ -40352,8 +41423,14 @@ export function handlePostMediaSelection(file) {
             }).catch(() => {});
         }
         trimAndCompressVideoToKB(file, { maxDuration: 120, cutThreshold: 180 }).then(result => {
-            if (result) {
-                pendingPostMediaInfo = result;
+            if (result && pendingPostFile === file) {
+                pendingPostMediaInfo = {
+                    ...result,
+                    width: pendingPostMediaInfo?.width || formatCheck.width || 0,
+                    height: pendingPostMediaInfo?.height || formatCheck.height || 0,
+                    matchedAspect: pendingPostMediaInfo?.matchedAspect || formatCheck.matchedAspect || null,
+                    formatExt: pendingPostMediaInfo?.formatExt || formatCheck.formatExt || ''
+                };
                 if (pendingPostMusic) updateMusicSnippetUI('post');
                 if (sizeEl) sizeEl.innerHTML = `<i data-lucide="hard-drive"></i> <span>${result.sizeFormatted}</span>`;
                 if (durEl) {
@@ -40380,14 +41457,18 @@ export function handlePostMediaSelection(file) {
         }).catch(() => {});
     } else {
         compressImageFileToKB(file, { maxDimension: 1280, targetMaxKB: 500 }).then(res => {
-            if (res) {
+            if (res && pendingPostFile === file) {
                 pendingPostMediaData = res.dataUrl;
                 pendingPostMediaInfo = {
                     type: 'image',
                     sizeBytes: res.sizeBytes,
                     sizeKB: res.sizeKB,
                     sizeFormatted: res.sizeFormatted,
-                    isCompressed: true
+                    isCompressed: true,
+                    width: pendingPostMediaInfo?.width || formatCheck.width || 0,
+                    height: pendingPostMediaInfo?.height || formatCheck.height || 0,
+                    matchedAspect: pendingPostMediaInfo?.matchedAspect || formatCheck.matchedAspect || null,
+                    formatExt: pendingPostMediaInfo?.formatExt || formatCheck.formatExt || ''
                 };
                 if (sizeEl) sizeEl.innerHTML = `<i data-lucide="hard-drive"></i> <span>${res.sizeFormatted}</span>`;
                 showToast("Foto Otimizada", `Convertida com sucesso para ${res.sizeFormatted}.`, "green");
@@ -40397,6 +41478,7 @@ export function handlePostMediaSelection(file) {
             }
         }).catch(() => {});
     }
+    return true;
 }
 
 function isImagePostFile(file) {
@@ -40529,23 +41611,61 @@ export async function handlePostImagesSelection(fileList, { append = false } = {
     const rawFiles = Array.isArray(fileList)
         ? fileList.filter(Boolean)
         : (fileList && typeof fileList.length === 'number' ? Array.from(fileList).filter(Boolean) : (fileList ? [fileList] : []));
-    if (!rawFiles.length) return { added: 0, total: pendingPostImages.length, limitReached: false };
+    if (!rawFiles.length) return { added: 0, rejected: 0, total: pendingPostImages.length, limitReached: false };
 
     const seq = ++postImageSelectionSeq;
-    const videoFiles = rawFiles.filter(f => f && f.type && f.type.startsWith('video'));
-    const imageFiles = rawFiles.filter(isImagePostFile);
+    const videoFiles = rawFiles.filter(f => f && (String(f.type || '').toLowerCase().startsWith('video/') || /\.(mp4|webm|mov|avi|mkv)$/i.test(String(f.name || ''))));
+    const nonVideoFiles = rawFiles.filter(f => !videoFiles.includes(f));
 
-    if (!append && videoFiles.length > 0 && imageFiles.length === 0) {
-        handlePostMediaSelection(videoFiles[0]);
-        return { added: 1, total: 0, isVideo: true, limitReached: false };
+    if (!append && videoFiles.length === 1 && nonVideoFiles.length === 0) {
+        const ok = handlePostMediaSelection(videoFiles[0]);
+        return { added: ok ? 1 : 0, rejected: ok ? 0 : 1, total: 0, isVideo: ok, limitReached: false };
     }
 
-    if (videoFiles.length > 0 && (append || imageFiles.length > 0)) {
+    if (videoFiles.length > 0 && (append || nonVideoFiles.length > 0 || videoFiles.length > 1)) {
         showToast('Escolha apenas imagens 📸', 'Não é possível misturar vídeo e múltiplas fotos na mesma postagem.', 'yellow');
     }
 
+    const imageFiles = [];
+    const rejectedReasons = [];
+
+    for (const candidate of nonVideoFiles) {
+        let preCheck = validatePostMediaFile(candidate);
+        if (preCheck.valid && preCheck.mediaKind === 'image' && (!preCheck.width || !preCheck.height)) {
+            const dims = await readPostImageDimensions(candidate);
+            if (seq !== postImageSelectionSeq) {
+                return { added: 0, rejected: rejectedReasons.length, total: pendingPostImages.length, limitReached: false };
+            }
+            if (dims) {
+                candidate.width = dims.width;
+                candidate.height = dims.height;
+                preCheck = validatePostMediaFile(candidate, dims);
+            }
+        }
+        if (!preCheck.valid || preCheck.mediaKind !== 'image') {
+            rejectedReasons.push(preCheck.reason || 'Formato de imagem recusado! Use JPG, PNG ou WEBP nas proporções 1:1, 4:5 ou 16:9.');
+        } else {
+            imageFiles.push(candidate);
+        }
+    }
+
+    if (rejectedReasons.length > 0) {
+        const errMsg = rejectedReasons[0];
+        if (!append && imageFiles.length === 0) {
+            clearInvalidPendingPostMedia();
+        }
+        showPostMediaFormatFeedback('error', errMsg);
+        showToast('Formato Recusado ❌', errMsg, 'red');
+    }
+
     if (!imageFiles.length) {
-        return { added: 0, total: pendingPostImages.length, limitReached: false };
+        return {
+            added: 0,
+            rejected: rejectedReasons.length || videoFiles.length,
+            total: pendingPostImages.length,
+            limitReached: false,
+            reason: rejectedReasons[0] || ''
+        };
     }
 
     pendingPostVideoCoverData = null;
@@ -40562,7 +41682,9 @@ export async function handlePostImagesSelection(fileList, { append = false } = {
             dataUrl: pendingPostMediaData || '',
             previewUrl: pendingPostMediaData || '',
             sizeBytes: pendingPostFile.size || 102400,
-            name: pendingPostFile.name || 'imagem.jpg'
+            name: pendingPostFile.name || 'imagem.jpg',
+            width: Number(pendingPostFile.width) || 0,
+            height: Number(pendingPostFile.height) || 0
         }];
     } else if (pendingPostImages.length > 0 && !pendingPostImages[0].dataUrl && pendingPostMediaData) {
         pendingPostImages[0].dataUrl = pendingPostMediaData;
@@ -40578,7 +41700,7 @@ export async function handlePostImagesSelection(fileList, { append = false } = {
     const acceptedFiles = imageFiles.slice(0, remainingSlots);
     if (!acceptedFiles.length) {
         syncPostComposerMediaUI();
-        return { added: 0, total: pendingPostImages.length, limitReached };
+        return { added: 0, rejected: rejectedReasons.length, total: pendingPostImages.length, limitReached };
     }
 
     const projectedTotal = Math.min(MAX_POST_IMAGES, pendingPostImages.length + acceptedFiles.length);
@@ -40615,12 +41737,14 @@ export async function handlePostImagesSelection(fileList, { append = false } = {
             dataUrl: finalDataUrl,
             previewUrl: objectUrl || finalDataUrl,
             sizeBytes: entryBytes,
-            name: imgFile.name || `imagem_${pendingPostImages.length + 1}.jpg`
+            name: imgFile.name || `imagem_${pendingPostImages.length + 1}.jpg`,
+            width: Number(imgFile.width || imgFile.naturalWidth) || 0,
+            height: Number(imgFile.height || imgFile.naturalHeight) || 0
         });
     }
 
     if (seq !== postImageSelectionSeq || !pendingPostImages.length) {
-        return { added: 0, total: pendingPostImages.length, limitReached };
+        return { added: 0, rejected: rejectedReasons.length, total: pendingPostImages.length, limitReached };
     }
 
     const totalBytes = pendingPostImages.reduce((sum, item) => sum + (Number(item.sizeBytes) || 0), 0) || 102400;
@@ -40635,11 +41759,22 @@ export async function handlePostImagesSelection(fileList, { append = false } = {
         sizeKB: Math.round(totalBytes / 1024),
         sizeFormatted: formatBytesToKB(totalBytes),
         isTrimmed: false,
-        duration: 0
+        duration: 0,
+        width: Number(pendingPostImages[0].width) || 0,
+        height: Number(pendingPostImages[0].height) || 0
     };
 
+    if (rejectedReasons.length === 0) {
+        showPostMediaFormatFeedback(
+            'valid',
+            pendingPostImages.length > 1
+                ? `${pendingPostImages.length} imagens validadas no padrão VORTEX VIP.`
+                : 'Imagem validada no padrão VORTEX VIP.'
+        );
+    }
+
     syncPostComposerMediaUI();
-    return { added: acceptedFiles.length, total: pendingPostImages.length, limitReached };
+    return { added: acceptedFiles.length, rejected: rejectedReasons.length, total: pendingPostImages.length, limitReached };
 }
 
 if (postMediaInput) {
@@ -40653,12 +41788,19 @@ if (postMediaInput) {
         }
 
         const file = files[0];
+        const preCheck = validatePostMediaFile(file);
+        if (!preCheck.valid) {
+            handlePostMediaSelection(file);
+            return;
+        }
         if (file.type && file.type.startsWith('video')) {
             const video = document.createElement('video');
             video.preload = 'metadata';
             video.onloadedmetadata = function() {
                 try { window.URL.revokeObjectURL(video.src); } catch (err) {}
                 const dur = Number(video.duration) || 0;
+                file.videoWidth = Number(video.videoWidth) || 0;
+                file.videoHeight = Number(video.videoHeight) || 0;
                 file.originalDuration = dur;
                 file.duration = dur;
                 if (dur > 180) {
@@ -40848,6 +41990,45 @@ document.getElementById('post-visibility-private-btn')?.addEventListener('click'
     setPostComposerVisibility('private');
 });
 
+document.getElementById('post-format-guide-toggle')?.addEventListener('click', () => {
+    const body = document.getElementById('post-format-guide-body');
+    const toggleBtn = document.getElementById('post-format-guide-toggle');
+    if (body) {
+        const isCollapsed = body.classList?.toggle('collapsed');
+        toggleBtn?.setAttribute?.('aria-expanded', isCollapsed ? 'false' : 'true');
+    }
+});
+
+document.querySelectorAll?.('.post-format-guide-tab-btn')?.forEach(btn => {
+    if (btn.dataset?.boundFormatTab) return;
+    if (btn.dataset) btn.dataset.boundFormatTab = 'true';
+    btn.addEventListener('click', () => {
+        syncPostFormatGuideUI(btn.dataset?.formatTab || 'all');
+    });
+});
+
+document.getElementById('post-channel-format-select')?.addEventListener('change', () => {
+    syncPostFormatGuideUI();
+    const targetFile = pendingPostFile || pendingPostImages[0]?.file;
+    if (targetFile) {
+        const check = validatePostMediaFile(targetFile, {
+            width: pendingPostMediaInfo?.width,
+            height: pendingPostMediaInfo?.height
+        });
+        if (!check.valid) {
+            showPostMediaFormatFeedback('error', check.reason);
+            showToast('Formato Recusado ❌', check.reason, 'red');
+        } else {
+            showPostMediaFormatFeedback(
+                'valid',
+                check.mediaKind === 'video'
+                    ? `Vídeo ${check.formatExt || 'MP4/WEBM'} validado${check.matchedAspect ? ` (${check.matchedAspect})` : ''}.`
+                    : `Imagem ${check.formatExt || 'JPG/PNG/WEBP'} validada${check.matchedAspect ? ` (${check.matchedAspect})` : ''}.`
+            );
+        }
+    }
+});
+
 document.getElementById('publish-post-btn')?.addEventListener('click', async () => {
     if (!currentUser) {
         showToast('Erro', 'Você precisa estar logado para publicar.', 'red');
@@ -40863,6 +42044,47 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
     const file = postMediaInput?.files?.[0] || pendingPostFile || pendingPostMediaInfo?.file || pendingPostImages[0]?.file;
     if (!file && !pendingPostMediaData && !pendingPostMediaInfo && pendingPostImages.length === 0) {
         showToast('Aviso', 'Selecione uma foto ou vídeo antes de publicar.', 'red');
+        return;
+    }
+
+    // Validação rigorosa de formato e proporção antes da publicação (v1.0.358 / v1.0.360)
+    if (pendingPostImages.length > 0) {
+        for (const imgEntry of pendingPostImages) {
+            const imgFileObj = imgEntry?.file || (imgEntry?.name ? { name: imgEntry.name, type: 'image/jpeg' } : null);
+            if (imgFileObj) {
+                const imgCheck = validatePostMediaFile(imgFileObj, {
+                    width: imgEntry.width || pendingPostMediaInfo?.width,
+                    height: imgEntry.height || pendingPostMediaInfo?.height
+                });
+                if (!imgCheck.valid) {
+                    showPostMediaFormatFeedback('error', imgCheck.reason);
+                    showToast('Formato Recusado ❌', imgCheck.reason, 'red');
+                    return;
+                }
+            }
+        }
+    } else if (file) {
+        const mediaCheck = validatePostMediaFile(file, {
+            width: pendingPostMediaInfo?.width,
+            height: pendingPostMediaInfo?.height
+        });
+        if (!mediaCheck.valid) {
+            showPostMediaFormatFeedback('error', mediaCheck.reason);
+            showToast('Formato Recusado ❌', mediaCheck.reason, 'red');
+            return;
+        }
+    }
+
+    // Obrigatoriedade de Título e Legenda antes de publicar (v1.0.360)
+    const reqCheck = validatePostRequiredFields();
+    if (!reqCheck.valid) {
+        showPostMediaFormatFeedback('error', reqCheck.reason);
+        showToast('Campos Obrigatórios ⚠️', reqCheck.reason, 'red');
+        if (reqCheck.missingTitle) {
+            document.getElementById('post-title-input')?.focus?.();
+        } else if (reqCheck.missingCaption) {
+            (postCaptionInput || document.getElementById('post-caption-input'))?.focus?.();
+        }
         return;
     }
 
@@ -40893,6 +42115,20 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             });
             return;
         }
+    }
+
+    const precheckPostBytes = (() => {
+        if (pendingPostImages.length > 0) {
+            return pendingPostImages.reduce((acc, item) => acc + estimateMediaPayloadBytes(item, item?.file?.size || 0), 0);
+        }
+        return estimateMediaPayloadBytes(pendingPostMediaData || file || '', Number(file?.size || pendingPostMediaInfo?.size || 0))
+            + estimateMediaPayloadBytes(pendingPostVideoCoverData, 0)
+            + estimateMediaPayloadBytes(pendingPostMusic?.audioData || '', 0);
+    })();
+    const preStorageCheck = checkUserStorageQuotaForUpload(precheckPostBytes, currentProfile);
+    if (!preStorageCheck.allowed) {
+        handleStorageQuotaExceeded(preStorageCheck);
+        return;
     }
 
     const publishPostBtn = document.getElementById('publish-post-btn');
@@ -41102,6 +42338,22 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             const totalSlidesChars = imagesToSave.reduce((sum, s) => sum + String(s || '').length, 0);
             const shouldChunkSlides = !isVideo && imagesToSave.length > 1 && totalSlidesChars > 450000;
 
+            const incomingPostBytes = Math.max(
+                Number(file?.size || pendingPostMediaInfo?.size || 0),
+                !isVideo && imagesToSave.length > 0
+                    ? imagesToSave.reduce((sum, s) => sum + estimateMediaPayloadBytes(s, 0), 0)
+                    : estimateMediaPayloadBytes(primaryMediaPayload, 0)
+            ) + estimateMediaPayloadBytes(pendingPostVideoCoverData, 0) + estimateMediaPayloadBytes(localPostAudioPayload, 0);
+
+            const postStorageCheck = checkUserStorageQuotaForUpload(incomingPostBytes, currentProfile);
+            if (!postStorageCheck.allowed) {
+                handleStorageQuotaExceeded(postStorageCheck);
+                return;
+            }
+            if (incomingPostBytes > 0) {
+                postDoc.storageBytes = incomingPostBytes;
+            }
+
             const postDocRef = await saveMediaWithChunks('posts', postDoc, 'mediaData', primaryMediaPayload);
 
             if (isVideo && pendingPostVideoCoverData && postDocRef && postDocRef.id) {
@@ -41125,6 +42377,10 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             if (localPostAudioPayload && postDocRef && postDocRef.id) {
                 await saveMediaWithChunks('post_audio', { postId: postDocRef.id }, 'audioData', localPostAudioPayload, postDocRef.id);
                 mediaChunkCache.set(`post_audio_${postDocRef.id}`, localPostAudioPayload);
+            }
+
+            if (incomingPostBytes > 0) {
+                await recordUserStorageUsageDelta(incomingPostBytes);
             }
 
             if (isPostScheduled) {
@@ -41277,6 +42533,7 @@ export function openPostComposerScreen({ defaultFormat = 'auto', fromChannel = f
         formatSel.value = defaultFormat;
     }
     document.getElementById('screenshot-gallery-overlay')?.classList.add('active');
+    renderUserStorageQuotaUI(currentProfile);
     updateCompanyLinkSectionVisibility();
     updateStatusBusinessLinkVisibility();
     return true;
@@ -43747,6 +45004,304 @@ if (typeof window !== 'undefined') {
     window.checkVipSubscriptionLifecycle = checkVipSubscriptionLifecycle;
 }
 
+// Fluxo de Pagamento Pix R$ 20,00 para Expansão de Armazenamento (+15 GB) (v1.0.361)
+let currentStoragePixPaymentId = null;
+let storagePixStatusPollInterval = null;
+const processedStoragePaymentIds = new Set();
+
+export function resetStoragePixForm() {
+    const formView = document.getElementById('storage-pix-step-form');
+    const qrView = document.getElementById('storage-pix-step-qrcode');
+    const qrImg = document.getElementById('storage-pix-qr-image');
+    const copyInput = document.getElementById('storage-pix-copy-paste-input');
+
+    if (formView) formView.style.display = 'block';
+    if (qrView) qrView.style.display = 'none';
+    if (qrImg) qrImg.src = TRANSPARENT_IMG_PLACEHOLDER;
+    if (copyInput) copyInput.value = '';
+    if (storagePixStatusPollInterval) {
+        clearInterval(storagePixStatusPollInterval);
+        storagePixStatusPollInterval = null;
+    }
+}
+
+export function openStorageUpgradeModal() {
+    const modal = document.getElementById('storage-upgrade-modal');
+    if (!modal) return;
+
+    resetStoragePixForm();
+    const pixPanel = document.getElementById('storage-payment-panel-pix');
+    const successView = document.getElementById('storage-payment-success-view');
+    if (pixPanel) pixPanel.style.display = 'flex';
+    if (successView) successView.style.display = 'none';
+
+    const nameInp = document.getElementById('storage-pix-payer-name');
+    const emailInp = document.getElementById('storage-pix-payer-email');
+    if (nameInp && currentProfile?.name) {
+        nameInp.value = `${currentProfile.name} ${currentProfile.surname || ''}`.trim();
+    }
+    if (emailInp && (currentUser?.email || currentProfile?.email)) {
+        emailInp.value = currentUser?.email || currentProfile?.email || '';
+    }
+
+    renderUserStorageQuotaUI(currentProfile);
+    modal.style.display = 'flex';
+    modal.classList.add('active');
+    playSound(clickSound);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+}
+
+export function closeStorageUpgradeModal() {
+    const modal = document.getElementById('storage-upgrade-modal');
+    if (modal) {
+        modal.style.display = 'none';
+        modal.classList.remove('active');
+    }
+    if (storagePixStatusPollInterval) {
+        clearInterval(storagePixStatusPollInterval);
+        storagePixStatusPollInterval = null;
+    }
+    playSound(clickSound);
+}
+
+export async function generateStorageUpgradePix() {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para liberar mais armazenamento.', 'red');
+        return;
+    }
+
+    const nameInput = document.getElementById('storage-pix-payer-name');
+    const cpfInput = document.getElementById('storage-pix-payer-cpf');
+    const emailInput = document.getElementById('storage-pix-payer-email');
+
+    const name = nameInput?.value?.trim() || '';
+    const cpfRaw = cpfInput?.value?.replace(/\D/g, '') || '';
+    const email = emailInput?.value?.trim() || '';
+
+    if (!name) {
+        showToast('Campo obrigatório', 'Preencha seu Nome Completo.', 'red');
+        nameInput?.focus();
+        nameInput?.classList.add('input-error');
+        return;
+    }
+    if (!cpfRaw || cpfRaw.length !== 11) {
+        showToast('CPF obrigatório', 'Preencha seu CPF completo no formato 000.000.000-00.', 'red');
+        cpfInput?.focus();
+        cpfInput?.classList.add('input-error');
+        return;
+    }
+    if (!email || !email.includes('@') || !email.includes('.')) {
+        showToast('E-mail obrigatório', 'Preencha um e-mail válido para comprovante.', 'red');
+        emailInput?.focus();
+        emailInput?.classList.add('input-error');
+        return;
+    }
+
+    nameInput?.classList.remove('input-error');
+    cpfInput?.classList.remove('input-error');
+    emailInput?.classList.remove('input-error');
+
+    const btn = document.getElementById('generate-storage-pix-btn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="pix-pulse-dot" style="display:inline-block; margin-right:6px;"></span> Gerando Pix de R$ 20,00...';
+    }
+
+    try {
+        const response = await fetchApi('/api/create-storage-pix-payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                uid: currentUser.uid,
+                name,
+                cpf: cpfRaw,
+                email
+            })
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            throw new Error('O servidor retornou uma resposta inválida.');
+        }
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || 'Falha ao gerar Pix de expansão.');
+        }
+
+        currentStoragePixPaymentId = data.id;
+        const formView = document.getElementById('storage-pix-step-form');
+        const qrView = document.getElementById('storage-pix-step-qrcode');
+        const qrImg = document.getElementById('storage-pix-qr-image');
+        const copyInput = document.getElementById('storage-pix-copy-paste-input');
+
+        if (qrImg) {
+            qrImg.src = data.qr_code_base64 ? `data:image/png;base64,${data.qr_code_base64}` : (data.ticket_url || '');
+        }
+        if (copyInput) {
+            copyInput.value = data.qr_code || '';
+        }
+        if (formView) formView.style.display = 'none';
+        if (qrView) qrView.style.display = 'block';
+
+        showToast('Pix Gerado', 'QR Code de R$ 20,00 gerado! Assim que pagar, +15 GB serão liberados.', 'green');
+        startStoragePixStatusPolling(data.id);
+    } catch (err) {
+        console.error('Erro ao gerar Pix de armazenamento:', err);
+        showToast('Erro no Pix', err.message || 'Não foi possível gerar o Pix de R$ 20,00.', 'red');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="qr-code"></i> Gerar Pix de R$ 20,00';
+            if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        }
+    }
+}
+
+export function startStoragePixStatusPolling(paymentId) {
+    if (storagePixStatusPollInterval) clearInterval(storagePixStatusPollInterval);
+    storagePixStatusPollInterval = setInterval(async () => {
+        try {
+            const res = await fetchApi(`/api/storage-payment-status/${paymentId}`);
+            if (!res.ok) return;
+            const contentType = res.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) return;
+            const data = await res.json();
+            if (data.isApproved || data.status === 'approved') {
+                clearInterval(storagePixStatusPollInterval);
+                storagePixStatusPollInterval = null;
+                await handleSuccessfulStorageUpgradePayment(paymentId, data);
+            }
+        } catch (e) {
+            console.warn('Polling status Pix armazenamento:', e);
+        }
+    }, 3000);
+}
+
+export function copyStoragePixCode() {
+    const copyInput = document.getElementById('storage-pix-copy-paste-input');
+    const copyText = document.getElementById('copy-storage-pix-text');
+    const copyIcon = document.getElementById('copy-storage-pix-icon');
+    if (!copyInput || !copyInput.value) return;
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(copyInput.value).catch(() => {
+            copyInput.select();
+            document.execCommand?.('copy');
+        });
+    } else {
+        copyInput.select();
+        document.execCommand?.('copy');
+    }
+    if (copyText) copyText.innerText = 'Copiado!';
+    if (copyIcon) copyIcon.setAttribute('data-lucide', 'check');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    showToast('Pix Copiado!', 'Código Copia e Cola copiado para a área de transferência.', 'green');
+    setTimeout(() => {
+        if (copyText) copyText.innerText = 'Copiar';
+        if (copyIcon) copyIcon.setAttribute('data-lucide', 'copy');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    }, 2500);
+}
+
+export async function handleSuccessfulStorageUpgradePayment(paymentId, serverResult = null) {
+    const pid = String(paymentId || currentStoragePixPaymentId || `storage_${Date.now()}`);
+    if (!currentProfile) currentProfile = {};
+
+    const alreadyProcessed = processedStoragePaymentIds.has(pid) || String(currentProfile.lastStoragePaymentId || '') === pid;
+    if (!alreadyProcessed) {
+        processedStoragePaymentIds.add(pid);
+        playSound(unlockSound);
+        const now = Date.now();
+        const prevBonus = Math.max(0, Number(currentProfile.storageBonusBytes || 0));
+        const prevCount = Math.max(0, Number(currentProfile.storageUpgradeCount || 0));
+        const newBonusBytes = prevBonus + STORAGE_UPGRADE_EXTRA_BYTES;
+        const computedLimit = DEFAULT_USER_STORAGE_LIMIT_BYTES + newBonusBytes;
+        const serverLimit = Number(serverResult?.newLimitBytes || 0);
+        const newLimitBytes = Math.max(computedLimit, serverLimit);
+        const newUpgradeCount = prevCount + 1;
+
+        currentProfile.storageBonusBytes = newBonusBytes;
+        currentProfile.storageLimitBytes = newLimitBytes;
+        currentProfile.storageUpgradeCount = newUpgradeCount;
+        currentProfile.lastStoragePaymentId = pid;
+        currentProfile.lastStorageUpgradeAt = now;
+
+        if (currentUser && currentUser.uid) {
+            try {
+                await setDoc(doc(db, 'users', currentUser.uid), {
+                    storageBonusBytes: newBonusBytes,
+                    storageLimitBytes: newLimitBytes,
+                    storageUpgradeCount: newUpgradeCount,
+                    lastStoragePaymentId: pid,
+                    lastStorageUpgradeAt: now
+                }, { merge: true });
+            } catch (_) {}
+        }
+    }
+
+    const updatedState = renderUserStorageQuotaUI(currentProfile);
+    const limitFormatted = formatStorageBytes(updatedState.limitBytes);
+    const pixPanel = document.getElementById('storage-payment-panel-pix');
+    const successView = document.getElementById('storage-payment-success-view');
+    const successMsg = document.getElementById('storage-success-msg');
+
+    if (pixPanel) pixPanel.style.display = 'none';
+    if (successView) successView.style.display = 'flex';
+    if (successMsg) {
+        successMsg.textContent = `Seu pagamento de R$ 20,00 foi confirmado! Seu armazenamento total agora é de ${limitFormatted} para enviar fotos, vídeos e mídias.`;
+    }
+
+    if (!alreadyProcessed) {
+        showToast('+15 GB Liberados! 💾', `Pagamento de R$ 20,00 aprovado! Novo limite: ${limitFormatted}.`, 'green');
+    }
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return updatedState;
+}
+
+document.getElementById('open-storage-upgrade-btn')?.addEventListener('click', openStorageUpgradeModal);
+document.getElementById('post-storage-upgrade-btn')?.addEventListener('click', openStorageUpgradeModal);
+document.getElementById('close-storage-upgrade-modal')?.addEventListener('click', closeStorageUpgradeModal);
+document.getElementById('close-storage-success-btn')?.addEventListener('click', closeStorageUpgradeModal);
+document.getElementById('generate-storage-pix-btn')?.addEventListener('click', generateStorageUpgradePix);
+document.getElementById('copy-storage-pix-btn')?.addEventListener('click', copyStoragePixCode);
+document.getElementById('storage-pix-back-form-btn')?.addEventListener('click', resetStoragePixForm);
+
+document.getElementById('storage-pix-payer-cpf')?.addEventListener('input', (e) => {
+    let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+    if (v.length > 9) e.target.value = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
+    else if (v.length > 6) e.target.value = v.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3');
+    else if (v.length > 3) e.target.value = v.replace(/(\d{3})(\d{1,3})/, '$1.$2');
+    else e.target.value = v;
+    e.target.classList.remove('input-error');
+});
+document.getElementById('storage-pix-payer-name')?.addEventListener('input', (e) => {
+    e.target.classList.remove('input-error');
+});
+document.getElementById('storage-pix-payer-email')?.addEventListener('input', (e) => {
+    e.target.classList.remove('input-error');
+});
+
+if (typeof window !== 'undefined') {
+    window.DEFAULT_USER_STORAGE_LIMIT_BYTES = DEFAULT_USER_STORAGE_LIMIT_BYTES;
+    window.STORAGE_UPGRADE_EXTRA_BYTES = STORAGE_UPGRADE_EXTRA_BYTES;
+    window.STORAGE_UPGRADE_PRICE_BRL = STORAGE_UPGRADE_PRICE_BRL;
+    window.formatStorageBytes = formatStorageBytes;
+    window.estimateMediaPayloadBytes = estimateMediaPayloadBytes;
+    window.getUserStorageQuotaState = getUserStorageQuotaState;
+    window.checkUserStorageQuotaForUpload = checkUserStorageQuotaForUpload;
+    window.renderUserStorageQuotaUI = renderUserStorageQuotaUI;
+    window.handleStorageQuotaExceeded = handleStorageQuotaExceeded;
+    window.recordUserStorageUsageDelta = recordUserStorageUsageDelta;
+    window.openStorageUpgradeModal = openStorageUpgradeModal;
+    window.closeStorageUpgradeModal = closeStorageUpgradeModal;
+    window.resetStoragePixForm = resetStoragePixForm;
+    window.generateStorageUpgradePix = generateStorageUpgradePix;
+    window.startStoragePixStatusPolling = startStoragePixStatusPolling;
+    window.copyStoragePixCode = copyStoragePixCode;
+    window.handleSuccessfulStorageUpgradePayment = handleSuccessfulStorageUpgradePayment;
+}
+
 document.getElementById('change-pin-btn')?.addEventListener('click', () => {
     playSound(clickSound);
     document.getElementById('set-pin-overlay')?.classList.remove('unlocked');
@@ -43763,6 +45318,7 @@ document.getElementById('pin-toggle')?.addEventListener('change', async (e) => {
 document.getElementById('main-fab-btn')?.addEventListener('click', () => {
     playSound(clickSound);
     document.getElementById('create-group-panel')?.classList.add('active');
+    syncGroupCreateCounters();
     loadContactsForGroupCreation();
 });
 
@@ -43849,9 +45405,32 @@ document.getElementById('close-create-group')?.addEventListener('click', () => {
     document.getElementById('create-group-panel')?.classList.remove('active');
 });
 
+['group-name-input', 'group-desc-input'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && !el.dataset?.boundGroupCreateCounter) {
+        if (el.dataset) el.dataset.boundGroupCreateCounter = 'true';
+        el.addEventListener('input', syncGroupCreateCounters);
+        el.addEventListener('change', syncGroupCreateCounters);
+    }
+});
+syncGroupCreateCounters();
+
+['group-profile-name', 'group-profile-description'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && !el.dataset?.boundGroupProfileCounter) {
+        if (el.dataset) el.dataset.boundGroupProfileCounter = 'true';
+        el.addEventListener('input', syncGroupProfileCounters);
+        el.addEventListener('change', syncGroupProfileCounters);
+    }
+});
+
 document.getElementById('confirm-create-group')?.addEventListener('click', async () => {
-    const groupName = document.getElementById('group-name-input')?.value.trim() || 'Novo Grupo VIP';
-    const groupDesc = document.getElementById('group-desc-input')?.value.trim() || 'Grupo VIP';
+    const nameInput = document.getElementById('group-name-input');
+    const descInput = document.getElementById('group-desc-input');
+    const rawGroupName = String(nameInput?.value || '').trim().slice(0, MAX_GROUP_NAME_LENGTH);
+    const rawGroupDesc = String(descInput?.value || '').trim().slice(0, MAX_GROUP_DESCRIPTION_LENGTH);
+    const groupName = rawGroupName || 'Novo Grupo VIP';
+    const groupDesc = rawGroupDesc || 'Grupo VIP';
 
     const selectedMembers = [currentUser.uid];
     document.querySelectorAll('#contacts-selection-list input:checked').forEach(inp => selectedMembers.push(inp.value));
@@ -43886,6 +45465,10 @@ document.getElementById('confirm-create-group')?.addEventListener('click', async
         ).catch(() => {});
     }
 
+    if (nameInput) nameInput.value = '';
+    if (descInput) descInput.value = '';
+    syncGroupCreateCounters();
+
     showToast("Grupo Criado", `Grupo "${groupName}" criado com sucesso!`, "green");
     cleanupGroupCreationListeners();
     document.getElementById('create-group-panel')?.classList.remove('active');
@@ -43902,8 +45485,10 @@ document.getElementById('save-group-profile')?.addEventListener('click', async (
         showToast('Sem permissão', 'Apenas administradores do grupo podem salvar alterações.', 'red');
         return;
     }
-    const name = document.getElementById('group-profile-name')?.value.trim();
-    const description = document.getElementById('group-profile-description')?.value.trim() || '';
+    const nameEl = document.getElementById('group-profile-name');
+    const descEl = document.getElementById('group-profile-description');
+    const name = String(nameEl?.value || '').trim().slice(0, MAX_GROUP_NAME_LENGTH);
+    const description = String(descEl?.value || '').trim().slice(0, MAX_GROUP_DESCRIPTION_LENGTH);
     if (!name) {
         showToast('Nome obrigatório', 'Informe um nome para o grupo.', 'red');
         return;
@@ -43915,6 +45500,18 @@ document.getElementById('save-group-profile')?.addEventListener('click', async (
         managedGroup.name = name;
         managedGroup.description = description;
         managedGroup.avatar = pendingGroupAvatar;
+        if (nameEl) nameEl.value = name;
+        if (descEl) descEl.value = description;
+        syncGroupProfileCounters();
+        const descView = document.getElementById('group-profile-desc-view');
+        if (descView) {
+            if (description) {
+                descView.innerText = description;
+                descView.style.display = 'block';
+            } else {
+                descView.style.display = 'none';
+            }
+        }
         await syncGroupReferences(managedGroup);
         document.getElementById('group-profile-title').innerText = name;
         if (activeChatContact?.uid === managedGroup.groupId) {
@@ -46936,6 +48533,11 @@ if (typeof window !== 'undefined') {
     window.compressImageFileToKB = compressImageFileToKB;
     window.trimAndCompressVideoToKB = trimAndCompressVideoToKB;
     window.handlePostMediaSelection = handlePostMediaSelection;
+    window.POST_MEDIA_FORMAT_RULES = POST_MEDIA_FORMAT_RULES;
+    window.validatePostMediaFile = validatePostMediaFile;
+    window.validatePostRequiredFields = validatePostRequiredFields;
+    window.showPostMediaFormatFeedback = showPostMediaFormatFeedback;
+    window.syncPostFormatGuideUI = syncPostFormatGuideUI;
     window.resetPostComposer = resetPostComposer;
     window.updateCompanyLinkSectionVisibility = updateCompanyLinkSectionVisibility;
     window.getPendingPostMediaData = getPendingPostMediaData;
@@ -47153,11 +48755,26 @@ if (typeof window !== 'undefined') {
     window.validateProductDigitalLink = validateProductDigitalLink;
     window.applyDigitalLinkValidationFeedback = applyDigitalLinkValidationFeedback;
     window.setupProductDigitalLinkValidation = setupProductDigitalLinkValidation;
-    // Story: Limite de 90 Caracteres na Legenda & Link com Botão CTA (v1.0.165)
+    // Story: Limite de 90 Caracteres na Legenda & Link com Botão CTA (v1.0.165) + Limite 25 Perguntas Anônimas (v1.0.354)
     window.STORY_CTA_OPTIONS = STORY_CTA_OPTIONS;
     window.getStoryCtaIcon = getStoryCtaIcon;
     window.updateStatusBusinessLinkVisibility = updateStatusBusinessLinkVisibility;
     window.initStoryCaptionAndLinkControls = initStoryCaptionAndLinkControls;
+    window.MAX_STORY_ANONYMOUS_QUESTION_LENGTH = MAX_STORY_ANONYMOUS_QUESTION_LENGTH;
+    window.MAX_STORY_REGULAR_REPLY_LENGTH = MAX_STORY_REGULAR_REPLY_LENGTH;
+    window.DEFAULT_STORY_ANONYMOUS_PROMPT = DEFAULT_STORY_ANONYMOUS_PROMPT;
+    window.syncStoryAnonymousPromptCounter = syncStoryAnonymousPromptCounter;
+    window.syncStoryReplyInputLimits = syncStoryReplyInputLimits;
+    window.sendStoryReply = sendStoryReply;
+    // Grupos (Nome 15 / Descrição 160) & Comentários de Posts (250) (v1.0.355)
+    window.MAX_GROUP_NAME_LENGTH = MAX_GROUP_NAME_LENGTH;
+    window.MAX_GROUP_DESCRIPTION_LENGTH = MAX_GROUP_DESCRIPTION_LENGTH;
+    window.MAX_POST_COMMENT_LENGTH = MAX_POST_COMMENT_LENGTH;
+    window.syncGroupCreateCounters = syncGroupCreateCounters;
+    window.syncGroupProfileCounters = syncGroupProfileCounters;
+    window.syncCommentModalCounter = syncCommentModalCounter;
+    window.syncFeedCommentInputCounter = syncFeedCommentInputCounter;
+    window.syncCommentInlineEditCounter = syncCommentInlineEditCounter;
     // Conta Empresa: Categoria de Conteúdo Temporário (24h) (v1.0.166)
     window.BUSINESS_CONTENT_CATEGORIES = BUSINESS_CONTENT_CATEGORIES;
     window.isPostExpired = isPostExpired;
@@ -47252,6 +48869,13 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.enforcePostCaptionLimit = enforcePostCaptionLimit;
     window.parsePostHashtags = parsePostHashtags;
     window.enforcePostHashtagsLimit = enforcePostHashtagsLimit;
+    window.HASHTAG_NEW_BADGE_THRESHOLD = HASHTAG_NEW_BADGE_THRESHOLD;
+    window.formatHashtagUsageCount = formatHashtagUsageCount;
+    window.formatHashtagUsersLabel = formatHashtagUsersLabel;
+    window.collectPlatformHashtagStats = collectPlatformHashtagStats;
+    window.getPostHashtagSuggestions = getPostHashtagSuggestions;
+    window.renderPostHashtagSuggestions = renderPostHashtagSuggestions;
+    window.applyPostHashtagSuggestion = applyPostHashtagSuggestion;
     window.renderPostHashtagsChips = renderPostHashtagsChips;
     window.initPostTitleAndHashtagsControls = initPostTitleAndHashtagsControls;
     // Categoria do Post Exclusiva para Conta Pessoal (v1.0.193)
@@ -57481,6 +59105,39 @@ export const CHANNEL_PLAYLIST_TITLE_MAX = 20;
 export const CHANNEL_PLAYLIST_DESC_MAX = 120;
 let editingChannelPlaylistId = null;
 let pendingChannelPlaylistCoverUrl = '';
+export const MAX_CHANNEL_BIO_LENGTH = 300;
+export const CHANNEL_BANNER_SPECS = Object.freeze({
+    all: {
+        key: 'all',
+        label: 'Todas as áreas',
+        dimensions: '2560 × 1440 px',
+        aspectRatio: '16:9',
+        note: 'TV/Console: 2560 × 1440 px • Notebook/PC: 2560 × 423 px • Área segura Celular/Tablet: 1546 × 423 px.'
+    },
+    mobile: {
+        key: 'mobile',
+        label: 'Celular e Tablet',
+        dimensions: '1546 × 423 px',
+        aspectRatio: '3.65:1',
+        note: 'Área central segura (1546 × 423 px) visível sem cortes em celulares e tablets.'
+    },
+    desktop: {
+        key: 'desktop',
+        label: 'Notebook e PC',
+        dimensions: '2560 × 423 px',
+        aspectRatio: '6.05:1',
+        note: 'Faixa horizontal central (2560 × 423 px) exibida em telas de notebooks e computadores.'
+    },
+    tv: {
+        key: 'tv',
+        label: 'TV e Console',
+        dimensions: '2560 × 1440 px',
+        aspectRatio: '16:9',
+        note: 'Imagem completa (2560 × 1440 px, proporção 16:9) exibida em Smart TVs e consoles.'
+    }
+});
+let activeChannelBannerPreviewDevice = 'all';
+let channelBannerStudioOpen = false;
 
 /** Retorna true quando o canal do usuário está ativo (padrão true se ainda não definido). */
 export function isUserChannelEnabled(userData = currentProfile) {
@@ -59254,6 +60911,10 @@ export async function uploadChannelBannerFile(file) {
     }
 
     syncCustomizeBannerPreviewUI(bannerDataUrl);
+    const customizeModalEl = document.getElementById('channel-customize-modal');
+    if (customizeModalEl && (customizeModalEl.classList?.contains('active') || customizeModalEl.style?.display === 'flex')) {
+        toggleChannelBannerStudioPanel(true);
+    }
     renderChannelScreen();
     showToast('Banner Atualizado! ✨', 'O banner do seu canal foi salvo.', 'green');
     return bannerDataUrl;
@@ -59276,19 +60937,117 @@ export async function removeChannelBanner() {
     showToast('Banner Removido', 'O banner do canal foi removido.', 'blue');
 }
 
+export function syncChannelBioCounter() {
+    const bioInput = document.getElementById('channel-customize-bio-input');
+    const bioCounter = document.getElementById('channel-customize-bio-counter');
+    if (bioInput && typeof bioInput.value === 'string' && bioInput.value.length > MAX_CHANNEL_BIO_LENGTH) {
+        bioInput.value = bioInput.value.slice(0, MAX_CHANNEL_BIO_LENGTH);
+    }
+    if (bioCounter) {
+        const len = String(bioInput?.value || '').length;
+        bioCounter.innerText = `${len}/${MAX_CHANNEL_BIO_LENGTH}`;
+        bioCounter.classList?.toggle('is-limit', len >= MAX_CHANNEL_BIO_LENGTH);
+    }
+    return String(bioInput?.value || '').length;
+}
+
+function getCurrentChannelBannerUrlForPreview() {
+    const stageBg = document.getElementById('channel-banner-stage-bg');
+    if (stageBg?.dataset?.bannerUrl !== undefined) {
+        return String(stageBg.dataset.bannerUrl || '').trim();
+    }
+    const userData = currentUser?.uid ? getEffectiveChannelUserData(currentUser.uid, currentProfile) : currentProfile;
+    return String(userData?.channelBanner || '').trim();
+}
+
+export function setChannelBannerPreviewDevice(device = 'all') {
+    const normalized = Object.prototype.hasOwnProperty.call(CHANNEL_BANNER_SPECS, String(device || '').trim())
+        ? String(device || '').trim()
+        : 'all';
+    activeChannelBannerPreviewDevice = normalized;
+    const spec = CHANNEL_BANNER_SPECS[normalized];
+
+    if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('#channel-banner-device-tabs .channel-banner-device-tab').forEach(btn => {
+            const isSel = btn?.dataset?.bannerDevice === normalized;
+            btn?.classList?.toggle('active', isSel);
+            btn?.setAttribute?.('aria-selected', isSel ? 'true' : 'false');
+        });
+    }
+
+    const stageEl = document.getElementById('channel-banner-studio-stage');
+    if (stageEl) {
+        stageEl.className = `channel-banner-studio-stage is-mode-${normalized}`;
+        if (stageEl.dataset) stageEl.dataset.device = normalized;
+    }
+
+    const bannerUrl = getCurrentChannelBannerUrlForPreview();
+    const mockupEl = document.getElementById('channel-banner-device-mockup');
+    if (mockupEl) {
+        const userData = currentUser?.uid ? getEffectiveChannelUserData(currentUser.uid, currentProfile) : currentProfile;
+        const chName = escapeHTML(String(userData?.channelName || userData?.name || 'Seu Canal').trim() || 'Seu Canal');
+        const frameModeClass = normalized === 'all' ? 'desktop' : normalized;
+        const bgStyle = bannerUrl ? ` style="background-image:url('${escapeHTML(bannerUrl)}');"` : '';
+        mockupEl.innerHTML = `
+            <div class="channel-banner-mockup-title">Prévia em ${escapeHTML(spec.label)} (${escapeHTML(spec.dimensions)})</div>
+            <div class="channel-banner-mockup-frame is-${frameModeClass}">
+                <div class="channel-banner-mockup-banner"${bgStyle}>${bannerUrl ? '' : 'Sem banner configurado'}</div>
+                <div class="channel-banner-mockup-meta">
+                    <span class="channel-banner-mockup-dot"></span>
+                    <strong>${chName}</strong>
+                </div>
+            </div>
+        `;
+    }
+
+    const summaryEl = document.getElementById('channel-banner-spec-summary');
+    if (summaryEl) {
+        summaryEl.innerHTML = `
+            <div><strong>${escapeHTML(spec.label)}</strong> &bull; Formato exato: <strong>${escapeHTML(spec.dimensions)}</strong> (${escapeHTML(spec.aspectRatio)})</div>
+            <div>${escapeHTML(spec.note)}</div>
+        `;
+    }
+    return spec;
+}
+
+export function toggleChannelBannerStudioPanel(forceOpen = null) {
+    channelBannerStudioOpen = typeof forceOpen === 'boolean' ? forceOpen : !channelBannerStudioOpen;
+    const panelEl = document.getElementById('channel-banner-studio-panel');
+    const toggleBtn = document.getElementById('channel-banner-guide-toggle-btn');
+    if (panelEl) {
+        panelEl.style.display = channelBannerStudioOpen ? 'flex' : 'none';
+    }
+    if (toggleBtn) {
+        toggleBtn.classList?.toggle('active', channelBannerStudioOpen);
+        toggleBtn.setAttribute?.('aria-expanded', channelBannerStudioOpen ? 'true' : 'false');
+    }
+    if (channelBannerStudioOpen) {
+        setChannelBannerPreviewDevice(activeChannelBannerPreviewDevice);
+    }
+    if (window.lucide) lucide.createIcons();
+    return channelBannerStudioOpen;
+}
+
 function syncCustomizeBannerPreviewUI(bannerUrl) {
+    const cleanUrl = String(bannerUrl || '').trim();
     const preview = document.getElementById('channel-customize-banner-preview');
     const placeholder = document.getElementById('channel-customize-banner-placeholder');
     const removeBtn = document.getElementById('channel-customize-banner-remove-btn');
+    const stageBg = document.getElementById('channel-banner-stage-bg');
     if (preview) {
-        preview.style.backgroundImage = bannerUrl ? `url('${bannerUrl}')` : '';
+        preview.style.backgroundImage = cleanUrl ? `url('${cleanUrl}')` : '';
+    }
+    if (stageBg) {
+        stageBg.style.backgroundImage = cleanUrl ? `url('${cleanUrl}')` : '';
+        if (stageBg.dataset) stageBg.dataset.bannerUrl = cleanUrl;
     }
     if (placeholder) {
-        placeholder.style.display = bannerUrl ? 'none' : 'inline';
+        placeholder.style.display = cleanUrl ? 'none' : 'inline';
     }
     if (removeBtn) {
-        removeBtn.style.display = bannerUrl ? 'inline-flex' : 'none';
+        removeBtn.style.display = cleanUrl ? 'inline-flex' : 'none';
     }
+    setChannelBannerPreviewDevice(activeChannelBannerPreviewDevice);
 }
 
 export function syncChannelPlaylistModalCounters() {
@@ -59593,10 +61352,12 @@ export function openChannelCustomizeModal() {
     const enabledToggle = document.getElementById('channel-customize-enabled-toggle');
     const showFollowersToggle = document.getElementById('channel-customize-show-followers-toggle');
     if (nameInput) nameInput.value = userData.channelName || fullName || '';
-    if (bioInput) bioInput.value = userData.channelBio || userData.status || '';
+    if (bioInput) bioInput.value = String(userData.channelBio || userData.status || '').slice(0, MAX_CHANNEL_BIO_LENGTH);
     if (linkInput) linkInput.value = userData.channelLink || userData.website1 || '';
     if (enabledToggle) enabledToggle.checked = isUserChannelEnabled(userData);
     if (showFollowersToggle) showFollowersToggle.checked = userData.channelShowFollowers !== false;
+    syncChannelBioCounter();
+    setChannelBannerPreviewDevice(activeChannelBannerPreviewDevice);
 
     const scrollBody = document.getElementById('channel-customize-scroll-body');
     if (scrollBody) scrollBody.scrollTop = 0;
@@ -59624,7 +61385,7 @@ export async function saveChannelCustomizeModal() {
     const showFollowersToggle = document.getElementById('channel-customize-show-followers-toggle');
 
     const channelName = (nameInput?.value || '').trim().slice(0, 40);
-    const channelBio = (bioInput?.value || '').trim().slice(0, 300);
+    const channelBio = (bioInput?.value || '').trim().slice(0, MAX_CHANNEL_BIO_LENGTH);
     const rawLink = (linkInput?.value || '').trim().slice(0, 160);
     const parsedLink = rawLink ? normalizeChannelExternalUrl(rawLink) : null;
     if (rawLink && !parsedLink) {
@@ -60036,7 +61797,8 @@ export function renderCommentModalMemberEmojiBar(post = activeCommentPost) {
             const input = document.getElementById('comment-modal-input');
             const emoji = btn.dataset.emoji || '';
             if (input && emoji) {
-                input.value = `${input.value || ''}${emoji}`.slice(0, 220);
+                input.value = `${input.value || ''}${emoji}`.slice(0, MAX_POST_COMMENT_LENGTH);
+                syncCommentModalCounter();
                 input.focus?.();
             }
         };
@@ -61768,6 +63530,9 @@ const CHANNEL_COMMUNITY_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http
 let pendingChannelCommunityPhotos = [];
 let channelCommunityPublishing = false;
 
+export const MAX_CHANNEL_COMMUNITY_TEXT_LENGTH = 500;
+export const MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH = 130;
+export const MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH = 29;
 export const MIN_CHANNEL_COMMUNITY_POLL_OPTIONS = 2;
 export const MAX_CHANNEL_COMMUNITY_POLL_OPTIONS = 5;
 export const MAX_CHANNEL_COMMUNITY_IMAGE_POLL_OPTIONS = 3;
@@ -61776,6 +63541,31 @@ let channelCommunityPollType = 'text';
 let channelCommunityPollQuestion = '';
 let channelCommunityPollOptions = ['', ''];
 let channelCommunityPollOptionImages = ['', ''];
+
+export function syncChannelCommunityCharCounters() {
+    const inputEl = document.getElementById('channel-community-input');
+    const inputCounterEl = document.getElementById('channel-community-input-counter');
+    if (inputEl && typeof inputEl.value === 'string' && inputEl.value.length > MAX_CHANNEL_COMMUNITY_TEXT_LENGTH) {
+        inputEl.value = inputEl.value.slice(0, MAX_CHANNEL_COMMUNITY_TEXT_LENGTH);
+    }
+    if (inputCounterEl) {
+        const len = String(inputEl?.value || '').length;
+        inputCounterEl.innerText = `${len}/${MAX_CHANNEL_COMMUNITY_TEXT_LENGTH}`;
+        inputCounterEl.classList?.toggle('is-limit', len >= MAX_CHANNEL_COMMUNITY_TEXT_LENGTH);
+    }
+
+    const qInputEl = document.getElementById('channel-community-poll-question');
+    const qCounterEl = document.getElementById('channel-community-poll-question-counter');
+    if (qInputEl && typeof qInputEl.value === 'string' && qInputEl.value.length > MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH) {
+        qInputEl.value = qInputEl.value.slice(0, MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH);
+    }
+    if (qCounterEl) {
+        const qVal = qInputEl ? String(qInputEl.value || '') : String(channelCommunityPollQuestion || '');
+        const qLen = Math.min(qVal.length, MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH);
+        qCounterEl.innerText = `${qLen}/${MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH}`;
+        qCounterEl.classList?.toggle('is-limit', qLen >= MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH);
+    }
+}
 
 function getActiveChannelCommunityPollMaxOptions() {
     return channelCommunityPollType === 'image'
@@ -61869,6 +63659,7 @@ export function renderChannelCommunityPollBuilder() {
     if (questionInput && questionInput.value !== channelCommunityPollQuestion) {
         questionInput.value = channelCommunityPollQuestion;
     }
+    syncChannelCommunityCharCounters();
     if (countEl) {
         countEl.innerText = `${channelCommunityPollOptions.length}/${maxOpts}`;
     }
@@ -61886,6 +63677,8 @@ export function renderChannelCommunityPollBuilder() {
     optionsListEl.innerHTML = channelCommunityPollOptions.map((optVal, idx) => {
         const optImg = isImageMode ? (channelCommunityPollOptionImages[idx] || '') : '';
         const hasImg = Boolean(isImageMode && isSafeCommunityImageSrc(optImg));
+        const clampedOpt = String(optVal || '').slice(0, MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH);
+        const optLen = clampedOpt.length;
         const imgSlotHtml = isImageMode
             ? `
                 <div class="channel-community-poll-opt-img-slot${hasImg ? ' has-img' : ''}">
@@ -61900,7 +63693,8 @@ export function renderChannelCommunityPollBuilder() {
         return `
             <div class="channel-community-poll-option-input-row${isImageMode ? ' is-image-row' : ''}" data-poll-opt-row="${idx}">
                 ${imgSlotHtml}
-                <input type="text" class="channel-community-poll-input channel-community-poll-option-input" data-poll-opt-index="${idx}" maxlength="100" value="${escapeHTML(optVal)}" placeholder="${isImageMode ? `Legenda da resposta ${idx + 1} (opcional)` : `Resposta ${idx + 1}`}" aria-label="Resposta ${idx + 1} da enquete">
+                <input type="text" class="channel-community-poll-input channel-community-poll-option-input" data-poll-opt-index="${idx}" maxlength="${MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH}" value="${escapeHTML(clampedOpt)}" placeholder="${isImageMode ? `Legenda da resposta ${idx + 1} (opcional)` : `Resposta ${idx + 1}`}" aria-label="Resposta ${idx + 1} da enquete">
+                <span class="channel-community-poll-opt-counter${optLen >= MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH ? ' is-limit' : ''}" data-poll-opt-counter="${idx}">${optLen}/${MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH}</span>
                 ${canRemove ? `<button type="button" class="channel-community-poll-option-remove-btn" data-remove-poll-opt="${idx}" aria-label="Remover resposta ${idx + 1}" title="Remover resposta">&times;</button>` : ''}
             </div>
         `;
@@ -61909,7 +63703,15 @@ export function renderChannelCommunityPollBuilder() {
     optionsListEl.querySelectorAll('[data-poll-opt-index]').forEach(inp => {
         inp.addEventListener('input', (e) => {
             const idx = Number(inp.dataset.pollOptIndex);
-            updateChannelCommunityPollOption(idx, e?.target?.value ?? inp.value ?? '');
+            const rawVal = e?.target?.value ?? inp.value ?? '';
+            updateChannelCommunityPollOption(idx, rawVal);
+            const clamped = String(channelCommunityPollOptions[idx] || '');
+            if (inp.value !== clamped) inp.value = clamped;
+            const optCounterEl = optionsListEl.querySelector(`[data-poll-opt-counter="${idx}"]`);
+            if (optCounterEl) {
+                optCounterEl.innerText = `${clamped.length}/${MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH}`;
+                optCounterEl.classList?.toggle('is-limit', clamped.length >= MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH);
+            }
         });
     });
 
@@ -61997,11 +63799,12 @@ export function resetChannelCommunityPollBuilder() {
 }
 
 export function setChannelCommunityPollQuestion(value) {
-    channelCommunityPollQuestion = String(value || '').slice(0, 180);
+    channelCommunityPollQuestion = String(value || '').slice(0, MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH);
     const qInput = document.getElementById('channel-community-poll-question');
     if (qInput && qInput.value !== channelCommunityPollQuestion) {
         qInput.value = channelCommunityPollQuestion;
     }
+    syncChannelCommunityCharCounters();
     return channelCommunityPollQuestion;
 }
 
@@ -62015,7 +63818,7 @@ export function addChannelCommunityPollOption(initialText = '', initialImage = '
         );
         return { added: false, total: channelCommunityPollOptions.length };
     }
-    channelCommunityPollOptions.push(String(initialText || '').slice(0, 100));
+    channelCommunityPollOptions.push(String(initialText || '').slice(0, MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH));
     channelCommunityPollOptionImages.push(
         channelCommunityPollType === 'image' && isSafeCommunityImageSrc(initialImage) ? initialImage : ''
     );
@@ -62027,7 +63830,15 @@ export function addChannelCommunityPollOption(initialText = '', initialImage = '
 export function updateChannelCommunityPollOption(index, value) {
     const idx = Number(index);
     if (!Number.isInteger(idx) || idx < 0 || idx >= channelCommunityPollOptions.length) return false;
-    channelCommunityPollOptions[idx] = String(value || '').slice(0, 100);
+    const clamped = String(value || '').slice(0, MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH);
+    channelCommunityPollOptions[idx] = clamped;
+    const optInput = document.querySelector?.(`#channel-community-poll-options-list [data-poll-opt-index="${idx}"]`);
+    if (optInput && optInput.value !== clamped) optInput.value = clamped;
+    const optCounter = document.querySelector?.(`#channel-community-poll-options-list [data-poll-opt-counter="${idx}"]`);
+    if (optCounter) {
+        optCounter.innerText = `${clamped.length}/${MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH}`;
+        optCounter.classList?.toggle('is-limit', clamped.length >= MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH);
+    }
     return true;
 }
 
@@ -62433,6 +64244,10 @@ export async function deleteChannelCommunityPost(commPostId, options = {}) {
         try {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
+
+        if (removedPost && Number(removedPost.storageBytes || 0) > 0) {
+            await recordUserStorageUsageDelta(-Number(removedPost.storageBytes));
+        }
     }
 
     await cleanupChannelCommunityPostMedia(removedPost);
@@ -62464,6 +64279,7 @@ export function openChannelCommunityModal(options = {}) {
         if (isOwner && communityUnlocked) {
             renderChannelCommunityPhotoPreview();
             renderChannelCommunityPollBuilder();
+            syncChannelCommunityCharCounters();
         }
     }
     listEl.innerHTML = posts.length
@@ -62758,7 +64574,7 @@ export async function publishChannelCommunityPost() {
         return false;
     }
     const input = document.getElementById('channel-community-input');
-    const text = (input?.value || '').trim();
+    const text = (input?.value || '').trim().slice(0, MAX_CHANNEL_COMMUNITY_TEXT_LENGTH);
     const photosToPublish = getPendingChannelCommunityPhotos();
 
     let pollPayload = null;
@@ -62766,7 +64582,7 @@ export async function publishChannelCommunityPost() {
     if (channelCommunityPollActive) {
         const questionInputEl = document.getElementById('channel-community-poll-question');
         const rawQuestion = (questionInputEl?.value ?? '').trim() ? questionInputEl.value : channelCommunityPollQuestion;
-        const pollQuestion = String(rawQuestion || '').trim().slice(0, 180);
+        const pollQuestion = String(rawQuestion || '').trim().slice(0, MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH);
         if (!pollQuestion) {
             showToast('Pergunta obrigatória', 'Digite a pergunta da sua enquete.', 'yellow');
             return false;
@@ -62775,7 +64591,7 @@ export async function publishChannelCommunityPost() {
         if (channelCommunityPollType === 'image') {
             const limit = Math.min(channelCommunityPollOptions.length, MAX_CHANNEL_COMMUNITY_IMAGE_POLL_OPTIONS);
             for (let i = 0; i < limit; i++) {
-                const optText = String(channelCommunityPollOptions[i] || '').trim().slice(0, 100);
+                const optText = String(channelCommunityPollOptions[i] || '').trim().slice(0, MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH);
                 const optImg = channelCommunityPollOptionImages[i] || '';
                 if (!optText && !optImg) continue;
                 if (!isSafeCommunityImageSrc(optImg)) {
@@ -62805,7 +64621,7 @@ export async function publishChannelCommunityPost() {
             };
         } else {
             const cleanedOptions = channelCommunityPollOptions
-                .map(opt => String(opt || '').trim().slice(0, 100))
+                .map(opt => String(opt || '').trim().slice(0, MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH))
                 .filter(Boolean);
             if (cleanedOptions.length < MIN_CHANNEL_COMMUNITY_POLL_OPTIONS) {
                 showToast('Respostas insuficientes', `Adicione pelo menos ${MIN_CHANNEL_COMMUNITY_POLL_OPTIONS} respostas na enquete.`, 'yellow');
@@ -62845,6 +64661,20 @@ export async function publishChannelCommunityPost() {
         const check = analyzeConversationByAI({ uid: currentUser.uid, text: aiCheckText, account: currentProfile });
         if (check?.shouldBlock) {
             showToast('Bloqueado pela IA 🛡️', check.alertMessage || 'Conteúdo bloqueado por segurança.', 'red');
+            return false;
+        }
+    }
+
+    const incomingCommBytes = [
+        ...(Array.isArray(photosToPublish) ? photosToPublish.map(p => estimateMediaPayloadBytes(p?.dataUrl || '', p?.size || 0)) : []),
+        ...((pollPayload && pollPayload.type === 'image' && Array.isArray(pendingImagePollEntries))
+            ? pendingImagePollEntries.map(e => estimateMediaPayloadBytes(e?.dataUrl || '', e?.size || 0))
+            : [])
+    ].reduce((acc, n) => acc + n, 0);
+    if (incomingCommBytes > 0) {
+        const commStorageCheck = checkUserStorageQuotaForUpload(incomingCommBytes, currentProfile);
+        if (!commStorageCheck.allowed) {
+            handleStorageQuotaExceeded(commStorageCheck);
             return false;
         }
     }
@@ -62924,6 +64754,9 @@ export async function publishChannelCommunityPost() {
         if (pollPayload) {
             newPost.poll = pollPayload;
         }
+        if (incomingCommBytes > 0) {
+            newPost.storageBytes = incomingCommBytes;
+        }
 
         const combined = [newPost, ...existing];
         const nextList = combined.slice(0, 40);
@@ -62942,10 +64775,15 @@ export async function publishChannelCommunityPost() {
         if (input) input.value = '';
         clearPendingChannelCommunityPhotos();
         resetChannelCommunityPollBuilder();
+        syncChannelCommunityCharCounters();
 
         try {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
+
+        if (incomingCommBytes > 0) {
+            await recordUserStorageUsageDelta(incomingCommBytes);
+        }
 
         openChannelCommunityModal();
         renderChannelScreen();
@@ -63096,6 +64934,38 @@ function isChannelManageModalOpen() {
     return Boolean(modal && (modal.style.display === 'flex' || modal.classList?.contains('active')));
 }
 
+export const MAX_CHANNEL_MANAGE_TITLE_LENGTH = 80;
+export const MAX_CHANNEL_MANAGE_CAPTION_LENGTH = 500;
+
+export function syncChannelManageEditCounters(containerEl = null) {
+    const box = containerEl || document.querySelector?.('#channel-manage-list .channel-manage-edit-box');
+    if (!box) return { titleLength: 0, captionLength: 0 };
+
+    const titleInp = box.querySelector?.('.channel-manage-edit-title');
+    const titleCounter = box.querySelector?.('.channel-manage-edit-title-counter');
+    if (titleInp && typeof titleInp.value === 'string' && titleInp.value.length > MAX_CHANNEL_MANAGE_TITLE_LENGTH) {
+        titleInp.value = titleInp.value.slice(0, MAX_CHANNEL_MANAGE_TITLE_LENGTH);
+    }
+    const titleLength = String(titleInp?.value || '').length;
+    if (titleCounter) {
+        titleCounter.innerText = `${titleLength}/${MAX_CHANNEL_MANAGE_TITLE_LENGTH}`;
+        titleCounter.classList?.toggle('limit-reached', titleLength >= MAX_CHANNEL_MANAGE_TITLE_LENGTH);
+    }
+
+    const captionInp = box.querySelector?.('.channel-manage-edit-caption');
+    const captionCounter = box.querySelector?.('.channel-manage-edit-caption-counter');
+    if (captionInp && typeof captionInp.value === 'string' && captionInp.value.length > MAX_CHANNEL_MANAGE_CAPTION_LENGTH) {
+        captionInp.value = captionInp.value.slice(0, MAX_CHANNEL_MANAGE_CAPTION_LENGTH);
+    }
+    const captionLength = String(captionInp?.value || '').length;
+    if (captionCounter) {
+        captionCounter.innerText = `${captionLength}/${MAX_CHANNEL_MANAGE_CAPTION_LENGTH}`;
+        captionCounter.classList?.toggle('limit-reached', captionLength >= MAX_CHANNEL_MANAGE_CAPTION_LENGTH);
+    }
+
+    return { titleLength, captionLength };
+}
+
 /** Atualiza metadados editáveis (título, legenda, aba ou música) de uma publicação gerenciada no canal. */
 export async function updateChannelManagedPost(postId, updates = {}) {
     const idStr = String(postId || '');
@@ -63105,10 +64975,10 @@ export async function updateChannelManagedPost(postId, updates = {}) {
     const payload = {};
 
     if (Object.prototype.hasOwnProperty.call(updates, 'title')) {
-        payload.title = String(updates.title || '').trim().slice(0, 80);
+        payload.title = String(updates.title || '').trim().slice(0, MAX_CHANNEL_MANAGE_TITLE_LENGTH);
     }
     if (Object.prototype.hasOwnProperty.call(updates, 'caption')) {
-        payload.caption = String(updates.caption || '').trim().slice(0, 500);
+        payload.caption = String(updates.caption || '').trim().slice(0, MAX_CHANNEL_MANAGE_CAPTION_LENGTH);
     }
     if (Object.prototype.hasOwnProperty.call(updates, 'channelFormat')) {
         payload.channelFormat = String(updates.channelFormat || '').trim();
@@ -63263,10 +65133,20 @@ function renderChannelManageItemHTML(post) {
         `;
 
     const isEditing = activeChannelManageEditPostId === postId;
+    const editTitleVal = String(post.title || '').slice(0, MAX_CHANNEL_MANAGE_TITLE_LENGTH);
+    const editCaptionVal = String(post.caption || '').slice(0, MAX_CHANNEL_MANAGE_CAPTION_LENGTH);
     const editBoxHTML = isEditing ? `
         <div class="channel-manage-edit-box" data-post-id="${escapeHTML(postId)}">
-            <input type="text" class="channel-modal-input channel-manage-edit-title" maxlength="80" placeholder="Título..." value="${escapeHTML(post.title || '')}" aria-label="Título da publicação">
-            <textarea class="channel-modal-textarea channel-manage-edit-caption" rows="2" maxlength="500" placeholder="Legenda..." aria-label="Legenda da publicação">${escapeHTML(post.caption || '')}</textarea>
+            <div class="post-field-header-row channel-manage-edit-header">
+                <label class="post-caption-label">Título do Post</label>
+                <span class="post-char-counter channel-manage-edit-title-counter${editTitleVal.length >= MAX_CHANNEL_MANAGE_TITLE_LENGTH ? ' limit-reached' : ''}" data-post-id="${escapeHTML(postId)}">${editTitleVal.length}/${MAX_CHANNEL_MANAGE_TITLE_LENGTH}</span>
+            </div>
+            <input type="text" class="channel-modal-input channel-manage-edit-title" maxlength="${MAX_CHANNEL_MANAGE_TITLE_LENGTH}" placeholder="Título..." value="${escapeHTML(editTitleVal)}" aria-label="Título da publicação">
+            <div class="post-field-header-row channel-manage-edit-header">
+                <label class="post-caption-label">Descrição / Legenda</label>
+                <span class="post-char-counter channel-manage-edit-caption-counter${editCaptionVal.length >= MAX_CHANNEL_MANAGE_CAPTION_LENGTH ? ' limit-reached' : ''}" data-post-id="${escapeHTML(postId)}">${editCaptionVal.length}/${MAX_CHANNEL_MANAGE_CAPTION_LENGTH}</span>
+            </div>
+            <textarea class="channel-modal-textarea channel-manage-edit-caption" rows="3" maxlength="${MAX_CHANNEL_MANAGE_CAPTION_LENGTH}" placeholder="Descrição..." aria-label="Descrição da publicação">${escapeHTML(editCaptionVal)}</textarea>
             <div class="channel-manage-edit-music-row">
                 <button type="button" class="channel-pill-btn channel-manage-action-btn" data-action="channel-pick-music" data-post-id="${escapeHTML(postId)}">
                     <i data-lucide="music"></i> ${hasMusic ? 'Trocar música' : 'Anexar música'}
@@ -63314,13 +65194,16 @@ function renderChannelManageItemHTML(post) {
     `;
 }
 
-export function openChannelManageModal(filter = activeChannelManageFilter) {
+export function openChannelManageModal(filter = activeChannelManageFilter, editPostId = undefined) {
     const modal = document.getElementById('channel-manage-modal');
     const listEl = document.getElementById('channel-manage-list');
     if (!modal || !listEl || !currentUser?.uid) return;
 
     const wasOpen = isChannelManageModalOpen();
     activeChannelManageFilter = normalizeChannelManageFilter(filter);
+    if (editPostId !== undefined) {
+        activeChannelManageEditPostId = editPostId ? String(editPostId) : null;
+    }
     const metaByFilter = {
         videos: {
             icon: 'film',
@@ -63720,6 +65603,13 @@ function bindChannelScreenListeners() {
     });
 
     const manageListEl = document.getElementById('channel-manage-list');
+    manageListEl?.addEventListener('input', (e) => {
+        const target = e?.target;
+        if (!target) return;
+        if (target.classList?.contains('channel-manage-edit-title') || target.classList?.contains('channel-manage-edit-caption')) {
+            syncChannelManageEditCounters(target.closest?.('.channel-manage-edit-box'));
+        }
+    });
     manageListEl?.addEventListener('change', async (e) => {
         const formatSel = e?.target?.closest?.('[data-action="channel-set-format"]');
         if (formatSel) {
@@ -63838,6 +65728,7 @@ function bindChannelScreenListeners() {
         playSound(clickSound);
         resetChannelCommunityPollBuilder();
     });
+    document.getElementById('channel-community-input')?.addEventListener('input', syncChannelCommunityCharCounters);
     document.getElementById('channel-community-poll-question')?.addEventListener('input', (e) => {
         setChannelCommunityPollQuestion(e?.target?.value ?? '');
     });
@@ -63932,6 +65823,18 @@ function bindChannelScreenListeners() {
     document.getElementById('channel-member-check-pix-btn')?.addEventListener('click', () => checkChannelMemberPaymentStatus());
     document.getElementById('channel-member-success-close-btn')?.addEventListener('click', closeChannelMemberCheckoutModal);
 
+    document.getElementById('channel-customize-bio-input')?.addEventListener('input', syncChannelBioCounter);
+    document.getElementById('channel-banner-guide-toggle-btn')?.addEventListener('click', () => {
+        playSound(clickSound);
+        toggleChannelBannerStudioPanel();
+    });
+    document.querySelectorAll('#channel-banner-device-tabs .channel-banner-device-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+            playSound(clickSound);
+            setChannelBannerPreviewDevice(btn.dataset.bannerDevice);
+        });
+    });
+
     document.getElementById('channel-playlist-title-input')?.addEventListener('input', syncChannelPlaylistModalCounters);
     document.getElementById('channel-playlist-desc-input')?.addEventListener('input', syncChannelPlaylistModalCounters);
     const playlistCoverFileInput = document.getElementById('channel-playlist-cover-input');
@@ -64001,6 +65904,11 @@ if (typeof window !== 'undefined') {
     window.classifyFollowAttributionSource = classifyFollowAttributionSource;
     window.uploadChannelBannerFile = uploadChannelBannerFile;
     window.removeChannelBanner = removeChannelBanner;
+    window.MAX_CHANNEL_BIO_LENGTH = MAX_CHANNEL_BIO_LENGTH;
+    window.CHANNEL_BANNER_SPECS = CHANNEL_BANNER_SPECS;
+    window.syncChannelBioCounter = syncChannelBioCounter;
+    window.toggleChannelBannerStudioPanel = toggleChannelBannerStudioPanel;
+    window.setChannelBannerPreviewDevice = setChannelBannerPreviewDevice;
     window.openChannelCustomizeModal = openChannelCustomizeModal;
     window.openChannelCustomizeScreen = openChannelCustomizeModal;
     window.closeChannelCustomizeScreen = closeChannelCustomizeScreen;
@@ -64022,6 +65930,10 @@ if (typeof window !== 'undefined') {
     window.handleChannelCommunityPhotoSelection = handleChannelCommunityPhotoSelection;
     window.hydrateChannelCommunityMedia = hydrateChannelCommunityMedia;
     window.deleteChannelCommunityPost = deleteChannelCommunityPost;
+    window.MAX_CHANNEL_COMMUNITY_TEXT_LENGTH = MAX_CHANNEL_COMMUNITY_TEXT_LENGTH;
+    window.MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH = MAX_CHANNEL_COMMUNITY_POLL_QUESTION_LENGTH;
+    window.MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH = MAX_CHANNEL_COMMUNITY_POLL_OPTION_LENGTH;
+    window.syncChannelCommunityCharCounters = syncChannelCommunityCharCounters;
     window.MIN_CHANNEL_COMMUNITY_POLL_OPTIONS = MIN_CHANNEL_COMMUNITY_POLL_OPTIONS;
     window.MAX_CHANNEL_COMMUNITY_POLL_OPTIONS = MAX_CHANNEL_COMMUNITY_POLL_OPTIONS;
     window.MAX_CHANNEL_COMMUNITY_IMAGE_POLL_OPTIONS = MAX_CHANNEL_COMMUNITY_IMAGE_POLL_OPTIONS;
@@ -64038,6 +65950,9 @@ if (typeof window !== 'undefined') {
     window.clearChannelCommunityPollOptionImage = clearChannelCommunityPollOptionImage;
     window.renderChannelCommunityPollBuilder = renderChannelCommunityPollBuilder;
     window.voteChannelCommunityPoll = voteChannelCommunityPoll;
+    window.MAX_CHANNEL_MANAGE_TITLE_LENGTH = MAX_CHANNEL_MANAGE_TITLE_LENGTH;
+    window.MAX_CHANNEL_MANAGE_CAPTION_LENGTH = MAX_CHANNEL_MANAGE_CAPTION_LENGTH;
+    window.syncChannelManageEditCounters = syncChannelManageEditCounters;
     window.openChannelManageModal = openChannelManageModal;
     window.openChannelManageScreen = openChannelManageModal;
     window.closeChannelManageScreen = closeChannelManageScreen;
