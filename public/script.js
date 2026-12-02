@@ -24906,7 +24906,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.348';
+export const CURRENT_APP_VERSION = '1.0.349';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -35483,6 +35483,9 @@ export async function submitInlineComment(postId, text) {
         const postData = postSnap.data();
         const comments = Array.isArray(postData.comments) ? [...postData.comments] : [];
         const postObj = { id: postId, ...postData, comments };
+        if (postObj.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
+            await ensurePostOwnerChannelDataLoaded(postObj.authorUid).catch(() => {});
+        }
         if (typeof handleCommentSubmissionByAI === 'function') {
             const aiCheck = await handleCommentSubmissionByAI({
                 uid: currentUser.uid,
@@ -35501,9 +35504,6 @@ export async function submitInlineComment(postId, text) {
             }
         }
         const commentId = 'comm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-        if (postObj.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
-            await ensurePostOwnerChannelDataLoaded(postObj.authorUid).catch(() => {});
-        }
         const isMyVip = checkIsVipUser(currentProfile);
         const memberCtx = getChannelMemberCommentContext(postObj, currentUser.uid);
         const superFanCtx = getChannelSuperFanCommentContext(postObj, currentUser.uid);
@@ -39844,6 +39844,10 @@ export async function submitPostComment() {
     const text = input?.value?.trim();
     if (!text) return;
 
+    if (activeCommentPost.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
+        await ensurePostOwnerChannelDataLoaded(activeCommentPost.authorUid).catch(() => {});
+    }
+
     if (typeof handleCommentSubmissionByAI === 'function') {
         const aiCheck = await handleCommentSubmissionByAI({
             uid: currentUser.uid,
@@ -39860,9 +39864,6 @@ export async function submitPostComment() {
         }
     }
 
-    if (activeCommentPost.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
-        await ensurePostOwnerChannelDataLoaded(activeCommentPost.authorUid).catch(() => {});
-    }
     const isMyVip = checkIsVipUser(currentProfile);
     const memberCtx = getChannelMemberCommentContext(activeCommentPost, currentUser.uid);
     const superFanCtx = getChannelSuperFanCommentContext(activeCommentPost, currentUser.uid);
@@ -47654,6 +47655,8 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.getCommentAuthorIdentityKey = getCommentAuthorIdentityKey;
     window.getCommentDuplicateKeyForSameUser = getCommentDuplicateKeyForSameUser;
     window.hasSameUserDuplicateComment = hasSameUserDuplicateComment;
+    window.hasChannelUnlimitedEmojiPrivilege = hasChannelUnlimitedEmojiPrivilege;
+    window.isPrivilegedChannelEmojiComment = isPrivilegedChannelEmojiComment;
     window.applyCommentPunishmentByAI = applyCommentPunishmentByAI;
     window.unblockUserCommentsByAI = unblockUserCommentsByAI;
     window.analyzeCommentByAI = analyzeCommentByAI;
@@ -54970,6 +54973,27 @@ export function hasSameUserDuplicateComment(post = null, uid = null, text = '', 
     return { isDuplicate: false, duplicateKey, existingComment: null };
 }
 
+export function hasChannelUnlimitedEmojiPrivilege(post = null, uid = null, commentObj = null) {
+    if (!post || typeof post !== 'object') return false;
+    const targetUid = String(uid || commentObj?.authorUid || commentObj?.uid || '').trim();
+    if (!targetUid) return false;
+    if (typeof getChannelMemberCommentContext === 'function') {
+        const ctx = getChannelMemberCommentContext(post, targetUid, commentObj);
+        // Apenas Seja Membro e Super Fã daquele canal possuem envio ilimitado de emoji pulsante
+        return Boolean(ctx && (ctx.isMember || ctx.isSuperFan) && ctx.animatedEmojis);
+    }
+    if (commentObj && (commentObj.isChannelMember || commentObj.isChannelSuperFan)) {
+        return commentObj.memberAnimatedEmojis !== false;
+    }
+    return false;
+}
+
+export function isPrivilegedChannelEmojiComment(post = null, uid = null, text = '', commentObj = null) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText || !isEmojiOnlyCommentText(cleanText)) return false;
+    return hasChannelUnlimitedEmojiPrivilege(post, uid, commentObj);
+}
+
 function isRandomOrSpamCommentForAI(text = '') {
     const trimmed = String(text || '').trim();
     if (!trimmed) return false;
@@ -55150,6 +55174,7 @@ export function analyzeCommentByAI({
     text = '',
     post = null,
     account = null,
+    commentObj = null,
     reportsCount = null,
     now = Date.now(),
     trackRate = false
@@ -55164,10 +55189,12 @@ export function analyzeCommentByAI({
     let isHighlyReported = false;
 
     if (!cleanText) {
-        return { isSafe: true, shouldDelete: false, punishment: 'none', isSameUserDuplicate: false, riskScore: 0, riskLevel: 'low', signals };
+        return { isSafe: true, shouldDelete: false, punishment: 'none', isSameUserDuplicate: false, isPrivilegedChannelEmoji: false, riskScore: 0, riskLevel: 'low', signals };
     }
 
-    const sameUserDup = (uid || account)
+    const isPrivilegedChannelEmoji = isPrivilegedChannelEmojiComment(post, uid, cleanText, commentObj);
+
+    const sameUserDup = (!isPrivilegedChannelEmoji && (uid || account))
         ? hasSameUserDuplicateComment(post, uid, cleanText, { excludeCommentId: commentId, account })
         : { isDuplicate: false, duplicateKey: '', existingComment: null };
     const isSameUserDuplicate = Boolean(sameUserDup.isDuplicate);
@@ -55191,8 +55218,8 @@ export function analyzeCommentByAI({
         }
     }
 
-    // 3. Envios muito rápidos (rajada em < 20s -> apagar e bloquear por 48h)
-    if (uid && trackRate && !isSameUserDuplicate) {
+    // 3. Envios muito rápidos (rajada em < 20s -> apagar e bloquear por 48h; Membro/Super Fã do canal com emoji pulsante fica isento)
+    if (uid && trackRate && !isSameUserDuplicate && !isPrivilegedChannelEmoji) {
         const hist = (aiBehaviorTracker.commentTimestamps.get(uid) || []).filter(c => now - c.ts <= 25000);
         hist.push({ ts: now, postId, commentId, text: cleanText });
         aiBehaviorTracker.commentTimestamps.set(uid, hist);
@@ -55202,36 +55229,39 @@ export function analyzeCommentByAI({
         }
     }
 
-    // 4. Repetitividade no mesmo post ou pelo mesmo usuário, além de texto aleatório/spam
+    // 4. Repetitividade no mesmo post ou pelo mesmo usuário, além de texto aleatório/spam (não restringe emoji pulsante de Membro/Super Fã)
     const compareKey = getCommentCompareKeyForAI(cleanText);
     const postComments = Array.isArray(post?.comments) ? post.comments : [];
     const othersOnPost = postComments.filter(c => !commentId || c.id !== commentId);
 
-    if (isSameUserDuplicate) {
-        isRepetitive = true;
-        signals.push('Você já enviou este comentário nesta publicação. Comentários repetidos pelo mesmo usuário não são permitidos');
-    }
-
-    if (compareKey && othersOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
-        isRepetitive = true;
-        signals.push('Comentário repetido no mesmo post');
-    }
-
-    if (uid) {
-        const sameUserOnPost = othersOnPost.filter(c => c.authorUid === uid);
-        if (compareKey && sameUserOnPost.length >= 1 && sameUserOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
+    if (!isPrivilegedChannelEmoji) {
+        if (isSameUserDuplicate) {
             isRepetitive = true;
-            signals.push('Mesmo usuário enviando comentários repetidos no post');
+            signals.push('Você já enviou este comentário nesta publicação. Comentários repetidos pelo mesmo usuário não são permitidos');
         }
-        if (sameUserOnPost.length >= 3) {
-            isRepetitive = true;
-            signals.push(`Usuário enviou muitos comentários seguidos no mesmo post (${sameUserOnPost.length + 1}x)`);
-        }
-    }
 
-    if (isRandomOrSpamCommentForAI(cleanText)) {
-        isRandomSpam = true;
-        signals.push('Comentário aleatório / spam repetitivo sem sentido');
+        if (compareKey && othersOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
+            isRepetitive = true;
+            signals.push('Comentário repetido no mesmo post');
+        }
+
+        if (uid) {
+            const sameUserOnPost = othersOnPost.filter(c => c.authorUid === uid);
+            if (compareKey && sameUserOnPost.length >= 1 && sameUserOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
+                isRepetitive = true;
+                signals.push('Mesmo usuário enviando comentários repetidos no post');
+            }
+            const countableSameUserOnPost = sameUserOnPost.filter(c => !isPrivilegedChannelEmojiComment(post, uid, c.text || '', c));
+            if (countableSameUserOnPost.length >= 3) {
+                isRepetitive = true;
+                signals.push(`Usuário enviou muitos comentários seguidos no mesmo post (${countableSameUserOnPost.length + 1}x)`);
+            }
+        }
+
+        if (isRandomOrSpamCommentForAI(cleanText)) {
+            isRandomSpam = true;
+            signals.push('Comentário aleatório / spam repetitivo sem sentido');
+        }
     }
 
     // 5. Múltiplas denúncias (>= 3 denúncias -> apagar automaticamente)
@@ -55271,6 +55301,7 @@ export function analyzeCommentByAI({
         isTooFast,
         isRepetitive,
         isSameUserDuplicate,
+        isPrivilegedChannelEmoji,
         isRandomSpam,
         isHighlyReported,
         riskScore,
@@ -55301,7 +55332,7 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
     const rapidBurstAuthors = new Set();
     if (aiEnabled) {
         for (const c of post.comments) {
-            if (!c || !c.authorUid) continue;
+            if (!c || !c.authorUid || isPrivilegedChannelEmojiComment(post, c.authorUid, c.text || '', c)) continue;
             const ts = Number(c.createdAt) || 0;
             if (!ts) continue;
             const arr = authorTimestampsMap.get(c.authorUid) || [];
@@ -55325,6 +55356,7 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
         const cText = String(c.text || '');
         const cNorm = getCommentCompareKeyForAI(cText);
         const cUid = c.authorUid || c.uid || '';
+        const isPrivEmoji = isPrivilegedChannelEmojiComment(post, cUid, cText, c);
         const cAuthorKey = getCommentAuthorIdentityKey(c, cUid);
         const cDupKey = getCommentDuplicateKeyForSameUser(cText);
         const isSameUserDup = Boolean(cAuthorKey && cDupKey && seenByAuthorKey.get(cAuthorKey)?.has(cDupKey));
@@ -55340,6 +55372,7 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
             commentId: c.id,
             text: cText,
             post: { id: post.id, comments: [] }, // duplicata controlada pelo seenSamePostNormalized / seenByAuthorKey
+            commentObj: c,
             reportsCount: cReports,
             trackRate: false
         }) : { hasProfanity: false, hasLink: false, isHighlyReported: false, isRandomSpam: false, riskLevel: 'low', riskScore: 0, signals: [] };
@@ -55349,11 +55382,13 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
             if (evalRes.hasProfanity) removeReason = 'Palavrão / xingamento';
             else if (evalRes.hasLink) removeReason = 'Link não permitido (http:// / https://)';
             else if (evalRes.isHighlyReported) removeReason = `Múltiplas denúncias (${cReports})`;
-            else if (evalRes.isRandomSpam) removeReason = 'Comentário aleatório / spam';
-            else if (cUid && rapidBurstAuthors.has(cUid)) removeReason = 'Envio muito rápido repetitivo (48h)';
-            else if (isSameUserDup) removeReason = 'Comentário repetido pelo mesmo usuário no mesmo post';
-            else if (cNorm && seenSamePostNormalized.has(cNorm)) removeReason = 'Comentário repetido no mesmo post';
-        } else if (isSameUserDup) {
+            else if (!isPrivEmoji) {
+                if (evalRes.isRandomSpam) removeReason = 'Comentário aleatório / spam';
+                else if (cUid && rapidBurstAuthors.has(cUid)) removeReason = 'Envio muito rápido repetitivo (48h)';
+                else if (isSameUserDup) removeReason = 'Comentário repetido pelo mesmo usuário no mesmo post';
+                else if (cNorm && seenSamePostNormalized.has(cNorm)) removeReason = 'Comentário repetido no mesmo post';
+            }
+        } else if (!isPrivEmoji && isSameUserDup) {
             removeReason = 'Comentário repetido pelo mesmo usuário no mesmo post';
         }
 
@@ -55500,6 +55535,10 @@ export async function handleCommentSubmissionByAI({ uid, post, text, account = n
             showToast(perm.type === 'permanent' ? 'Comentários Banidos Permanentemente 🚫' : 'Comentários Bloqueados (48h) 🛡️', perm.reason, 'red');
         }
         return { allowed: false, blockedType: perm.type, alertMessage: perm.reason };
+    }
+
+    if (post?.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
+        await ensurePostOwnerChannelDataLoaded(post.authorUid).catch(() => {});
     }
 
     const check = analyzeCommentByAI({

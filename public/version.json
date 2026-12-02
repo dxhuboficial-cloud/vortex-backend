@@ -1,6 +1,6 @@
 {
-  "version": "1.0.348",
-  "build": 348,
+  "version": "1.0.349",
+  "build": 349,
   "releaseDate": "2026-12-02",
-  "notes": "IA VORTEX Shield: exclusão automática de comentários repetidos e floods/escaladas de emojis no mesmo post + restrição rígida de comentários repetidos pelo mesmo usuário v1.0.348"
+  "notes": "IA VORTEX Shield: emojis pulsantes sem limite para Super Fã e Seja Membro do canal, mantendo restrição de comentários e emojis repetidos apenas para não-membros e não-fãs v1.0.349"
 }
