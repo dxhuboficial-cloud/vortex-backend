@@ -1,6 +1,6 @@
 {
-  "version": "1.0.347",
-  "build": 347,
+  "version": "1.0.348",
+  "build": 348,
   "releaseDate": "2026-12-02",
-  "notes": "Restauração das travas da IA nos comentários (bloqueio 48h, limite de 3 comentários no post e bloqueio de emoji repetido igual), mantendo envio de emojis diferentes e acesso de Super Fã/Membro/Dono v1.0.347"
+  "notes": "IA VORTEX Shield: exclusão automática de comentários repetidos e floods/escaladas de emojis no mesmo post + restrição rígida de comentários repetidos pelo mesmo usuário v1.0.348"
 }

@@ -24906,7 +24906,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.347';
+export const CURRENT_APP_VERSION = '1.0.348';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -39151,6 +39151,13 @@ function bindMobileFeedSentinel(feedList) {
 
 function renderPostsFeed(posts = []) {
     cachedFeedPosts = posts;
+    if (typeof moderatePostCommentsByAI === 'function' && Array.isArray(posts)) {
+        for (const p of posts) {
+            if (p && Array.isArray(p.comments) && p.comments.length > 0) {
+                moderatePostCommentsByAI(p, { persist: true });
+            }
+        }
+    }
     const feedList = document.getElementById('feed-list');
     const countLabel = document.getElementById('posts-count-label');
     const previewFeed = document.getElementById('posts-feed-list');
@@ -47643,10 +47650,15 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.LIKE_BLOCK_24H_MS = LIKE_BLOCK_24H_MS;
     window.canUserCommentByAI = canUserCommentByAI;
     window.isEmojiOnlyCommentText = isEmojiOnlyCommentText;
+    window.isExcessiveEmojiFloodForAI = isExcessiveEmojiFloodForAI;
+    window.getCommentAuthorIdentityKey = getCommentAuthorIdentityKey;
+    window.getCommentDuplicateKeyForSameUser = getCommentDuplicateKeyForSameUser;
+    window.hasSameUserDuplicateComment = hasSameUserDuplicateComment;
     window.applyCommentPunishmentByAI = applyCommentPunishmentByAI;
     window.unblockUserCommentsByAI = unblockUserCommentsByAI;
     window.analyzeCommentByAI = analyzeCommentByAI;
     window.moderatePostCommentsByAI = moderatePostCommentsByAI;
+    window.purgeAllDuplicateCommentsByAI = purgeAllDuplicateCommentsByAI;
     window.handleCommentSubmissionByAI = handleCommentSubmissionByAI;
     window.reportCommentByAI = reportCommentByAI;
     window.syncCommentInputLockUI = syncCommentInputLockUI;
@@ -54748,9 +54760,15 @@ export function initAdminAISecurityUI() {
         if (typeof loadAdminStoriesForAI === 'function') {
             await loadAdminStoriesForAI().catch(() => {});
         }
+        const dupRes = (typeof purgeAllDuplicateCommentsByAI === 'function')
+            ? await purgeAllDuplicateCommentsByAI({ fetchFromFirestore: true, persist: true }).catch(() => ({ removedCount: 0, cleanedPosts: 0 }))
+            : { removedCount: 0, cleanedPosts: 0 };
         runAdminAIPlatformScan();
         if (typeof showToast === 'function') {
-            showToast('Auditoria IA Concluída ✨', 'Sistema analisou contas, chats, comentários, produtos, anúncios (Feed e Story) e recomendações.', 'blue');
+            const extraDup = dupRes.removedCount > 0
+                ? ` ${dupRes.removedCount} comentário(s) repetido(s)/spam foram apagados pela IA.`
+                : '';
+            showToast('Auditoria IA Concluída ✨', `Sistema analisou contas, chats, comentários, produtos, anúncios (Feed e Story) e recomendações.${extraDup}`, 'blue');
         }
     });
 
@@ -54878,9 +54896,84 @@ function getCommentCompareKeyForAI(text = '') {
     return '';
 }
 
+function extractCommentEmojiUnits(text = '') {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return [];
+    return (trimmed.match(COMMENT_EMOJI_UNIT_REGEX) || []).map(u => u.replace(/\uFE0F/g, ''));
+}
+
+export function isExcessiveEmojiFloodForAI(text = '') {
+    const units = extractCommentEmojiUnits(text);
+    if (units.length === 0) return false;
+    const counts = new Map();
+    let maxFreq = 0;
+    for (const unit of units) {
+        const next = (counts.get(unit) || 0) + 1;
+        counts.set(unit, next);
+        if (next > maxFreq) maxFreq = next;
+    }
+    if (maxFreq >= 11) return true;
+    if (units.length >= 15 && counts.size <= 2) return true;
+    return false;
+}
+
+export function getCommentAuthorIdentityKey(comment = null, fallbackUid = '') {
+    const rawUid = String(comment?.authorUid || comment?.uid || fallbackUid || '').trim();
+    if (rawUid) return `uid:${rawUid}`;
+    const rawEmail = String(comment?.authorEmail || comment?.email || '').trim().toLowerCase();
+    if (rawEmail) return `email:${rawEmail}`;
+    const rawUsername = String(comment?.authorUsername || comment?.username || '').trim().toLowerCase();
+    if (rawUsername) return `user:${rawUsername}`;
+    const rawName = String(comment?.author || comment?.authorName || comment?.name || '').trim().toLowerCase();
+    if (rawName) return `name:${rawName}`;
+    return '';
+}
+
+export function getCommentDuplicateKeyForSameUser(text = '') {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return '';
+    if (isEmojiOnlyCommentText(trimmed)) {
+        const units = extractCommentEmojiUnits(trimmed);
+        if (units.length > 0) {
+            const collapsed = [];
+            for (const u of units) {
+                if (collapsed.length === 0 || collapsed[collapsed.length - 1] !== u) {
+                    collapsed.push(u);
+                }
+            }
+            return `emoji:${collapsed.join('|')}`;
+        }
+    }
+    const normText = normalizeCommentForCompare(trimmed);
+    if (normText) return `text:${normText}`;
+    const collapsedSym = trimmed.toLowerCase().replace(/\s+/g, ' ').replace(/(.)\1+/g, '$1');
+    return collapsedSym ? `sym:${collapsedSym}` : '';
+}
+
+export function hasSameUserDuplicateComment(post = null, uid = null, text = '', { excludeCommentId = null, account = null } = {}) {
+    const authorKey = getCommentAuthorIdentityKey(account, uid);
+    const duplicateKey = getCommentDuplicateKeyForSameUser(text);
+    if (!authorKey || !duplicateKey) {
+        return { isDuplicate: false, duplicateKey, existingComment: null };
+    }
+    const commentsList = Array.isArray(post?.comments) ? post.comments : [];
+    for (const c of commentsList) {
+        if (!c || c.isDeleted || c.deleted) continue;
+        if (excludeCommentId && c.id === excludeCommentId) continue;
+        const cAuthorKey = getCommentAuthorIdentityKey(c);
+        if (!cAuthorKey || cAuthorKey !== authorKey) continue;
+        const cDupKey = getCommentDuplicateKeyForSameUser(c.text || '');
+        if (cDupKey && cDupKey === duplicateKey) {
+            return { isDuplicate: true, duplicateKey, existingComment: c };
+        }
+    }
+    return { isDuplicate: false, duplicateKey, existingComment: null };
+}
+
 function isRandomOrSpamCommentForAI(text = '') {
     const trimmed = String(text || '').trim();
     if (!trimmed) return false;
+    if (isExcessiveEmojiFloodForAI(trimmed)) return true;
     const textWithoutEmojis = trimmed.replace(COMMENT_EMOJI_UNIT_REGEX, '').replace(/[\uFE0F\u200D]/g, '').trim();
     if (!textWithoutEmojis) return false;
     // Repetição extrema do mesmo caractere (ex: aaaaaaa / kkkkkkkkkkk)
@@ -55071,8 +55164,13 @@ export function analyzeCommentByAI({
     let isHighlyReported = false;
 
     if (!cleanText) {
-        return { isSafe: true, shouldDelete: false, punishment: 'none', riskScore: 0, riskLevel: 'low', signals };
+        return { isSafe: true, shouldDelete: false, punishment: 'none', isSameUserDuplicate: false, riskScore: 0, riskLevel: 'low', signals };
     }
+
+    const sameUserDup = (uid || account)
+        ? hasSameUserDuplicateComment(post, uid, cleanText, { excludeCommentId: commentId, account })
+        : { isDuplicate: false, duplicateKey: '', existingComment: null };
+    const isSameUserDuplicate = Boolean(sameUserDup.isDuplicate);
 
     // 1. Links http://, https:// e www.
     for (const pat of AI_COMMENT_LINK_PATTERNS) {
@@ -55094,7 +55192,7 @@ export function analyzeCommentByAI({
     }
 
     // 3. Envios muito rápidos (rajada em < 20s -> apagar e bloquear por 48h)
-    if (uid && trackRate) {
+    if (uid && trackRate && !isSameUserDuplicate) {
         const hist = (aiBehaviorTracker.commentTimestamps.get(uid) || []).filter(c => now - c.ts <= 25000);
         hist.push({ ts: now, postId, commentId, text: cleanText });
         aiBehaviorTracker.commentTimestamps.set(uid, hist);
@@ -55108,6 +55206,11 @@ export function analyzeCommentByAI({
     const compareKey = getCommentCompareKeyForAI(cleanText);
     const postComments = Array.isArray(post?.comments) ? post.comments : [];
     const othersOnPost = postComments.filter(c => !commentId || c.id !== commentId);
+
+    if (isSameUserDuplicate) {
+        isRepetitive = true;
+        signals.push('Você já enviou este comentário nesta publicação. Comentários repetidos pelo mesmo usuário não são permitidos');
+    }
 
     if (compareKey && othersOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
         isRepetitive = true;
@@ -55132,7 +55235,7 @@ export function analyzeCommentByAI({
     }
 
     // 5. Múltiplas denúncias (>= 3 denúncias -> apagar automaticamente)
-    const reportKey = commentId || `${postId || 'post'}_${compareKey}`;
+    const reportKey = commentId || `${postId || 'post'}_${compareKey || sameUserDup.duplicateKey}`;
     const trackedReports = aiBehaviorTracker.commentReports.get(reportKey)?.size || 0;
     const totalReports = Math.max(Number(reportsCount) || 0, trackedReports);
     const reportThreshold = AI_SECURITY_CONFIG.commentReportDeleteThreshold || 3;
@@ -55142,8 +55245,9 @@ export function analyzeCommentByAI({
     }
 
     const shouldDelete = Boolean(
-        AI_SECURITY_CONFIG.commentModeration &&
-        (hasProfanity || hasLink || isTooFast || isRepetitive || isRandomSpam || isHighlyReported)
+        isSameUserDuplicate ||
+        (AI_SECURITY_CONFIG.commentModeration &&
+            (hasProfanity || hasLink || isTooFast || isRepetitive || isRandomSpam || isHighlyReported))
     );
 
     let punishment = 'none';
@@ -55155,7 +55259,7 @@ export function analyzeCommentByAI({
     if (isTooFast) riskScore += 82;
     if (hasLink) riskScore += 75;
     if (isHighlyReported) riskScore += 78;
-    if (isRepetitive || isRandomSpam) riskScore += 65;
+    if (isRepetitive || isRandomSpam || isSameUserDuplicate) riskScore += 65;
     riskScore = Math.min(100, riskScore);
 
     return {
@@ -55166,6 +55270,7 @@ export function analyzeCommentByAI({
         hasLink,
         isTooFast,
         isRepetitive,
+        isSameUserDuplicate,
         isRandomSpam,
         isHighlyReported,
         riskScore,
@@ -55179,11 +55284,14 @@ export function analyzeCommentByAI({
  * aleatórios/spam, altamente denunciados, palavrões (ban permanente) e rajadas rápidas (bloqueio 48h).
  */
 export function moderatePostCommentsByAI(post = null, options = {}) {
-    if (!post || !Array.isArray(post.comments) || post.comments.length === 0 || !AI_SECURITY_CONFIG.commentModeration) {
+    const aiEnabled = Boolean(AI_SECURITY_CONFIG.commentModeration);
+    const forceDupCleanup = Boolean(options?.forceDuplicateCleanup);
+    if (!post || !Array.isArray(post.comments) || post.comments.length === 0 || (!aiEnabled && !forceDupCleanup)) {
         return { cleanedComments: Array.isArray(post?.comments) ? [...post.comments] : [], removedComments: [], changed: false, punishmentsApplied: [] };
     }
 
     const seenSamePostNormalized = new Set();
+    const seenByAuthorKey = new Map();
     const authorTimestampsMap = new Map();
     const cleanedComments = [];
     const removedComments = [];
@@ -55191,88 +55299,106 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
 
     // Identifica autores com envio muito rápido dentro dos comentários armazenados no post
     const rapidBurstAuthors = new Set();
-    for (const c of post.comments) {
-        if (!c || !c.authorUid) continue;
-        const ts = Number(c.createdAt) || 0;
-        if (!ts) continue;
-        const arr = authorTimestampsMap.get(c.authorUid) || [];
-        arr.push(ts);
-        authorTimestampsMap.set(c.authorUid, arr);
-    }
-    authorTimestampsMap.forEach((times, authorUid) => {
-        if (times.length < 3) return;
-        const sortedT = [...times].sort((a, b) => a - b);
-        for (let i = 0; i <= sortedT.length - 3; i++) {
-            if ((sortedT[i + 2] - sortedT[i]) <= 25000) {
-                rapidBurstAuthors.add(authorUid);
-                break;
-            }
+    if (aiEnabled) {
+        for (const c of post.comments) {
+            if (!c || !c.authorUid) continue;
+            const ts = Number(c.createdAt) || 0;
+            if (!ts) continue;
+            const arr = authorTimestampsMap.get(c.authorUid) || [];
+            arr.push(ts);
+            authorTimestampsMap.set(c.authorUid, arr);
         }
-    });
+        authorTimestampsMap.forEach((times, authorUid) => {
+            if (times.length < 3) return;
+            const sortedT = [...times].sort((a, b) => a - b);
+            for (let i = 0; i <= sortedT.length - 3; i++) {
+                if ((sortedT[i + 2] - sortedT[i]) <= 25000) {
+                    rapidBurstAuthors.add(authorUid);
+                    break;
+                }
+            }
+        });
+    }
 
     for (const c of post.comments) {
         if (!c) continue;
         const cText = String(c.text || '');
         const cNorm = getCommentCompareKeyForAI(cText);
         const cUid = c.authorUid || c.uid || '';
+        const cAuthorKey = getCommentAuthorIdentityKey(c, cUid);
+        const cDupKey = getCommentDuplicateKeyForSameUser(cText);
+        const isSameUserDup = Boolean(cAuthorKey && cDupKey && seenByAuthorKey.get(cAuthorKey)?.has(cDupKey));
         const cReports = Math.max(
             Number(c.reportsCount) || 0,
             Array.isArray(c.reportedBy) ? c.reportedBy.length : 0,
             Array.isArray(c.reports) ? c.reports.length : 0
         );
 
-        const evalRes = analyzeCommentByAI({
+        const evalRes = aiEnabled ? analyzeCommentByAI({
             uid: cUid,
             postId: post.id,
             commentId: c.id,
             text: cText,
-            post: { id: post.id, comments: [] }, // duplicata controlada pelo seenSamePostNormalized
+            post: { id: post.id, comments: [] }, // duplicata controlada pelo seenSamePostNormalized / seenByAuthorKey
             reportsCount: cReports,
             trackRate: false
-        });
+        }) : { hasProfanity: false, hasLink: false, isHighlyReported: false, isRandomSpam: false, riskLevel: 'low', riskScore: 0, signals: [] };
 
         let removeReason = '';
-        if (evalRes.hasProfanity) removeReason = 'Palavrão / xingamento';
-        else if (evalRes.hasLink) removeReason = 'Link não permitido (http:// / https://)';
-        else if (evalRes.isHighlyReported) removeReason = `Múltiplas denúncias (${cReports})`;
-        else if (evalRes.isRandomSpam) removeReason = 'Comentário aleatório / spam';
-        else if (cUid && rapidBurstAuthors.has(cUid)) removeReason = 'Envio muito rápido repetitivo (48h)';
-        else if (cNorm && seenSamePostNormalized.has(cNorm)) removeReason = 'Comentário repetido no mesmo post';
+        if (aiEnabled) {
+            if (evalRes.hasProfanity) removeReason = 'Palavrão / xingamento';
+            else if (evalRes.hasLink) removeReason = 'Link não permitido (http:// / https://)';
+            else if (evalRes.isHighlyReported) removeReason = `Múltiplas denúncias (${cReports})`;
+            else if (evalRes.isRandomSpam) removeReason = 'Comentário aleatório / spam';
+            else if (cUid && rapidBurstAuthors.has(cUid)) removeReason = 'Envio muito rápido repetitivo (48h)';
+            else if (isSameUserDup) removeReason = 'Comentário repetido pelo mesmo usuário no mesmo post';
+            else if (cNorm && seenSamePostNormalized.has(cNorm)) removeReason = 'Comentário repetido no mesmo post';
+        } else if (isSameUserDup) {
+            removeReason = 'Comentário repetido pelo mesmo usuário no mesmo post';
+        }
 
         if (removeReason) {
             removedComments.push({ comment: c, reason: removeReason });
-            if (evalRes.hasProfanity && cUid) {
+            if (aiEnabled && evalRes.hasProfanity && cUid) {
                 punishmentsApplied.push({ uid: cUid, punishment: 'permanent_ban' });
                 applyCommentPunishmentByAI(cUid, 'permanent_ban', {
                     authorName: c.author || cUid,
                     text: cText,
                     signals: evalRes.signals
                 });
-            } else if (cUid && rapidBurstAuthors.has(cUid)) {
+            } else if (aiEnabled && cUid && rapidBurstAuthors.has(cUid)) {
                 punishmentsApplied.push({ uid: cUid, punishment: 'block_48h' });
                 applyCommentPunishmentByAI(cUid, 'block_48h', {
                     authorName: c.author || cUid,
                     text: cText,
                     signals: ['Rajada rápida de comentários no post (bloqueio 48h)']
                 });
-            } else if (cUid) {
+            } else if (cUid || cAuthorKey) {
                 recordAIIncident({
-                    uid: cUid,
-                    targetName: c.author || cUid,
+                    uid: cUid || cAuthorKey,
+                    targetName: c.author || cUid || cAuthorKey,
                     category: 'comment_moderation',
                     subReason: removeReason.includes('Link') ? 'comment_link_deleted' : (removeReason.includes('denúncias') ? 'comment_reported_deleted' : 'comment_spam_deleted'),
                     riskLevel: evalRes.riskLevel === 'low' ? 'medium' : evalRes.riskLevel,
                     riskScore: Math.max(60, evalRes.riskScore),
-                    signals: evalRes.signals.length ? evalRes.signals : [removeReason],
+                    signals: evalRes.signals?.length ? evalRes.signals : [removeReason],
                     summary: `Comentário removido automaticamente pela IA: ${removeReason}.`,
                     snippet: cText.slice(0, 120),
                     entityType: 'comment',
                     entityId: c.id || post.id,
-                    dedupKey: `comment_del_${post.id || 'p'}_${c.id || cNorm.slice(0, 24)}`
+                    dedupKey: `comment_del_${post.id || 'p'}_${(c.id || cNorm || cDupKey || 'dup').slice(0, 24)}`
                 });
             }
         } else {
             if (cNorm) seenSamePostNormalized.add(cNorm);
+            if (cAuthorKey && cDupKey) {
+                let authorSeen = seenByAuthorKey.get(cAuthorKey);
+                if (!authorSeen) {
+                    authorSeen = new Set();
+                    seenByAuthorKey.set(cAuthorKey, authorSeen);
+                }
+                authorSeen.add(cDupKey);
+            }
             cleanedComments.push(c);
         }
     }
@@ -55286,6 +55412,82 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
     }
 
     return { cleanedComments, removedComments, changed, punishmentsApplied };
+}
+
+/**
+ * Varre todas as postagens carregadas e (opcionalmente) no Firestore para apagar comentários
+ * repetidos pelo mesmo usuário e floods de spam/emoji persistidos pela IA VORTEX Shield ✨.
+ */
+export async function purgeAllDuplicateCommentsByAI(options = {}) {
+    const postsMap = new Map();
+    const registerPost = (p) => {
+        if (!p || !p.id) return;
+        const existing = postsMap.get(p.id);
+        const nextLen = Array.isArray(p.comments) ? p.comments.length : 0;
+        const prevLen = Array.isArray(existing?.comments) ? existing.comments.length : -1;
+        if (!existing || nextLen > prevLen) {
+            postsMap.set(p.id, p);
+        }
+    };
+
+    if (typeof cachedFeedPosts !== 'undefined' && Array.isArray(cachedFeedPosts)) {
+        cachedFeedPosts.forEach(registerPost);
+    }
+    if (typeof adminPosts !== 'undefined' && Array.isArray(adminPosts)) {
+        adminPosts.forEach(registerPost);
+    }
+    if (typeof activeCommentPost !== 'undefined' && activeCommentPost && activeCommentPost.id) {
+        registerPost(activeCommentPost);
+    }
+
+    if (options?.fetchFromFirestore && typeof db !== 'undefined' && db && typeof getDocs === 'function' && typeof collection === 'function') {
+        try {
+            const snap = await getDocs(collection(db, 'posts'));
+            const docsList = snap?.docs || [];
+            for (const d of docsList) {
+                const data = typeof d.data === 'function' ? d.data() : d?.data;
+                if (data && d?.id) {
+                    registerPost({ id: d.id, ...data });
+                }
+            }
+        } catch (_) {}
+    }
+
+    const persist = options?.persist !== false;
+    let scannedPosts = 0;
+    let cleanedPosts = 0;
+    let removedCount = 0;
+    const details = [];
+
+    for (const post of postsMap.values()) {
+        if (!post || !Array.isArray(post.comments) || post.comments.length === 0) continue;
+        scannedPosts++;
+        const res = moderatePostCommentsByAI(post, { persist, forceDuplicateCleanup: true });
+        if (res.changed) {
+            cleanedPosts++;
+            removedCount += res.removedComments.length;
+            details.push({ postId: post.id, removed: res.removedComments.length });
+
+            if (typeof cachedFeedPosts !== 'undefined' && Array.isArray(cachedFeedPosts)) {
+                cachedFeedPosts.forEach(cp => {
+                    if (cp && cp.id === post.id) cp.comments = res.cleanedComments;
+                });
+            }
+            if (typeof adminPosts !== 'undefined' && Array.isArray(adminPosts)) {
+                adminPosts.forEach(ap => {
+                    if (ap && ap.id === post.id) ap.comments = res.cleanedComments;
+                });
+            }
+            if (typeof activeCommentPost !== 'undefined' && activeCommentPost && activeCommentPost.id === post.id) {
+                activeCommentPost.comments = res.cleanedComments;
+            }
+            if (typeof syncPostCommentsStateInDOM === 'function') {
+                try { syncPostCommentsStateInDOM(post.id, res.cleanedComments); } catch (_) {}
+            }
+        }
+    }
+
+    return { scannedPosts, cleanedPosts, removedCount, details };
 }
 
 /**
@@ -55355,6 +55557,32 @@ export async function handleCommentSubmissionByAI({ uid, post, text, account = n
             showToast('Comentários Bloqueados por 48h 🛡️', 'Envio rápido repetitivo detectado! Os comentários da rajada foram apagados pela IA e seus comentários bloqueados por 48 horas.', 'red');
         }
         return { allowed: false, punishment: 'block_48h', deletedComment: true, analysis: check, alertMessage: check.signals.join('; ') };
+    }
+
+    if (check.isSameUserDuplicate && check.punishment === 'none') {
+        recordAIIncident({
+            uid,
+            targetName: account?.name || uid,
+            category: 'comment_moderation',
+            subReason: 'comment_same_user_duplicate_blocked',
+            riskLevel: check.riskLevel === 'low' ? 'medium' : check.riskLevel,
+            riskScore: Math.max(65, check.riskScore),
+            signals: check.signals,
+            summary: 'Comentário repetido do mesmo usuário bloqueado pela IA VORTEX Shield.',
+            snippet: String(text || '').slice(0, 120),
+            entityType: 'comment',
+            entityId: post?.id || uid,
+            dedupKey: `comment_dup_${uid}_${post?.id || 'p'}`
+        });
+
+        if (post && Array.isArray(post.comments)) {
+            moderatePostCommentsByAI(post, { persist: true, forceDuplicateCleanup: true });
+        }
+
+        if (typeof showToast === 'function') {
+            showToast('Comentário Repetido Bloqueado 🚫', 'Você já enviou este comentário nesta publicação. Comentários repetidos pelo mesmo usuário não são permitidos.', 'yellow');
+        }
+        return { allowed: false, blockedType: 'duplicate_same_user', punishment: 'duplicate_blocked', deletedComment: !isEdit, analysis: check, alertMessage: check.signals.join('; ') };
     }
 
     // Links (http:///https://), comentários repetidos no mesmo post ou texto aleatório
