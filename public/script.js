@@ -24906,7 +24906,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.346';
+export const CURRENT_APP_VERSION = '1.0.347';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -54869,6 +54869,15 @@ export function isEmojiOnlyCommentText(text = '') {
     return stripped.length === 0;
 }
 
+function getCommentCompareKeyForAI(text = '') {
+    const norm = normalizeCommentForCompare(text);
+    if (norm) return norm;
+    if (isEmojiOnlyCommentText(text)) {
+        return String(text || '').replace(/[\s\uFE0F]/g, '').trim();
+    }
+    return '';
+}
+
 function isRandomOrSpamCommentForAI(text = '') {
     const trimmed = String(text || '').trim();
     if (!trimmed) return false;
@@ -55084,37 +55093,34 @@ export function analyzeCommentByAI({
         }
     }
 
-    const isPureEmoji = isEmojiOnlyCommentText(cleanText);
-
     // 3. Envios muito rápidos (rajada em < 20s -> apagar e bloquear por 48h)
     if (uid && trackRate) {
         const hist = (aiBehaviorTracker.commentTimestamps.get(uid) || []).filter(c => now - c.ts <= 25000);
-        hist.push({ ts: now, postId, commentId, text: cleanText, isPureEmoji });
+        hist.push({ ts: now, postId, commentId, text: cleanText });
         aiBehaviorTracker.commentTimestamps.set(uid, hist);
-        const nonEmojiCount = hist.filter(h => !h.isPureEmoji).length;
-        if ((!isPureEmoji && nonEmojiCount >= 3) || hist.length >= 12) {
+        if (hist.length >= 3) {
             isTooFast = true;
             signals.push(`Comentários enviados muito rápido (${hist.length} em 25s — bloqueio 48h)`);
         }
     }
 
     // 4. Repetitividade no mesmo post ou pelo mesmo usuário, além de texto aleatório/spam
-    const normNew = normalizeCommentForCompare(cleanText);
+    const compareKey = getCommentCompareKeyForAI(cleanText);
     const postComments = Array.isArray(post?.comments) ? post.comments : [];
     const othersOnPost = postComments.filter(c => !commentId || c.id !== commentId);
 
-    if (normNew && othersOnPost.some(c => normalizeCommentForCompare(c.text || '') === normNew)) {
+    if (compareKey && othersOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
         isRepetitive = true;
         signals.push('Comentário repetido no mesmo post');
     }
 
     if (uid) {
         const sameUserOnPost = othersOnPost.filter(c => c.authorUid === uid);
-        if (normNew && sameUserOnPost.length >= 1 && sameUserOnPost.some(c => normalizeCommentForCompare(c.text || '') === normNew)) {
+        if (compareKey && sameUserOnPost.length >= 1 && sameUserOnPost.some(c => getCommentCompareKeyForAI(c.text || '') === compareKey)) {
             isRepetitive = true;
             signals.push('Mesmo usuário enviando comentários repetidos no post');
         }
-        if (!isPureEmoji && sameUserOnPost.length >= 3) {
+        if (sameUserOnPost.length >= 3) {
             isRepetitive = true;
             signals.push(`Usuário enviou muitos comentários seguidos no mesmo post (${sameUserOnPost.length + 1}x)`);
         }
@@ -55126,7 +55132,7 @@ export function analyzeCommentByAI({
     }
 
     // 5. Múltiplas denúncias (>= 3 denúncias -> apagar automaticamente)
-    const reportKey = commentId || `${postId || 'post'}_${normNew}`;
+    const reportKey = commentId || `${postId || 'post'}_${compareKey}`;
     const trackedReports = aiBehaviorTracker.commentReports.get(reportKey)?.size || 0;
     const totalReports = Math.max(Number(reportsCount) || 0, trackedReports);
     const reportThreshold = AI_SECURITY_CONFIG.commentReportDeleteThreshold || 3;
@@ -55186,7 +55192,7 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
     // Identifica autores com envio muito rápido dentro dos comentários armazenados no post
     const rapidBurstAuthors = new Set();
     for (const c of post.comments) {
-        if (!c || !c.authorUid || isEmojiOnlyCommentText(c.text || '')) continue;
+        if (!c || !c.authorUid) continue;
         const ts = Number(c.createdAt) || 0;
         if (!ts) continue;
         const arr = authorTimestampsMap.get(c.authorUid) || [];
@@ -55207,7 +55213,7 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
     for (const c of post.comments) {
         if (!c) continue;
         const cText = String(c.text || '');
-        const cNorm = normalizeCommentForCompare(cText);
+        const cNorm = getCommentCompareKeyForAI(cText);
         const cUid = c.authorUid || c.uid || '';
         const cReports = Math.max(
             Number(c.reportsCount) || 0,
