@@ -2954,6 +2954,7 @@ onAuthStateChanged(auth, async (user) => {
         currentUser = user;
         updateAdminUIVisibility();
         if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
+        if (typeof applyEnvironmentSecurityGuard === 'function') applyEnvironmentSecurityGuard();
         
         const userDocRef = doc(db, 'users', user.uid);
         const userSnap = await getDoc(userDocRef);
@@ -3066,6 +3067,7 @@ onAuthStateChanged(auth, async (user) => {
                 if (typeof applyPinnedSortToChatList === 'function') applyPinnedSortToChatList();
                 if (typeof checkUserPendingWithdrawalFromProfile === 'function') checkUserPendingWithdrawalFromProfile();
                 if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
+        if (typeof applyEnvironmentSecurityGuard === 'function') applyEnvironmentSecurityGuard();
                 if (typeof syncProfilePhotoRequirementLifecycle === 'function') syncProfilePhotoRequirementLifecycle(currentProfile);
                 if (typeof syncFollowButtonsInDOM === 'function') syncFollowButtonsInDOM();
                 if (typeof syncProfileAvatarModerationUI === 'function') syncProfileAvatarModerationUI(currentProfile);
@@ -3076,6 +3078,7 @@ onAuthStateChanged(auth, async (user) => {
         checkBannedAccountState();
         updateAdminUIVisibility();
         if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
+        if (typeof applyEnvironmentSecurityGuard === 'function') applyEnvironmentSecurityGuard();
         if (typeof syncProfilePhotoRequirementLifecycle === 'function') syncProfilePhotoRequirementLifecycle(currentProfile);
         if (typeof syncProfileAvatarModerationUI === 'function') syncProfileAvatarModerationUI(currentProfile);
 
@@ -3112,6 +3115,7 @@ onAuthStateChanged(auth, async (user) => {
         updateAdminUIVisibility();
         if (typeof hideWithdrawalUnderReviewScreen === 'function') hideWithdrawalUnderReviewScreen();
         if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
+        if (typeof applyEnvironmentSecurityGuard === 'function') applyEnvironmentSecurityGuard();
     }
 });
 
@@ -24902,7 +24906,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.342';
+export const CURRENT_APP_VERSION = '1.0.344';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -35953,6 +35957,9 @@ window.setCurrentUser = (u) => {
     if (typeof applyMaintenanceMode === 'function' && (maintenanceConfig?.active || wasMaintenanceActiveForMe || document.getElementById('maintenance-screen-overlay')?.style?.display === 'flex')) {
         applyMaintenanceMode();
     }
+    if (typeof applyEnvironmentSecurityGuard === 'function' && (environmentSecurityConfig?.blockExternalBrowsers || document.getElementById('vortex-security-block-overlay')?.style?.display === 'flex')) {
+        applyEnvironmentSecurityGuard(environmentSecurityConfig);
+    }
 };
 window.getCurrentUser = () => currentUser;
 window.setCurrentProfile = (p) => {
@@ -35964,6 +35971,9 @@ window.setCurrentProfile = (p) => {
     if (typeof updateAdminUIVisibility === 'function') updateAdminUIVisibility();
     if (typeof applyMaintenanceMode === 'function' && (maintenanceConfig?.active || wasMaintenanceActiveForMe || document.getElementById('maintenance-screen-overlay')?.style?.display === 'flex')) {
         applyMaintenanceMode();
+    }
+    if (typeof applyEnvironmentSecurityGuard === 'function' && (environmentSecurityConfig?.blockExternalBrowsers || document.getElementById('vortex-security-block-overlay')?.style?.display === 'flex')) {
+        applyEnvironmentSecurityGuard(environmentSecurityConfig);
     }
 };
 window.getCurrentProfile = () => currentProfile;
@@ -52898,6 +52908,412 @@ export function initPlatformEventConfettiControls() {
 }
 
 /* ==========================================================================
+   VORTEX VIP ⚡ - ESCUDO ANTI-CLONE, ANTI-GERADOR DE APK, ANTI-WEBVIEW E
+   NAVEGADORES FALSOS + BLOQUEIO OPCIONAL ADM DE NAVEGADORES EXTERNOS (v1.0.344)
+   ========================================================================== */
+export const VORTEX_OFFICIAL_HOSTS = Object.freeze([
+    'menssagem-dx.web.app',
+    'menssagem-dx.firebaseapp.com',
+    'localhost',
+    '127.0.0.1'
+]);
+
+export const VORTEX_BLOCKED_PROTOCOLS = Object.freeze([
+    'file:',
+    'content:',
+    'capacitor:',
+    'ionic:',
+    'app:',
+    'webview:'
+]);
+
+export const VORTEX_APP_GENERATOR_UA_REGEX = /;\s*wv\)|\bVersion\/4\.0\s+Chrome\/|\b(WebIntoApp|AppCreator24|AppGeyser|AppsGeyser|Thunkable|Kodular|Sketchware|AppInventor|GoNative|Median|WebViewGold|MedianApp|BuildNatively|Convertify|WebViewApp|InAppBrowser|FBAN|FBAV|Instagram|Line\/|TikTok|BytedanceWebview|Musical_ly|Snapchat|TwitterAndroid|MicroMessenger|WeChat|Cordova|Capacitor|Crosswalk|KioskBrowser)\b/i;
+
+export const VORTEX_FAKE_BROWSER_UA_REGEX = /\b(PhantomJS|SlimerJS|CasperJS|Nightmare|Selenium|WebDriver|HTTrack|WebCopier|Scrapy|python-requests|curl\/|Wget\/|OkHttp|Dalvik|Electron|FakeBrowser|MockBrowser)\b/i;
+
+export const VORTEX_WRAPPER_GLOBAL_KEYS = Object.freeze([
+    'cordova',
+    'PhoneGap',
+    'Capacitor',
+    'Ionic',
+    'AppInventor',
+    'Kodular',
+    'ThunkableWebviewerExtension',
+    'gonative',
+    'median',
+    'Median',
+    'WebViewGold',
+    'webintoapp',
+    'appcreator24',
+    'ReactNativeWebView',
+    'flutter_inappwebview',
+    '__TAURI__'
+]);
+
+const VORTEX_APP_GENERATOR_REFERRER_REGEX = /^android-app:\/\/[^/]*(appcreator24|webintoapp|appsgeyser|kodular|thunkable|appinventor)/i;
+
+var environmentSecurityConfig = {
+    blockExternalBrowsers: false,
+    updatedAt: 0,
+    updatedBy: ''
+};
+var environmentSecurityListenerAttached = false;
+var environmentSecurityBootTimer = null;
+
+export function getEnvironmentSecurityConfig() {
+    return { ...environmentSecurityConfig };
+}
+
+export function setEnvironmentSecurityConfig(cfg = {}) {
+    environmentSecurityConfig = {
+        ...environmentSecurityConfig,
+        blockExternalBrowsers: Boolean(cfg?.blockExternalBrowsers),
+        updatedAt: Number(cfg?.updatedAt || 0),
+        updatedBy: String(cfg?.updatedBy || '')
+    };
+    return getEnvironmentSecurityConfig();
+}
+
+export function evaluateVortexEnvironmentSecurity(envInput = {}, options = {}) {
+    const winObj = typeof window !== 'undefined' ? window : null;
+    const navObj = typeof navigator !== 'undefined' ? navigator : null;
+    const locObj = typeof location !== 'undefined' ? location : null;
+    const docObj = typeof document !== 'undefined' ? document : null;
+
+    const ua = String(
+        envInput?.userAgent !== undefined ? envInput.userAgent : (navObj?.userAgent || '')
+    );
+    const hostname = String(
+        envInput?.hostname !== undefined ? envInput.hostname : (locObj?.hostname || '')
+    ).trim().toLowerCase();
+    const protocol = String(
+        envInput?.protocol !== undefined ? envInput.protocol : (locObj?.protocol || '')
+    ).trim().toLowerCase();
+    const referrer = String(
+        envInput?.referrer !== undefined ? envInput.referrer : (docObj?.referrer || '')
+    ).trim().toLowerCase();
+
+    let isFramed = false;
+    if (typeof envInput?.isFramed === 'boolean') {
+        isFramed = envInput.isFramed;
+    } else if (winObj) {
+        try {
+            isFramed = (winObj.self !== winObj.top) || Boolean(winObj.frameElement);
+        } catch (_) {
+            isFramed = true;
+        }
+    }
+
+    const webdriver = typeof envInput?.webdriver === 'boolean'
+        ? envInput.webdriver
+        : Boolean(navObj?.webdriver === true);
+
+    let hasWrapperGlobal = false;
+    const wrapperGlobals = envInput?.wrapperGlobals;
+    if (Array.isArray(wrapperGlobals)) {
+        const lowerKeys = VORTEX_WRAPPER_GLOBAL_KEYS.map(wk => wk.toLowerCase());
+        hasWrapperGlobal = wrapperGlobals.some(k => lowerKeys.includes(String(k).toLowerCase()));
+    } else if (wrapperGlobals && typeof wrapperGlobals === 'object') {
+        hasWrapperGlobal = VORTEX_WRAPPER_GLOBAL_KEYS.some(k => Boolean(wrapperGlobals[k]));
+    } else if (winObj && typeof envInput?.userAgent === 'undefined') {
+        hasWrapperGlobal = VORTEX_WRAPPER_GLOBAL_KEYS.some(k => {
+            try { return typeof winObj[k] !== 'undefined'; } catch (_) { return false; }
+        });
+    }
+
+    const blockExternalBrowsers = typeof options?.blockExternalBrowsers === 'boolean'
+        ? options.blockExternalBrowsers
+        : Boolean(environmentSecurityConfig.blockExternalBrowsers);
+    const isAdmin = typeof options?.isAdmin === 'boolean'
+        ? options.isAdmin
+        : isUserAdmin(currentUser, currentProfile);
+
+    const isOfficialVortexApp = ua.includes('VortexApp');
+    const isLighthouse = /Chrome-Lighthouse|PTST/i.test(ua);
+
+    if (isFramed) {
+        return {
+            allowed: false,
+            reasonCode: 'embedded_iframe',
+            codeLabel: 'EMBEDDED_IFRAME',
+            title: 'Incorporação (Iframe) Bloqueada',
+            message: 'Por segurança, o VORTEX VIP não pode ser incorporado em outros sites, painéis ou aplicativos.',
+            isOfficialVortexApp,
+            isOfficialBrowser: false
+        };
+    }
+
+    if (VORTEX_BLOCKED_PROTOCOLS.includes(protocol) || (hostname && !VORTEX_OFFICIAL_HOSTS.includes(hostname))) {
+        return {
+            allowed: false,
+            reasonCode: 'unauthorized_host',
+            codeLabel: 'UNAUTHORIZED_HOST',
+            title: 'Domínio ou Clone Não Autorizado',
+            message: 'Este endereço não pertence ao servidor oficial do VORTEX VIP. Clones, proxies e pacotes locais estão bloqueados.',
+            isOfficialVortexApp,
+            isOfficialBrowser: false
+        };
+    }
+
+    if (!isOfficialVortexApp && (hasWrapperGlobal || VORTEX_APP_GENERATOR_UA_REGEX.test(ua) || VORTEX_APP_GENERATOR_REFERRER_REGEX.test(referrer))) {
+        return {
+            allowed: false,
+            reasonCode: 'unofficial_webview_or_app_generator',
+            codeLabel: 'APP_GENERATOR_BLOCKED',
+            title: 'Gerador de App / WebView Bloqueado',
+            message: 'Não é permitido usar o link do VORTEX VIP em WebViews terceiros ou geradores de aplicativos/APK.',
+            isOfficialVortexApp,
+            isOfficialBrowser: false
+        };
+    }
+
+    const trimmedUa = ua.trim();
+    const isTestHarnessUa = envInput?.userAgent === undefined && (trimmedUa === 'test' || trimmedUa === 'node');
+    const hasExplicitEmptyUa = envInput?.userAgent !== undefined && trimmedUa.length === 0;
+    const hasInconsistentUa = /Android/i.test(ua) && /(iPhone|Windows NT)/i.test(ua);
+    const missingMozillaToken = trimmedUa.length > 0 && !ua.includes('Mozilla/5.0');
+    if (!isOfficialVortexApp && !isLighthouse && !isTestHarnessUa && (webdriver || VORTEX_FAKE_BROWSER_UA_REGEX.test(ua) || hasExplicitEmptyUa || (trimmedUa.length > 0 && trimmedUa.length < 15) || missingMozillaToken || hasInconsistentUa)) {
+        return {
+            allowed: false,
+            reasonCode: 'fake_or_automated_browser',
+            codeLabel: 'FAKE_BROWSER_BLOCKED',
+            title: 'Navegador Falso ou Não Verificado',
+            message: 'Este navegador falso, modificado ou automatizado foi bloqueado pelo escudo de segurança do VORTEX VIP.',
+            isOfficialVortexApp,
+            isOfficialBrowser: false
+        };
+    }
+
+    if (blockExternalBrowsers && !isOfficialVortexApp && !isAdmin) {
+        return {
+            allowed: false,
+            reasonCode: 'external_browser_blocked',
+            codeLabel: 'EXTERNAL_BROWSER_BLOCKED',
+            title: 'Acesso por Navegador Externo Bloqueado',
+            message: 'O acesso ao VORTEX VIP via navegadores externos foi restringido pelo Administrador. Utilize exclusivamente o aplicativo oficial VORTEX VIP.',
+            isOfficialVortexApp,
+            isOfficialBrowser: false
+        };
+    }
+
+    return {
+        allowed: true,
+        reasonCode: 'allowed',
+        codeLabel: 'AUTHORIZED',
+        title: 'Ambiente Autorizado',
+        message: '',
+        isOfficialVortexApp,
+        isOfficialBrowser: !isOfficialVortexApp
+    };
+}
+
+export function applyEnvironmentSecurityGuard(cfg = environmentSecurityConfig, envOverride = null) {
+    const resolvedCfg = {
+        blockExternalBrowsers: Boolean(cfg?.blockExternalBrowsers),
+        updatedAt: Number(cfg?.updatedAt || 0),
+        updatedBy: String(cfg?.updatedBy || '')
+    };
+    environmentSecurityConfig = resolvedCfg;
+
+    const banner = typeof document !== 'undefined' ? document.getElementById('admin-env-security-banner') : null;
+    const statusPill = typeof document !== 'undefined' ? document.getElementById('admin-env-security-status-pill') : null;
+    const statusLabel = typeof document !== 'undefined' ? document.getElementById('admin-env-security-status-label') : null;
+    const toggleBtn = typeof document !== 'undefined' ? document.getElementById('admin-toggle-external-browser-block-btn') : null;
+    const toggleLabel = typeof document !== 'undefined' ? document.getElementById('admin-toggle-external-browser-block-label') : null;
+
+    if (banner) {
+        banner.classList?.toggle('strict-mode', resolvedCfg.blockExternalBrowsers);
+    }
+    if (statusPill && statusLabel) {
+        statusPill.className = resolvedCfg.blockExternalBrowsers
+            ? 'admin-env-security-status-pill strict'
+            : 'admin-env-security-status-pill protected';
+        statusLabel.textContent = resolvedCfg.blockExternalBrowsers ? 'Só App Oficial' : 'Escudo Ativo';
+    }
+    if (toggleBtn) {
+        toggleBtn.className = resolvedCfg.blockExternalBrowsers
+            ? 'admin-maint-toggle-btn btn-deactivate'
+            : 'admin-maint-toggle-btn btn-activate';
+        if (toggleLabel) {
+            toggleLabel.textContent = resolvedCfg.blockExternalBrowsers
+                ? 'Liberar Navegadores Externos'
+                : 'Bloquear Navegadores Externos';
+        }
+    }
+
+    const isAdmin = isUserAdmin(currentUser, currentProfile);
+    const result = evaluateVortexEnvironmentSecurity(envOverride || {}, {
+        blockExternalBrowsers: resolvedCfg.blockExternalBrowsers,
+        isAdmin
+    });
+
+    if (typeof document === 'undefined') return result;
+
+    const overlay = document.getElementById('vortex-security-block-overlay');
+    const titleEl = document.getElementById('security-block-reason-title');
+    const descEl = document.getElementById('security-block-reason-desc');
+    const codeEl = document.getElementById('security-block-code-badge');
+    const appContainer = document.querySelector?.('.app-container');
+    const loadingEl = document.getElementById('vortex-loading-screen');
+
+    if (!result.allowed) {
+        if (titleEl) titleEl.textContent = result.title;
+        if (descEl) descEl.textContent = result.message;
+        if (codeEl) codeEl.textContent = `CÓDIGO: ${result.codeLabel}`;
+        if (document.documentElement) {
+            document.documentElement.classList?.add('vortex-env-blocked');
+        }
+        if (appContainer) appContainer.inert = true;
+        if (loadingEl) loadingEl.inert = true;
+        if (typeof dismissVortexLoadingScreen === 'function') {
+            try { dismissVortexLoadingScreen({ withWarp: false, delayMs: 0 }); } catch (_) {}
+        }
+        if (overlay) {
+            overlay.style.display = 'flex';
+            overlay.classList?.add('is-blocked');
+            overlay.setAttribute?.('aria-hidden', 'false');
+        }
+    } else {
+        if (document.documentElement) {
+            document.documentElement.classList?.remove('vortex-env-blocked');
+        }
+        if (appContainer) appContainer.inert = false;
+        if (overlay) {
+            overlay.style.display = 'none';
+            overlay.classList?.remove('is-blocked');
+            overlay.setAttribute?.('aria-hidden', 'true');
+        }
+    }
+
+    return result;
+}
+
+function applyEnvironmentSecurityRespectingAuthBoot(cfg = environmentSecurityConfig) {
+    const immediateCheck = evaluateVortexEnvironmentSecurity({}, {
+        blockExternalBrowsers: false,
+        isAdmin: isUserAdmin(currentUser, currentProfile)
+    });
+    if (!immediateCheck.allowed) {
+        return applyEnvironmentSecurityGuard(cfg);
+    }
+
+    if (isUserAdmin() || !cfg?.blockExternalBrowsers || maintenanceAuthSettled || currentUser || (typeof auth !== 'undefined' && auth?.currentUser)) {
+        if (environmentSecurityBootTimer) {
+            clearTimeout(environmentSecurityBootTimer);
+            environmentSecurityBootTimer = null;
+        }
+        return applyEnvironmentSecurityGuard(cfg);
+    }
+
+    if (environmentSecurityBootTimer) clearTimeout(environmentSecurityBootTimer);
+    environmentSecurityBootTimer = setTimeout(() => {
+        environmentSecurityBootTimer = null;
+        if (!maintenanceAuthSettled) {
+            applyEnvironmentSecurityGuard(environmentSecurityConfig);
+        }
+    }, 900);
+    return immediateCheck;
+}
+
+export function loadEnvironmentSecurityConfig() {
+    try {
+        const localObj = localStorage.getItem('vortex_env_security_config');
+        if (localObj) {
+            const parsed = JSON.parse(localObj);
+            if (parsed && typeof parsed === 'object') {
+                setEnvironmentSecurityConfig(parsed);
+            }
+        }
+    } catch (_) {}
+
+    applyEnvironmentSecurityRespectingAuthBoot(environmentSecurityConfig);
+
+    if (environmentSecurityListenerAttached) return;
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof onSnapshot === 'function') {
+            environmentSecurityListenerAttached = true;
+            const secRef = doc(db, 'settings', 'environment_security');
+            onSnapshot(secRef, (snap) => {
+                if (snap && snap.exists && snap.exists()) {
+                    const data = snap.data();
+                    if (data && typeof data === 'object') {
+                        setEnvironmentSecurityConfig(data);
+                        try {
+                            localStorage.setItem('vortex_env_security_config', JSON.stringify(environmentSecurityConfig));
+                        } catch (_) {}
+                        applyEnvironmentSecurityRespectingAuthBoot(environmentSecurityConfig);
+                    }
+                }
+            }, (err) => {
+                console.warn('[VORTEX] Aviso listener de segurança de ambiente Firestore:', err);
+            });
+        }
+    } catch (err) {
+        console.warn('[VORTEX] Falha ao iniciar listener de segurança de ambiente:', err);
+    }
+}
+
+export async function adminToggleExternalBrowserBlock(forceState = null) {
+    if (!isUserAdmin(currentUser, currentProfile)) {
+        showToast('Acesso Negado', 'Apenas administradores podem alterar o bloqueio de navegadores.', 'red');
+        return { success: false, reason: 'unauthorized' };
+    }
+
+    const newStrict = typeof forceState === 'boolean' ? forceState : !environmentSecurityConfig.blockExternalBrowsers;
+    const nextCfg = setEnvironmentSecurityConfig({
+        blockExternalBrowsers: newStrict,
+        updatedAt: Date.now(),
+        updatedBy: currentUser?.email || currentProfile?.email || 'admin'
+    });
+
+    try {
+        localStorage.setItem('vortex_env_security_config', JSON.stringify(nextCfg));
+    } catch (_) {}
+
+    applyEnvironmentSecurityGuard(nextCfg);
+
+    try {
+        if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+            await setDoc(doc(db, 'settings', 'environment_security'), nextCfg, { merge: true });
+        }
+    } catch (err) {
+        console.warn('[VORTEX] Erro ao salvar configuração de segurança de ambiente:', err);
+    }
+
+    showToast(
+        newStrict ? 'Navegadores Externos Bloqueados 🛡️' : 'Navegadores Oficiais Liberados ✅',
+        newStrict
+            ? 'Somente o App oficial VortexApp (e ADMs) têm acesso ao VORTEX VIP. Clones, APKs e WebViews seguem bloqueados.'
+            : 'Navegadores oficiais liberados. Clones, iframes, geradores de APK, WebViews terceiros e navegadores falsos continuam bloqueados.',
+        newStrict ? 'orange' : 'green'
+    );
+    return { success: true, blockExternalBrowsers: newStrict, config: nextCfg };
+}
+
+export function initEnvironmentSecurityControls() {
+    const toggleBtn = document.getElementById('admin-toggle-external-browser-block-btn');
+    if (toggleBtn && !toggleBtn.dataset?.boundEnvSec) {
+        if (toggleBtn.dataset) toggleBtn.dataset.boundEnvSec = 'true';
+        toggleBtn.addEventListener('click', () => adminToggleExternalBrowserBlock());
+    }
+    applyEnvironmentSecurityRespectingAuthBoot(environmentSecurityConfig);
+}
+
+if (typeof window !== 'undefined') {
+    window.VORTEX_OFFICIAL_HOSTS = VORTEX_OFFICIAL_HOSTS;
+    window.VORTEX_BLOCKED_PROTOCOLS = VORTEX_BLOCKED_PROTOCOLS;
+    window.getEnvironmentSecurityConfig = getEnvironmentSecurityConfig;
+    window.setEnvironmentSecurityConfig = setEnvironmentSecurityConfig;
+    window.evaluateVortexEnvironmentSecurity = evaluateVortexEnvironmentSecurity;
+    window.applyEnvironmentSecurityGuard = applyEnvironmentSecurityGuard;
+    window.loadEnvironmentSecurityConfig = loadEnvironmentSecurityConfig;
+    window.adminToggleExternalBrowserBlock = adminToggleExternalBrowserBlock;
+    window.initEnvironmentSecurityControls = initEnvironmentSecurityControls;
+    loadEnvironmentSecurityConfig();
+    initEnvironmentSecurityControls();
+}
+
+/* ==========================================================================
    VORTEX AI SHIELD & RECOMMENDER - FUNÇÕES & MOTOR DE DECISÃO (v1.0.282)
    ========================================================================== */
 
@@ -58620,6 +59036,21 @@ export const CHANNEL_MEMBER_MAX_PRICE = 5000;
 export const CHANNEL_MEMBER_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export const CHANNEL_MEMBER_DEFAULT_FEE_PERCENT = 20;
 export const CHANNEL_MEMBER_MAX_FEE_PERCENT = 50;
+export const CHANNEL_MEMBER_MIN_PAYOUT = 200;
+
+export function getChannelMemberPayoutStatus(balance = 0) {
+    const current = Math.round(Math.max(0, Number(balance || 0)) * 100) / 100;
+    const minimum = CHANNEL_MEMBER_MIN_PAYOUT;
+    const remaining = Math.round(Math.max(0, minimum - current) * 100) / 100;
+    const progressPercent = minimum > 0 ? Math.min(100, Math.max(0, Math.round((current / minimum) * 100))) : 100;
+    return {
+        current,
+        minimum,
+        remaining,
+        progressPercent,
+        eligible: current >= minimum
+    };
+}
 
 let activeChannelMemberCheckoutOwnerUid = '';
 let activeChannelCheckoutTier = 'member';
@@ -59270,8 +59701,23 @@ export async function requestChannelMemberPayout() {
     const uid = currentUser.uid;
     const pricing = getChannelMembershipPricing(currentProfile);
     if (pricing.earningsBalance <= 0) {
-        showToast('Sem saldo disponível', 'Você ainda não possui saldo de assinaturas para sacar via Pix.', 'yellow');
-        return { success: false, reason: 'no_balance' };
+        showToast('Sem saldo disponível', `Você ainda não possui saldo de assinaturas para sacar via Pix (mínimo ${formatBrlCurrency(CHANNEL_MEMBER_MIN_PAYOUT)}).`, 'yellow');
+        return { success: false, reason: 'no_balance', minPayout: CHANNEL_MEMBER_MIN_PAYOUT };
+    }
+    if (pricing.earningsBalance < CHANNEL_MEMBER_MIN_PAYOUT) {
+        const remaining = Math.round((CHANNEL_MEMBER_MIN_PAYOUT - pricing.earningsBalance) * 100) / 100;
+        showToast(
+            `Saque mínimo de ${formatBrlCurrency(CHANNEL_MEMBER_MIN_PAYOUT)}`,
+            `Seu saldo atual é ${formatBrlCurrency(pricing.earningsBalance)}. Faltam ${formatBrlCurrency(remaining)} para liberar o saque via Pix.`,
+            'yellow'
+        );
+        return {
+            success: false,
+            reason: 'below_minimum_payout',
+            balance: pricing.earningsBalance,
+            minPayout: CHANNEL_MEMBER_MIN_PAYOUT,
+            remaining
+        };
     }
     const pixKey = pricing.pixKey || String(currentProfile?.pixKey || '').trim();
     const pixCheck = typeof validatePixKey === 'function' ? validatePixKey(pixKey) : { isValid: Boolean(pixKey), formatted: pixKey };
@@ -59861,7 +60307,8 @@ export function openChannelMembershipModal(targetUid = activeChannelUid || curre
     };
 
     const channelPerks = pricing.perks || DEFAULT_CHANNEL_MEMBER_PERKS;
-    const hasPayoutBalance = pricing.earningsBalance > 0;
+    const payoutStatus = getChannelMemberPayoutStatus(pricing.earningsBalance);
+    const canRequestPayout = payoutStatus.eligible;
     const selectedEmojisSet = new Set(channelPerks.animatedEmojiList);
     const emojiChoicesHtml = CHANNEL_MEMBER_EMOJI_CATALOG.map(emoji => {
         const isSel = selectedEmojisSet.has(emoji);
@@ -59987,12 +60434,26 @@ export function openChannelMembershipModal(targetUid = activeChannelUid || curre
                     `;
                 })()}
             </div>
+            <div id="channel-member-payout-min-hint" class="channel-member-payout-min-hint${canRequestPayout ? ' is-unlocked' : ''}" role="note">
+                <div class="channel-member-payout-min-top">
+                    <strong>${canRequestPayout ? '✅ Saque via Pix liberado!' : `🔒 Saque mínimo: ${formatBrlCurrency(payoutStatus.minimum)}`}</strong>
+                    <span class="channel-member-payout-min-amount">${formatBrlCurrency(payoutStatus.current)} / ${formatBrlCurrency(payoutStatus.minimum)}</span>
+                </div>
+                <p class="channel-member-payout-min-desc">
+                    ${canRequestPayout
+                        ? `Você atingiu o limite mínimo de ${formatBrlCurrency(payoutStatus.minimum)} e já pode solicitar o repasse via Pix.`
+                        : `Acumule pelo menos ${formatBrlCurrency(payoutStatus.minimum)} para sacar via Pix. Restam ${formatBrlCurrency(payoutStatus.remaining)} para liberar.`}
+                </p>
+                <div class="channel-member-payout-min-track" aria-hidden="true">
+                    <div class="channel-member-payout-min-fill" style="width:${payoutStatus.progressPercent}%;"></div>
+                </div>
+            </div>
             <div class="channel-member-monetization-actions">
                 <button type="button" id="save-channel-member-pricing-btn" class="danger-btn save-profile-action-btn channel-member-save-btn">
                     <i data-lucide="save"></i>
                     <span>Salvar Cobrança Pix</span>
                 </button>
-                <button type="button" id="request-channel-member-payout-btn" class="channel-pill-btn channel-member-payout-btn${hasPayoutBalance ? ' has-balance' : ''}" ${!hasPayoutBalance ? 'disabled' : ''}>
+                <button type="button" id="request-channel-member-payout-btn" class="channel-pill-btn channel-member-payout-btn${canRequestPayout ? ' has-balance' : ''}" ${!canRequestPayout ? 'disabled' : ''} title="${canRequestPayout ? `Solicitar saque via Pix de ${formatBrlCurrency(pricing.earningsBalance)}` : `Saque mínimo de ${formatBrlCurrency(payoutStatus.minimum)} — restam ${formatBrlCurrency(payoutStatus.remaining)}`}">
                     <i data-lucide="arrow-up-right"></i>
                     <span>Sacar via Pix (${formatBrlCurrency(pricing.earningsBalance)})</span>
                 </button>
@@ -60042,10 +60503,14 @@ export function openChannelMembershipModal(targetUid = activeChannelUid || curre
     `;
 
     document.getElementById('save-channel-member-pricing-btn')?.addEventListener('click', () => saveChannelMembershipPricing());
+    const payoutMinHintEl = document.getElementById('channel-member-payout-min-hint');
+    if (payoutMinHintEl) {
+        payoutMinHintEl.classList?.toggle('is-unlocked', canRequestPayout);
+    }
     const payoutBtnEl = document.getElementById('request-channel-member-payout-btn');
     if (payoutBtnEl) {
-        payoutBtnEl.classList?.toggle('has-balance', hasPayoutBalance);
-        payoutBtnEl.disabled = !hasPayoutBalance;
+        payoutBtnEl.classList?.toggle('has-balance', canRequestPayout);
+        payoutBtnEl.disabled = !canRequestPayout;
         payoutBtnEl.addEventListener('click', () => requestChannelMemberPayout());
     }
     const perkBadgeInp = document.getElementById('channel-member-perk-badge');
@@ -62808,6 +63273,8 @@ if (typeof window !== 'undefined') {
     window.toggleChannelSuperFan = toggleChannelSuperFan;
     window.CHANNEL_MEMBER_MIN_PRICE = CHANNEL_MEMBER_MIN_PRICE;
     window.CHANNEL_MEMBER_MAX_PRICE = CHANNEL_MEMBER_MAX_PRICE;
+    window.CHANNEL_MEMBER_MIN_PAYOUT = CHANNEL_MEMBER_MIN_PAYOUT;
+    window.getChannelMemberPayoutStatus = getChannelMemberPayoutStatus;
     window.CHANNEL_MEMBER_DURATION_MS = CHANNEL_MEMBER_DURATION_MS;
     window.parseChannelMemberPrice = parseChannelMemberPrice;
     window.formatBrlCurrency = formatBrlCurrency;

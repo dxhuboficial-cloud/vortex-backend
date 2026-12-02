@@ -36074,6 +36074,61 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
 .channel-member-payout-btn.has-balance:not(:disabled):hover {
     filter: brightness(1.08);
 }
+/* v1.0.343: Limite Mínimo de Saque (R$ 200,00) para Donos de Canal */
+.channel-member-payout-min-hint {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.36);
+    box-sizing: border-box;
+    min-width: 0;
+}
+.channel-member-payout-min-hint.is-unlocked {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(52, 211, 153, 0.45);
+}
+.channel-member-payout-min-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: #f8fafc;
+}
+.channel-member-payout-min-amount {
+    font-weight: 700;
+    font-size: 0.74rem;
+    color: #fde68a;
+}
+.channel-member-payout-min-hint.is-unlocked .channel-member-payout-min-amount {
+    color: #86efac;
+}
+.channel-member-payout-min-desc {
+    margin: 0;
+    font-size: 0.73rem;
+    line-height: 1.4;
+    color: #d4d4d8;
+}
+.channel-member-payout-min-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.1);
+}
+.channel-member-payout-min-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+    background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+.channel-member-payout-min-hint.is-unlocked .channel-member-payout-min-fill {
+    background: linear-gradient(90deg, #10b981, #38bdf8);
+}
 .channel-member-perks-box {
     display: flex;
     flex-direction: column;
@@ -38191,6 +38246,192 @@ body.vortex-mobile-opt .catalog-subscreen {
     background: rgba(0, 240, 255, 0.16);
     color: #00f0ff;
     font-weight: 700;
+}
+
+/* ==========================================================================
+   ESCUDO ANTI-CLONE, ANTI-APK, ANTI-WEBVIEW E NAVEGADORES FALSOS (v1.0.344)
+   ========================================================================== */
+.admin-env-security-banner {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 16px;
+    margin: 10px 14px 10px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(16, 185, 129, 0.05));
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.admin-env-security-banner.strict-mode {
+    background: linear-gradient(135deg, rgba(255, 26, 34, 0.16), rgba(255, 136, 0, 0.09));
+    border-color: rgba(255, 26, 34, 0.55);
+    box-shadow: 0 0 22px rgba(255, 26, 34, 0.24);
+}
+
+.admin-env-security-banner.strict-mode .admin-maint-icon-badge {
+    background: rgba(255, 26, 34, 0.22);
+    border-color: rgba(255, 26, 34, 0.65);
+    color: #ff4d57;
+}
+
+.admin-env-security-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.admin-env-security-status-pill.protected {
+    background: rgba(0, 240, 255, 0.14);
+    color: #00f0ff;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+}
+
+.admin-env-security-status-pill.strict {
+    background: rgba(255, 26, 34, 0.22);
+    color: #ff4d57;
+    border: 1px solid rgba(255, 26, 34, 0.55);
+    animation: neonTrembleEvery3s 3s infinite;
+}
+
+.admin-env-security-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.admin-env-sec-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(0, 240, 255, 0.1);
+    color: #67e8f9;
+    border: 1px solid rgba(0, 240, 255, 0.25);
+}
+
+html.vortex-env-blocked .app-container,
+html.vortex-env-blocked #vortex-loading-screen,
+html.vortex-env-blocked #maintenance-screen-overlay {
+    display: none !important;
+}
+
+.vortex-security-block-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    z-index: 9999999;
+    background: radial-gradient(circle at 50% 25%, rgba(255, 26, 34, 0.2), rgba(7, 3, 6, 0.98) 65%), #070306;
+    color: #ffffff;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow-y: auto;
+}
+
+.vortex-security-block-overlay.is-blocked {
+    display: flex !important;
+}
+
+.vortex-security-block-card {
+    width: 100%;
+    max-width: 440px;
+    background: rgba(18, 10, 15, 0.94);
+    border: 1.5px solid rgba(255, 59, 48, 0.55);
+    border-radius: 22px;
+    padding: 28px 22px;
+    text-align: center;
+    box-shadow: 0 0 42px rgba(255, 26, 34, 0.28), 0 18px 40px rgba(0, 0, 0, 0.8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.vortex-security-block-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgba(255, 26, 34, 0.14);
+    border: 2px solid #ff3b30;
+    color: #ff4d57;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 24px rgba(255, 59, 48, 0.35);
+}
+
+.vortex-security-block-icon svg {
+    width: 36px;
+    height: 36px;
+}
+
+.vortex-security-block-pill {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 59, 48, 0.18);
+    border: 1px solid rgba(255, 59, 48, 0.45);
+    color: #ff8a8a;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+}
+
+.vortex-security-block-title {
+    margin: 0;
+    font-size: 1.32rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+}
+
+.vortex-security-block-desc {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #e4e4e7;
+    line-height: 1.5;
+}
+
+.vortex-security-block-code {
+    font-family: 'Courier New', monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #ffe052;
+    background: rgba(255, 224, 82, 0.1);
+    border: 1px solid rgba(255, 224, 82, 0.3);
+    padding: 6px 12px;
+    border-radius: 10px;
+}
+
+.vortex-security-block-rules {
+    width: 100%;
+    margin-top: 4px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.78rem;
+    color: #d4d4d8;
+    line-height: 1.45;
+    text-align: left;
 }
 
 

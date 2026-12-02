@@ -1,6 +1,6 @@
 {
-  "version": "1.0.342",
-  "build": 342,
-  "releaseDate": "2026-11-28",
-  "notes": "Sistema Evento🍀 no Painel ADM: confetes laterais, chuva brilhante dinâmica (✨⚡🌟💥🎊🎉💫🍀🌲) e aviso global aos usuários (v1.0.342)"
+  "version": "1.0.344",
+  "build": 344,
+  "releaseDate": "2026-12-02",
+  "notes": "Escudo de Segurança Anti-Clone, Anti-Gerador de APK, Anti-WebView, Anti-Iframe e Navegadores Falsos + chave no Painel ADM para bloquear navegadores externos (v1.0.344)"
 }
