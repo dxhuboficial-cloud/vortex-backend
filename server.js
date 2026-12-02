@@ -143,6 +143,31 @@ const DEFAULT_USER_STORAGE_LIMIT_BYTES = 15 * 1024 * 1024 * 1024;
 const STORAGE_UPGRADE_EXTRA_BYTES = 15 * 1024 * 1024 * 1024;
 const STORAGE_UPGRADE_PRICE_BRL = 20.00;
 
+const LIVE_COIN_PACKS = {
+    100: { coins: 100, amount: 4.99, label: '100 Moedas de Ouro' },
+    500: { coins: 500, amount: 19.99, label: '500 Moedas de Ouro' },
+    1500: { coins: 1500, amount: 49.99, label: '1.500 Moedas de Ouro' }
+};
+
+const LIVE_PRO_STORAGE_EXTRA_BYTES = 10 * 1024 * 1024 * 1024;
+
+const LIVE_SUBSCRIPTION_PLANS = {
+    PRO: {
+        tier: 'PRO',
+        amount: 19.90,
+        label: 'Plano PRO VORTEX (+10 GB Armazenamento p/ Live + Alcançar mais pessoas + 500 Moedas/mês)',
+        monthlyCoins: 500,
+        extraLiveStorageBytes: LIVE_PRO_STORAGE_EXTRA_BYTES
+    },
+    VIP: {
+        tier: 'VIP',
+        amount: 49.90,
+        label: 'Plano VIP VORTEX (Selo Verificado Dourado + Suporte Vortex VIP + Conteúdo Exclusivo)',
+        monthlyCoins: 0,
+        extraLiveStorageBytes: 0
+    }
+};
+
 function normalizeChannelMemberFeePercent(raw) {
     if (raw === undefined || raw === null || raw === '') return DEFAULT_CHANNEL_MEMBER_FEE_PERCENT;
     const num = Number(raw);
@@ -413,6 +438,186 @@ async function activateUserStorageUpgradeInFirestore(uid, paymentId, amount = ST
     }
 }
 
+/**
+ * Credita Moedas de Ouro compradas com dinheiro real via Pix na conta do usuário (idempotente)
+ */
+async function activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amount) {
+    if (!uid || !paymentId) return { alreadyCredited: false, skipped: true };
+    const safeUid = String(uid);
+    const safePaymentId = String(paymentId);
+    const pack = LIVE_COIN_PACKS[Number(coins)] || null;
+    const resolvedCoins = Number(pack ? pack.coins : coins || 0);
+    const resolvedAmount = Number(pack ? pack.amount : amount || 0);
+    if (resolvedCoins <= 0) return { alreadyCredited: false, skipped: true };
+    const now = Date.now();
+
+    if (!db) {
+        return {
+            alreadyCredited: false,
+            coins: resolvedCoins,
+            amount: resolvedAmount,
+            newBalance: resolvedCoins
+        };
+    }
+
+    try {
+        const payRef = db.collection('live_coins_payments').doc(safePaymentId);
+        const existingSnap = await payRef.get();
+        if (existingSnap.exists && existingSnap.data()?.credited === true) {
+            const existing = existingSnap.data() || {};
+            return {
+                alreadyCredited: true,
+                coins: Number(existing.coins || resolvedCoins),
+                amount: Number(existing.amount || resolvedAmount),
+                newBalance: Number(existing.newBalance || resolvedCoins)
+            };
+        }
+
+        const userRef = db.collection('users').doc(safeUid);
+        const userSnap = await userRef.get();
+        const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+        const prevBalance = Math.max(0, Number(userData.liveCoinsBalance || 0));
+        const newBalance = prevBalance + resolvedCoins;
+
+        await payRef.set({
+            paymentId: safePaymentId,
+            uid: safeUid,
+            coins: resolvedCoins,
+            amount: resolvedAmount,
+            newBalance,
+            status: 'approved',
+            credited: true,
+            approvedAt: now
+        }, { merge: true });
+
+        await userRef.set({
+            liveCoinsBalance: newBalance,
+            lastLiveCoinsPurchaseAt: now,
+            lastLiveCoinsPaymentId: safePaymentId
+        }, { merge: true });
+
+        await db.collection('notifications').add({
+            toUid: safeUid,
+            type: 'live_coins_purchase',
+            title: `+${resolvedCoins} Moedas de Ouro Creditadas! 🪙`,
+            message: `Seu pagamento Pix de R$ ${resolvedAmount.toFixed(2).replace('.', ',')} foi aprovado! Seu saldo agora é de ${newBalance} Moedas de Ouro na VORTEX VIP.`,
+            read: false,
+            createdAt: now,
+            author: 'VORTEX VIP'
+        }).catch(() => {});
+
+        return {
+            alreadyCredited: false,
+            coins: resolvedCoins,
+            amount: resolvedAmount,
+            newBalance
+        };
+    } catch (e) {
+        console.error('[LIVE COINS PIX] Erro ao creditar moedas no Firestore:', e);
+        return { alreadyCredited: false, error: e.message };
+    }
+}
+
+/**
+ * Ativa Plano PRO (R$ 19,90/mês) ou VIP (R$ 49,90/mês) após pagamento Pix aprovado (idempotente)
+ */
+async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
+    if (!uid || !paymentId) return { alreadyCredited: false, skipped: true };
+    const safeUid = String(uid);
+    const safePaymentId = String(paymentId);
+    const normalizedTier = String(tier || '').toUpperCase() === 'VIP' ? 'VIP' : 'PRO';
+    const plan = LIVE_SUBSCRIPTION_PLANS[normalizedTier];
+    const resolvedAmount = Number(plan ? plan.amount : amount || 0);
+    const now = Date.now();
+    const planExpiresAt = now + (30 * 24 * 60 * 60 * 1000);
+
+    if (!db) {
+        return {
+            alreadyCredited: false,
+            tier: normalizedTier,
+            amount: resolvedAmount,
+            planExpiresAt
+        };
+    }
+
+    try {
+        const payRef = db.collection('live_plan_payments').doc(safePaymentId);
+        const existingSnap = await payRef.get();
+        if (existingSnap.exists && existingSnap.data()?.credited === true) {
+            const existing = existingSnap.data() || {};
+            return {
+                alreadyCredited: true,
+                tier: existing.tier || normalizedTier,
+                amount: Number(existing.amount || resolvedAmount),
+                planExpiresAt: Number(existing.planExpiresAt || planExpiresAt)
+            };
+        }
+
+        const userRef = db.collection('users').doc(safeUid);
+        const userSnap = await userRef.get();
+        const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+        const userPatch = {
+            livePlan: normalizedTier,
+            livePlanActive: true,
+            livePlanExpiresAt: planExpiresAt,
+            lastLivePlanPaymentId: safePaymentId,
+            lastLivePlanActivatedAt: now
+        };
+
+        if (normalizedTier === 'PRO') {
+            const prevCoins = Math.max(0, Number(userData.liveCoinsBalance || 0));
+            const liveExtraBytes = Number(plan.extraLiveStorageBytes || LIVE_PRO_STORAGE_EXTRA_BYTES);
+            userPatch.liveCoinsBalance = prevCoins + Number(plan.monthlyCoins || 500);
+            userPatch.liveReachBoost = true;
+            userPatch.liveStorageBonusBytes = liveExtraBytes;
+            userPatch.liveStorageLimitBytes = liveExtraBytes;
+            userPatch.liveStorageExpiresAt = planExpiresAt;
+        } else {
+            userPatch.isVip = true;
+            userPatch.isVerified = true;
+            userPatch.vipStatus = 'active';
+            userPatch.vipExpiresAt = planExpiresAt;
+            userPatch.vortexVipSupport = true;
+            userPatch.exclusiveContentAccess = true;
+        }
+
+        await payRef.set({
+            paymentId: safePaymentId,
+            uid: safeUid,
+            tier: normalizedTier,
+            amount: resolvedAmount,
+            planExpiresAt,
+            status: 'approved',
+            credited: true,
+            approvedAt: now
+        }, { merge: true });
+
+        await userRef.set(userPatch, { merge: true });
+
+        await db.collection('notifications').add({
+            toUid: safeUid,
+            type: 'live_plan',
+            title: normalizedTier === 'VIP' ? 'Plano VIP Ativado! 👑' : 'Plano PRO Ativado! 🚀',
+            message: normalizedTier === 'VIP'
+                ? `Seu pagamento Pix de R$ ${resolvedAmount.toFixed(2).replace('.', ',')} foi aprovado! Selo Verificado Dourado, Suporte Vortex VIP e Conteúdo Exclusivo liberados por 30 dias.`
+                : `Seu pagamento Pix de R$ ${resolvedAmount.toFixed(2).replace('.', ',')} foi aprovado! +10 GB de armazenamento exclusivo para Live (até expirar), Alcançar mais pessoas no Feed Reels e 500 Moedas/mês liberados por 30 dias.`,
+            read: false,
+            createdAt: now,
+            author: 'VORTEX VIP'
+        }).catch(() => {});
+
+        return {
+            alreadyCredited: false,
+            tier: normalizedTier,
+            amount: resolvedAmount,
+            planExpiresAt
+        };
+    } catch (e) {
+        console.error('[LIVE PLAN PIX] Erro ao ativar plano no Firestore:', e);
+        return { alreadyCredited: false, error: e.message };
+    }
+}
+
 // 1. Configuração pública para o cliente (somente Public Key)
 app.get('/api/config', (req, res) => {
     res.json({
@@ -660,6 +865,20 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
                         const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || STORAGE_UPGRADE_PRICE_BRL);
                         if (uid) {
                             await activateUserStorageUpgradeInFirestore(uid, paymentId, amount);
+                        }
+                    } else if (mpData.metadata?.type === 'live_coins') {
+                        const uid = mpData.metadata?.uid;
+                        const coins = Number(mpData.metadata?.coins || 0);
+                        const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
+                        if (uid && coins > 0) {
+                            await activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amount);
+                        }
+                    } else if (mpData.metadata?.type === 'live_plan') {
+                        const uid = mpData.metadata?.uid;
+                        const tier = String(mpData.metadata?.tier || 'PRO').toUpperCase();
+                        const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
+                        if (uid && (tier === 'PRO' || tier === 'VIP')) {
+                            await activateLivePlanInFirestore(uid, paymentId, tier, amount);
                         }
                     } else {
                         const uid = mpData.metadata?.uid;
@@ -1051,6 +1270,311 @@ app.get('/api/storage-payment-status/:id', async (req, res) => {
     } catch (err) {
         console.error('Erro ao verificar status do pagamento de armazenamento:', err);
         res.status(500).json({ error: 'Erro ao consultar pagamento de armazenamento.' });
+    }
+});
+
+// 5f. Criação de Pagamento Pix Real para Moedas de Ouro da Loja (100 R$ 4,99 | 500 R$ 19,99 | 1.500 R$ 49,99)
+app.post('/api/create-live-coins-pix', async (req, res) => {
+    try {
+        const { uid, coins, name, cpf, email } = req.body || {};
+        if (!uid) {
+            return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
+        }
+
+        const pack = LIVE_COIN_PACKS[Number(coins)];
+        if (!pack) {
+            return res.status(400).json({ error: 'Pacote de Moedas de Ouro inválido.' });
+        }
+
+        const cleanCpf = String(cpf || '').replace(/\D/g, '');
+        if (cleanCpf.length !== 11) {
+            return res.status(400).json({ error: 'CPF inválido. Informe os 11 dígitos.' });
+        }
+
+        const payerEmail = (email && String(email).includes('@')) ? String(email).trim() : 'cliente@vortex.vip';
+        const nameParts = String(name || 'Usuário VORTEX').trim().split(/\s+/);
+        const firstName = nameParts[0] || 'Usuário';
+        const lastName = nameParts.slice(1).join(' ') || 'VIP';
+
+        const host = req.get('host') || '';
+        const isPublicDomain = host && !host.includes('localhost') && !host.includes('127.0.0.1');
+
+        const paymentPayload = {
+            transaction_amount: pack.amount,
+            description: `${pack.label} - Loja VORTEX VIP`,
+            payment_method_id: 'pix',
+            payer: {
+                email: payerEmail,
+                first_name: firstName,
+                last_name: lastName,
+                identification: {
+                    type: 'CPF',
+                    number: cleanCpf
+                }
+            },
+            ...(isPublicDomain ? { notification_url: `${req.protocol}://${host}/api/mercadopago-webhook` } : {}),
+            metadata: {
+                type: 'live_coins',
+                uid: String(uid),
+                coins: pack.coins,
+                amount: pack.amount
+            }
+        };
+
+        const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': `${uid}_coins_${pack.coins}_${Date.now()}`
+            },
+            body: JSON.stringify(paymentPayload)
+        });
+
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            console.error('Erro Mercado Pago Pix Moedas:', mpData);
+            return res.status(mpRes.status).json({
+                error: mpData.message || 'Erro ao gerar Pix das Moedas de Ouro.',
+                details: mpData
+            });
+        }
+
+        const pointOfInteraction = mpData.point_of_interaction || {};
+        const transactionData = pointOfInteraction.transaction_data || {};
+
+        if (db && mpData.id) {
+            db.collection('live_coins_payments').doc(String(mpData.id)).set({
+                paymentId: String(mpData.id),
+                uid: String(uid),
+                coins: pack.coins,
+                amount: pack.amount,
+                status: mpData.status || 'pending',
+                credited: false,
+                createdAt: Date.now()
+            }, { merge: true }).catch(() => {});
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            coins: pack.coins,
+            amount: pack.amount,
+            label: pack.label,
+            qr_code: transactionData.qr_code || '',
+            qr_code_base64: transactionData.qr_code_base64 || '',
+            ticket_url: transactionData.ticket_url || ''
+        });
+    } catch (err) {
+        console.error('Erro ao gerar Pix de Moedas:', err);
+        res.status(500).json({ error: 'Erro interno ao gerar pagamento Pix das Moedas de Ouro.' });
+    }
+});
+
+// 5g. Consulta de Status do Pix das Moedas de Ouro
+app.get('/api/live-coins-payment-status/:id', async (req, res) => {
+    const paymentId = req.params.id;
+    if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
+
+    try {
+        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+            }
+        });
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            return res.status(mpRes.status).json(mpData);
+        }
+
+        let uid = mpData.metadata?.uid || '';
+        let coins = Number(mpData.metadata?.coins || 0);
+        let amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
+
+        if ((!uid || !coins) && db) {
+            try {
+                const paySnap = await db.collection('live_coins_payments').doc(String(paymentId)).get();
+                if (paySnap.exists) {
+                    const pData = paySnap.data() || {};
+                    uid = uid || pData.uid || '';
+                    coins = coins || Number(pData.coins || 0);
+                    amount = amount || Number(pData.amount || 0);
+                }
+            } catch (_) {}
+        }
+
+        const isApproved = mpData.status === 'approved';
+        let actRes = null;
+        if (isApproved && uid && coins > 0) {
+            actRes = await activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amount);
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            status_detail: mpData.status_detail,
+            isApproved,
+            uid: uid || null,
+            coins: actRes?.coins || coins,
+            amount: actRes?.amount || amount,
+            newBalance: actRes?.newBalance ?? null
+        });
+    } catch (err) {
+        console.error('Erro ao verificar status do pagamento de moedas:', err);
+        res.status(500).json({ error: 'Erro ao consultar pagamento das Moedas de Ouro.' });
+    }
+});
+
+// 5h. Criação de Pagamento Pix Real para Planos PRO (R$ 19,90) e VIP (R$ 49,90)
+app.post('/api/create-live-plan-pix', async (req, res) => {
+    try {
+        const { uid, tier: rawTier, name, cpf, email } = req.body || {};
+        if (!uid) {
+            return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
+        }
+
+        const normalizedTier = String(rawTier || '').toUpperCase();
+        const plan = LIVE_SUBSCRIPTION_PLANS[normalizedTier];
+        if (!plan) {
+            return res.status(400).json({ error: 'Plano selecionado inválido. Escolha PRO ou VIP.' });
+        }
+
+        const cleanCpf = String(cpf || '').replace(/\D/g, '');
+        if (cleanCpf.length !== 11) {
+            return res.status(400).json({ error: 'CPF inválido. Informe os 11 dígitos.' });
+        }
+
+        const payerEmail = (email && String(email).includes('@')) ? String(email).trim() : 'cliente@vortex.vip';
+        const nameParts = String(name || 'Usuário VORTEX').trim().split(/\s+/);
+        const firstName = nameParts[0] || 'Usuário';
+        const lastName = nameParts.slice(1).join(' ') || 'VIP';
+
+        const host = req.get('host') || '';
+        const isPublicDomain = host && !host.includes('localhost') && !host.includes('127.0.0.1');
+
+        const paymentPayload = {
+            transaction_amount: plan.amount,
+            description: `${plan.label} - VORTEX VIP`,
+            payment_method_id: 'pix',
+            payer: {
+                email: payerEmail,
+                first_name: firstName,
+                last_name: lastName,
+                identification: {
+                    type: 'CPF',
+                    number: cleanCpf
+                }
+            },
+            ...(isPublicDomain ? { notification_url: `${req.protocol}://${host}/api/mercadopago-webhook` } : {}),
+            metadata: {
+                type: 'live_plan',
+                uid: String(uid),
+                tier: plan.tier,
+                amount: plan.amount
+            }
+        };
+
+        const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': `${uid}_plan_${plan.tier}_${Date.now()}`
+            },
+            body: JSON.stringify(paymentPayload)
+        });
+
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            console.error('Erro Mercado Pago Pix Plano:', mpData);
+            return res.status(mpRes.status).json({
+                error: mpData.message || 'Erro ao gerar Pix do plano selecionado.',
+                details: mpData
+            });
+        }
+
+        const pointOfInteraction = mpData.point_of_interaction || {};
+        const transactionData = pointOfInteraction.transaction_data || {};
+
+        if (db && mpData.id) {
+            db.collection('live_plan_payments').doc(String(mpData.id)).set({
+                paymentId: String(mpData.id),
+                uid: String(uid),
+                tier: plan.tier,
+                amount: plan.amount,
+                status: mpData.status || 'pending',
+                credited: false,
+                createdAt: Date.now()
+            }, { merge: true }).catch(() => {});
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            tier: plan.tier,
+            amount: plan.amount,
+            label: plan.label,
+            qr_code: transactionData.qr_code || '',
+            qr_code_base64: transactionData.qr_code_base64 || '',
+            ticket_url: transactionData.ticket_url || ''
+        });
+    } catch (err) {
+        console.error('Erro ao gerar Pix de Plano:', err);
+        res.status(500).json({ error: 'Erro interno ao gerar pagamento Pix do plano.' });
+    }
+});
+
+// 5i. Consulta de Status do Pix de Planos PRO / VIP
+app.get('/api/live-plan-payment-status/:id', async (req, res) => {
+    const paymentId = req.params.id;
+    if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
+
+    try {
+        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+            }
+        });
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            return res.status(mpRes.status).json(mpData);
+        }
+
+        let uid = mpData.metadata?.uid || '';
+        let tier = String(mpData.metadata?.tier || '').toUpperCase();
+        let amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
+
+        if ((!uid || !tier) && db) {
+            try {
+                const paySnap = await db.collection('live_plan_payments').doc(String(paymentId)).get();
+                if (paySnap.exists) {
+                    const pData = paySnap.data() || {};
+                    uid = uid || pData.uid || '';
+                    tier = tier || String(pData.tier || '').toUpperCase();
+                    amount = amount || Number(pData.amount || 0);
+                }
+            } catch (_) {}
+        }
+
+        const isApproved = mpData.status === 'approved';
+        let actRes = null;
+        if (isApproved && uid && (tier === 'PRO' || tier === 'VIP')) {
+            actRes = await activateLivePlanInFirestore(uid, paymentId, tier, amount);
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            status_detail: mpData.status_detail,
+            isApproved,
+            uid: uid || null,
+            tier: actRes?.tier || tier || null,
+            amount: actRes?.amount || amount,
+            planExpiresAt: actRes?.planExpiresAt || null
+        });
+    } catch (err) {
+        console.error('Erro ao verificar status do pagamento do plano:', err);
+        res.status(500).json({ error: 'Erro ao consultar pagamento do plano.' });
     }
 });
 

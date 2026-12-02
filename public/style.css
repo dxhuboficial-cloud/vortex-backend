@@ -39555,6 +39555,2241 @@ html.vortex-env-blocked #maintenance-screen-overlay {
     color: #ffe052;
 }
 
+.storage-quota-breakdown-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin: 2px 0;
+}
+
+.storage-quota-cat-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    min-width: 0;
+}
+
+.storage-quota-cat-label {
+    font-size: 0.75rem;
+    color: var(--text-muted, rgba(255, 255, 255, 0.76));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.storage-quota-cat-value {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--text-main, #ffffff);
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   VORTEX LIVE & ARENA PK AO VIVO (v1.0.364)
+   ========================================================================== */
+.live-header-btn {
+    position: relative;
+}
+
+.live-header-active-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+    border: 1.5px solid #0a0a0c;
+}
+
+.live-nav-btn i,
+.live-nav-btn svg {
+    color: #ef4444;
+}
+
+.feed-live-shortcut-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.feed-live-shortcut-btn i,
+.feed-live-shortcut-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.vortex-live-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    display: none;
+    flex-direction: column;
+    background: radial-gradient(circle at top, #121524 0%, #090a0f 55%, #06070a 100%);
+    color: #ffffff;
+    overflow: hidden;
+}
+
+.vortex-live-overlay.active {
+    display: flex;
+}
+
+.vortex-live-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: rgba(16, 18, 26, 0.94);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    flex-shrink: 0;
+}
+
+.vortex-live-topbar-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.vortex-live-brand {
+    font-size: 0.98rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    color: #ffe052;
+}
+
+.vortex-live-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 900;
+    background: rgba(255, 255, 255, 0.1);
+    color: #d4d4d8;
+    text-transform: uppercase;
+}
+
+.vortex-live-status-pill.is-live {
+    background: rgba(239, 68, 68, 0.24);
+    border: 1px solid rgba(239, 68, 68, 0.65);
+    color: #fecaca;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+}
+
+.vortex-live-stat-pill,
+.vortex-live-pk-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e4e4e7;
+}
+
+.vortex-live-stat-pill i,
+.vortex-live-stat-pill svg {
+    width: 13px;
+    height: 13px;
+}
+
+.vortex-live-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.vortex-live-mode-switch {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+    padding: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.vortex-live-mode-btn {
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vortex-live-mode-btn.active {
+    background: rgba(0, 212, 255, 0.22);
+    color: #67e8f9;
+}
+
+.vortex-live-start-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(90deg, #ef4444 0%, #f97316 100%);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-start-btn.is-broadcasting {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.65);
+    color: #fca5a5;
+}
+
+.vortex-live-rooms-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.vortex-live-rooms-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #fca5a5;
+    white-space: nowrap;
+}
+
+.vortex-live-rooms-list {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.vortex-live-rooms-empty {
+    font-size: 0.74rem;
+    color: rgba(255, 255, 255, 0.56);
+    white-space: nowrap;
+}
+
+.vortex-live-room-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.14);
+    color: #ffffff;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.vortex-live-setup-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 8px 14px;
+    background: rgba(255, 255, 255, 0.025);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+}
+
+.vortex-live-setup-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.vortex-live-setup-field label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.68);
+}
+
+.vortex-live-setup-field input {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.35);
+    color: #ffffff;
+    font-size: 0.8rem;
+    outline: none;
+}
+
+.vortex-live-main-layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr);
+    gap: 12px;
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+}
+
+.vortex-live-arena-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.vortex-live-pk-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-height: 300px;
+}
+
+.vortex-live-pk-grid.is-solo {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.vortex-live-pk-card {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    min-height: 290px;
+    background: #0b0c12;
+    border: 2px solid rgba(0, 212, 255, 0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    cursor: pointer;
+}
+
+.vortex-live-pk-card.p2 {
+    border-color: rgba(255, 0, 85, 0.45);
+}
+
+@keyframes liveGlowGold {
+    from { box-shadow: 0 0 18px rgba(255, 215, 0, 0.55); }
+    to { box-shadow: 0 0 34px rgba(255, 215, 0, 0.9), 0 0 54px rgba(255, 174, 0, 0.45); }
+}
+
+.vortex-live-pk-card.dominando {
+    border-color: #ffd700;
+    animation: liveGlowGold 1.1s ease-in-out infinite alternate;
+}
+
+#live-webcam-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    z-index: 1;
+}
+
+.vortex-live-camera-placeholder,
+.vortex-live-p2-placeholder {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    background: rgba(12, 14, 22, 0.88);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.82rem;
+}
+
+.vortex-live-card-overlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.vortex-live-balloon {
+    background: rgba(255, 255, 255, 0.92);
+    color: #090a0f;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 900;
+}
+
+.vortex-live-floating-stickers {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+@keyframes liveStickerFloat {
+    0% { transform: translateY(0) scale(0.8); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translateY(-130px) scale(1.25); opacity: 0; }
+}
+
+.vortex-live-floating-sticker {
+    position: absolute;
+    bottom: 52px;
+    font-size: 1.7rem;
+    animation: liveStickerFloat 2.2s ease-out forwards;
+}
+
+.vortex-live-card-footer {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.85) 55%);
+}
+
+.vortex-live-player-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.vortex-live-player-name {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vortex-live-player-stats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.vortex-live-stat-chip {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.vortex-live-like-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 77, 109, 0.55);
+    background: rgba(255, 77, 109, 0.2);
+    color: #fda4af;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-like-btn i,
+.vortex-live-like-btn svg {
+    width: 13px;
+    height: 13px;
+}
+
+.vortex-live-vs-badge {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 6;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #090a0f;
+    font-size: 0.82rem;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 18px rgba(255, 255, 255, 0.8);
+}
+
+.vortex-live-energy-wrap {
+    display: flex;
+    height: 24px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.vortex-live-energy-bar {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #ffffff;
+    transition: width 0.35s ease;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.vortex-live-energy-bar.p1 {
+    background: linear-gradient(90deg, #00d4ff 0%, #2563eb 100%);
+}
+
+.vortex-live-energy-bar.p2 {
+    background: linear-gradient(90deg, #e11d48 0%, #ff0055 100%);
+}
+
+.vortex-live-controls-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.vortex-live-ctrl-btn,
+.vortex-live-gift-btn,
+.vortex-live-mod-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vortex-live-ctrl-btn.is-off {
+    border-color: rgba(239, 68, 68, 0.6);
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+}
+
+.vortex-live-gift-btn.primary {
+    border-color: rgba(0, 212, 255, 0.55);
+    background: rgba(0, 212, 255, 0.14);
+}
+
+.vortex-live-gift-btn.secondary {
+    border-color: rgba(255, 0, 85, 0.55);
+    background: rgba(255, 0, 85, 0.14);
+}
+
+.vortex-live-gift-btn.luxury {
+    border-color: rgba(255, 224, 82, 0.55);
+    background: rgba(255, 224, 82, 0.14);
+    color: #ffe052;
+}
+
+.vortex-live-host-mod-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px dashed rgba(255, 224, 82, 0.35);
+}
+
+.vortex-live-mod-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #ffe052;
+}
+
+.vortex-live-chat-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+    max-height: 540px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+}
+
+.vortex-live-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #67e8f9;
+}
+
+.vortex-live-slowmode-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+}
+
+.vortex-live-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vortex-live-chat-msg {
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.vortex-live-chat-msg.premium-msg {
+    border: 1px solid rgba(255, 215, 0, 0.42);
+    background: linear-gradient(90deg, rgba(255, 215, 0, 0.14), rgba(255, 215, 0, 0.03));
+}
+
+.vortex-live-chat-msg.gift-msg {
+    border-left: 3px solid #ff0055;
+    background: rgba(255, 0, 85, 0.14);
+}
+
+.vortex-live-emoji-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.vortex-live-emoji-btn {
+    border: none;
+    background: transparent;
+    font-size: 1.05rem;
+    cursor: pointer;
+    padding: 2px 5px;
+}
+
+.vortex-live-chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 9px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vortex-live-chat-input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+    font-size: 0.82rem;
+    outline: none;
+}
+
+.vortex-live-chat-send-btn {
+    padding: 0 13px;
+    border-radius: 10px;
+    border: none;
+    background: #00d4ff;
+    color: #090a0f;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.vortex-live-luxury-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+@keyframes liveDriveAcross {
+    0% { transform: translateX(-120%) scale(0.7); opacity: 0; }
+    50% { transform: translateX(0%) scale(1.1); opacity: 1; }
+    100% { transform: translateX(120%) scale(0.7); opacity: 0; }
+}
+
+@keyframes liveFlyAcross {
+    0% { transform: translate(-110%, 40%) rotate(10deg); opacity: 0; }
+    100% { transform: translate(110%, -40%) rotate(-10deg); opacity: 1; }
+}
+
+.vortex-live-luxury-item.animar-carro {
+    animation: liveDriveAcross 3.5s ease-in-out forwards;
+}
+
+.vortex-live-luxury-item.animar-aviao {
+    animation: liveFlyAcross 3.8s linear forwards;
+}
+
+.vortex-live-luxury-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.vortex-live-luxury-banner {
+    padding: 8px 20px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 0, 85, 0.9), rgba(0, 212, 255, 0.9));
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 900;
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.65);
+}
+
+.vortex-live-luxury-visual {
+    font-size: 4.5rem;
+}
+
+.vortex-live-coin-rain {
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+@keyframes liveCoinFall {
+    0% { transform: translateY(-40px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(560px) rotate(540deg); opacity: 0; }
+}
+
+.vortex-live-coin-particle {
+    position: absolute;
+    top: 0;
+    font-size: 1.5rem;
+    animation: liveCoinFall linear forwards;
+}
+
+@media (max-width: 900px) {
+    .vortex-live-setup-bar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vortex-live-main-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vortex-live-pk-grid {
+        min-height: 220px;
+    }
+
+    .vortex-live-pk-card {
+        min-height: 210px;
+    }
+}
+
+/* ==========================================================================
+   v1.0.365: Tela Dedicada de Lives ao Vivo
+   ========================================================================== */
+.filter-pill-lives {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+@keyframes livesPillPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.lives-pill-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+    display: inline-block;
+    flex-shrink: 0;
+    animation: livesPillPulse 1.5s ease-in-out infinite;
+}
+
+.lives-filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.66rem;
+    font-weight: 800;
+}
+
+.vortex-lives-directory-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9400;
+    display: none;
+    flex-direction: column;
+    background: radial-gradient(circle at top, #14172a 0%, #090a0f 55%, #06070a 100%);
+    color: #ffffff;
+    overflow: hidden;
+}
+
+.vortex-lives-directory-overlay.active {
+    display: flex;
+}
+
+.lives-directory-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: rgba(16, 18, 26, 0.94);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    flex-shrink: 0;
+}
+
+.lives-directory-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.lives-directory-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 1rem;
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.lives-directory-count-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.2);
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    color: #fecaca;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.lives-directory-start-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 68, 68, 0.7);
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.lives-directory-start-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+
+.lives-directory-start-btn i,
+.lives-directory-start-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.lives-directory-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+}
+
+.lives-directory-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.lives-directory-search-box i,
+.lives-directory-search-box svg {
+    width: 16px;
+    height: 16px;
+    color: #a1a1aa;
+}
+
+.lives-directory-search-box input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: 0.86rem;
+}
+
+.lives-directory-filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.lives-dir-filter-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #d4d4d8;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.lives-dir-filter-pill.active {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(239, 68, 68, 0.75);
+    color: #ffffff;
+}
+
+.lives-directory-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+}
+
+.lives-directory-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.lives-directory-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #131520;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lives-directory-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(239, 68, 68, 0.55);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.lives-directory-card-cover {
+    position: relative;
+    height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    background: linear-gradient(135deg, #2b1329 0%, #141a33 100%);
+}
+
+.lives-directory-card-cover.is-pk {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.35) 0%, rgba(37, 99, 235, 0.35) 100%);
+}
+
+.lives-directory-card-cover.is-solo {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.32) 0%, rgba(15, 23, 42, 0.9) 100%);
+}
+
+.lives-directory-card-badges {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.lives-directory-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.92);
+    color: #ffffff;
+    font-size: 0.66rem;
+    font-weight: 900;
+}
+
+.lives-directory-mode-badge,
+.lives-directory-viewers-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #e4e4e7;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.lives-directory-viewers-chip {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+
+.lives-directory-viewers-chip i,
+.lives-directory-viewers-chip svg {
+    width: 12px;
+    height: 12px;
+}
+
+.lives-directory-card-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: #ffffff;
+    background: linear-gradient(135deg, #ef4444, #3b82f6);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.lives-directory-pk-vs {
+    margin-top: 8px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.48);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #f4f4f5;
+    max-width: 95%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lives-directory-pk-vs span {
+    color: #fde047;
+    font-weight: 900;
+    margin: 0 4px;
+}
+
+.lives-directory-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+}
+
+.lives-directory-card-title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.3;
+}
+
+.lives-directory-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: #a1a1aa;
+}
+
+.lives-directory-vip-tag {
+    color: #39ff14;
+    font-weight: 800;
+}
+
+.lives-directory-watch-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #2563eb, #06b6d4);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.lives-directory-watch-btn i,
+.lives-directory-watch-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.lives-directory-empty {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 44px 20px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.lives-directory-empty-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+}
+
+.lives-directory-empty h4 {
+    margin: 0;
+    font-size: 1rem;
+    color: #ffffff;
+}
+
+.lives-directory-empty p {
+    margin: 0;
+    max-width: 360px;
+    font-size: 0.82rem;
+    color: #a1a1aa;
+    line-height: 1.45;
+}
+
+/* ==========================================================================
+   VORTEX | ARENA PK INTERFACE COMPLETA & LIVE REAL WEBRTC (v1.0.366)
+   ========================================================================== */
+.vortex-live-app-header {
+    height: 62px;
+    background: #121214;
+    border-bottom: 1px solid #222;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 16px;
+    flex-shrink: 0;
+}
+
+.vortex-live-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vortex-live-logo {
+    color: #00d4ff;
+    font-size: 1.35rem;
+    font-weight: 900;
+    letter-spacing: 2px;
+}
+
+.vortex-live-search-bar {
+    display: flex;
+    align-items: center;
+    background: #1f1f23;
+    border: 1px solid #2c2c34;
+    border-radius: 999px;
+    padding: 4px 12px;
+    width: min(420px, 42%);
+    gap: 8px;
+}
+
+.vortex-live-search-bar input {
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 0.82rem;
+    width: 100%;
+    outline: none;
+}
+
+.vortex-live-search-bar button {
+    border: none;
+    background: #ffffff;
+    color: #090a0f;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.vortex-live-search-bar button i,
+.vortex-live-search-bar button svg {
+    width: 14px;
+    height: 14px;
+}
+
+.vortex-live-user-menu {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vortex-live-coins-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 215, 0, 0.14);
+    border: 1px solid rgba(255, 215, 0, 0.45);
+    color: #ffd700;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.vortex-live-notif-wrapper {
+    position: relative;
+}
+
+.vortex-live-notif-btn {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #2e2e36;
+    background: #1f1f23;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.vortex-live-notif-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 17px;
+    height: 17px;
+    border-radius: 999px;
+    background: #ff0055;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border: 2px solid #121214;
+}
+
+.vortex-live-notif-dropdown {
+    position: absolute;
+    top: 42px;
+    right: 0;
+    width: 290px;
+    max-width: 85vw;
+    background: #1f1f23;
+    border: 1px solid #333;
+    border-radius: 12px;
+    z-index: 9600;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+}
+
+.vortex-live-notif-header {
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #00d4ff;
+    border-bottom: 1px solid #2d2d35;
+}
+
+.vortex-live-notif-list {
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.vortex-live-notif-item {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #2a2a30;
+}
+
+.vortex-live-notif-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(0, 212, 255, 0.16);
+    color: #00d4ff;
+}
+
+.vortex-live-notif-icon.gift {
+    background: rgba(255, 215, 0, 0.18);
+    color: #ffd700;
+}
+
+.vortex-live-notif-icon.live {
+    background: rgba(255, 0, 85, 0.18);
+    color: #ff0055;
+}
+
+.vortex-live-notif-text p {
+    margin: 0 0 2px;
+    font-size: 0.78rem;
+    color: #ffffff;
+}
+
+.vortex-live-notif-text span {
+    font-size: 0.7rem;
+    color: #8e8e98;
+}
+
+.vortex-live-header-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #00d4ff, #ff0055);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.vortex-live-shell {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    background: #0a0a0c;
+}
+
+.vortex-live-sidebar {
+    background: #121214;
+    border-right: 1px solid #222;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vortex-live-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: #d4d4d8;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.vortex-live-nav-item:hover,
+.vortex-live-nav-item.active {
+    background: #1f1f23;
+    color: #00d4ff;
+}
+
+.vortex-live-nav-item i,
+.vortex-live-nav-item svg {
+    width: 17px;
+    height: 17px;
+}
+
+.vortex-live-content {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 14px 18px 24px;
+}
+
+.vortex-live-tab-pane {
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.vortex-live-tab-pane.active {
+    display: flex;
+}
+
+.vortex-live-arena-panel {
+    background: #121214;
+    border: 1px solid #282830;
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.vortex-live-pk-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.vortex-live-pk-header-left,
+.vortex-live-pk-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.vortex-live-join-pk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 0, 85, 0.55);
+    background: rgba(255, 0, 85, 0.16);
+    color: #fda4af;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-pk-card {
+    border: 2.5px solid transparent;
+    background-image: linear-gradient(#040507, #040507), linear-gradient(135deg, #ff0055, #7c3aed, #00d4ff);
+    background-origin: border-box;
+    background-clip: content-box, border-box;
+    min-height: 310px;
+}
+
+#live-challenger-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+}
+
+.vortex-live-dm-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: none;
+    background: #00d4ff;
+    color: #090a0f;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-dm-btn i,
+.vortex-live-dm-btn svg {
+    width: 12px;
+    height: 12px;
+}
+
+.vortex-live-chat-panel {
+    background: #17171b;
+    border: 1px solid #2b2b34;
+    border-radius: 16px;
+    min-height: 220px;
+    max-height: 340px;
+}
+
+.vortex-live-chat-send-btn {
+    background: #00d4ff;
+    color: #090a0f;
+    padding: 0 14px;
+}
+
+.vortex-live-section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vortex-live-section-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: #ffffff;
+}
+
+.vortex-live-videos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 16px;
+}
+
+.vortex-live-video-card {
+    background: #16161b;
+    border: 1px solid #2c2c34;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.vortex-live-video-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #090a0f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #00d4ff;
+}
+
+.vortex-live-video-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.vortex-live-video-duration {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.82);
+    font-size: 0.7rem;
+    color: #ffffff;
+}
+
+.vortex-live-video-info {
+    padding: 10px 12px;
+}
+
+.vortex-live-video-info h4 {
+    margin: 0 0 4px;
+    font-size: 0.86rem;
+    color: #ffffff;
+}
+
+.vortex-live-video-info p {
+    margin: 0;
+    font-size: 0.74rem;
+    color: #a1a1aa;
+}
+
+.vortex-live-coin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.vortex-live-coin-card {
+    position: relative;
+    background: #1f1f23;
+    border: 1px solid #333;
+    border-radius: 18px;
+    padding: 24px 18px;
+    text-align: center;
+}
+
+.vortex-live-coin-card.popular {
+    border: 2px solid #00d4ff;
+    box-shadow: 0 0 18px rgba(0, 212, 255, 0.2);
+}
+
+.vortex-live-coin-card.premium {
+    border: 2px solid #ffd700;
+}
+
+.vortex-live-popular-tag {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #00d4ff;
+    color: #000000;
+    font-size: 0.66rem;
+    font-weight: 900;
+    padding: 3px 10px;
+    border-radius: 10px;
+}
+
+.vortex-live-coin-icon {
+    color: #00d4ff;
+    margin-bottom: 10px;
+}
+
+.vortex-live-coin-card.premium .vortex-live-coin-icon {
+    color: #ffd700;
+}
+
+.vortex-live-btn-buy {
+    margin-top: 14px;
+    padding: 9px 22px;
+    border-radius: 999px;
+    border: 2px solid #00d4ff;
+    background: transparent;
+    color: #ffffff;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-plans-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+}
+
+.vortex-live-plan-card {
+    position: relative;
+    background: #121214;
+    border: 1px solid #333;
+    border-radius: 18px;
+    padding: 26px 20px;
+    text-align: center;
+}
+
+.vortex-live-plan-card.featured {
+    border-color: #00d4ff;
+}
+
+.vortex-live-plan-card.premium-vip {
+    border-color: #ffd700;
+}
+
+.vortex-live-plan-badge {
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #00d4ff;
+    color: #000000;
+    font-size: 0.68rem;
+    font-weight: 900;
+    padding: 3px 12px;
+    border-radius: 999px;
+}
+
+.vortex-live-plan-price {
+    font-size: 1.65rem;
+    font-weight: 900;
+    margin: 10px 0 16px;
+}
+
+.vortex-live-plan-price span {
+    font-size: 0.8rem;
+    color: #777;
+}
+
+.vortex-live-plan-card ul {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 18px;
+    text-align: left;
+}
+
+.vortex-live-plan-card ul li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: #d4d4d8;
+    margin-bottom: 8px;
+}
+
+.vortex-live-plan-card ul li.disabled {
+    color: #666;
+}
+
+.vortex-live-btn-plan {
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #333;
+    background: transparent;
+    color: #ffffff;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-btn-plan.active {
+    background: #00d4ff;
+    color: #000000;
+    border: none;
+}
+
+@media (max-width: 900px) {
+    .vortex-live-search-bar {
+        display: none;
+    }
+
+    .vortex-live-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .vortex-live-sidebar {
+        flex-direction: row;
+        overflow-x: auto;
+        border-right: none;
+        border-bottom: 1px solid #222;
+        padding: 8px 10px;
+    }
+
+    .vortex-live-nav-item {
+        width: auto;
+        white-space: nowrap;
+        padding: 8px 12px;
+    }
+}
+
+/* VORTEX LIVE CORREÇÕES v1.0.367 */
+.vortex-live-media-db-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #6ee7b7;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.vortex-live-media-db-pill.is-warning {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+}
+
+.vortex-live-request-pk-btn,
+.vortex-live-end-pk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 0, 85, 0.65);
+    background: linear-gradient(135deg, #ff0055, #7c3aed);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.vortex-live-end-pk-btn {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(239, 68, 68, 0.7);
+    color: #fecaca;
+}
+
+.vortex-live-pk-targets-panel {
+    background: #18181f;
+    border: 1px solid #2e2e3c;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vortex-live-pk-targets-title {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #e4e4e7;
+}
+
+.vortex-live-pk-targets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vortex-live-pk-target-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #101016;
+    border: 1px solid #262634;
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+.vortex-live-pk-target-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.vortex-live-pk-target-info strong {
+    color: #ffffff;
+    font-size: 0.84rem;
+}
+
+.vortex-live-pk-target-info span {
+    color: #a1a1aa;
+    font-size: 0.74rem;
+}
+
+.vortex-live-pk-invite-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(135deg, rgba(255, 0, 85, 0.18), rgba(0, 212, 255, 0.16));
+    border: 1px solid rgba(0, 212, 255, 0.55);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.vortex-live-pk-invite-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.vortex-live-pk-accept-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: none;
+    background: #10b981;
+    color: #04130d;
+    font-weight: 800;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.vortex-live-pk-reject-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(239, 68, 68, 0.18);
+    color: #fecaca;
+    font-weight: 800;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.vortex-live-gift-btn.is-coming-soon,
+.vortex-live-gift-btn:disabled {
+    opacity: 0.56;
+    cursor: not-allowed;
+    filter: grayscale(0.45);
+    border: 1px dashed rgba(161, 161, 170, 0.45);
+    background: rgba(39, 39, 42, 0.65);
+    color: #d4d4d8;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.vortex-live-soon-tag {
+    font-style: normal;
+    font-size: 0.65rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+}
+
+.vortex-live-soon-note {
+    font-size: 0.74rem;
+    color: #a1a1aa;
+    text-align: center;
+}
+
+.vortex-live-videos-coming-soon {
+    grid-column: 1 / -1;
+    background: #16161b;
+    border: 1px dashed #3a3a48;
+    border-radius: 16px;
+    padding: 42px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    color: #e4e4e7;
+}
+
+.vortex-live-videos-coming-soon i,
+.vortex-live-videos-coming-soon svg {
+    width: 34px;
+    height: 34px;
+    color: #fbbf24;
+}
+
+.vortex-live-soon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fcd34d;
+    font-size: 0.76rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.vortex-live-videos-coming-soon h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #ffffff;
+}
+
+.vortex-live-videos-coming-soon p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: #a1a1aa;
+    max-width: 420px;
+}
+
+.vortex-live-store-subtitle {
+    margin: -4px 0 4px;
+    font-size: 0.82rem;
+    color: #fbbf24;
+    font-weight: 700;
+}
+
+.vortex-live-pix-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.vortex-live-pix-sheet {
+    width: 100%;
+    max-width: 440px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #141418;
+    border: 1px solid #2e2e3a;
+    border-radius: 18px;
+    padding: 18px;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.vortex-live-pix-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.vortex-live-pix-header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: #ffffff;
+}
+
+.vortex-live-pix-close-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid #32323f;
+    background: #1e1e26;
+    color: #e4e4e7;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.vortex-live-pix-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #1c1c24;
+    border: 1px solid #2f2f3d;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.vortex-live-pix-summary strong {
+    display: block;
+    font-size: 0.92rem;
+    color: #ffffff;
+}
+
+.vortex-live-pix-summary p {
+    margin: 4px 0 0;
+    font-size: 0.76rem;
+    color: #a1a1aa;
+}
+
+.vortex-live-pix-price {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #00d4ff;
+    white-space: nowrap;
+}
+
+.vortex-live-pix-step {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.vortex-live-pix-success {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 12px 6px;
+}
+
+.vortex-live-pix-success h4 {
+    margin: 0;
+    font-size: 1.08rem;
+    color: #34d399;
+}
+
+.vortex-live-pix-success p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: #d4d4d8;
+}
+
+/* Plano PRO 10 GB Live & Post de Live Recomendada no Feed Reels (v1.0.368) */
+.vortex-live-storage-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(0, 212, 255, 0.14);
+    border: 1px solid rgba(0, 212, 255, 0.45);
+    color: #67e8f9;
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.feed-promoted-live-card {
+    position: relative;
+    border: 1.5px solid rgba(0, 212, 255, 0.55);
+    box-shadow: 0 8px 28px rgba(0, 212, 255, 0.14);
+}
+
+.feed-promoted-live-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.feed-promoted-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 0, 85, 0.18);
+    border: 1px solid rgba(255, 0, 85, 0.5);
+    color: #fda4af;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.feed-promoted-live-countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(0, 212, 255, 0.14);
+    color: #67e8f9;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.feed-promoted-live-title {
+    margin: 8px 0 10px;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.feed-promoted-live-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 9 / 14;
+    max-height: 480px;
+    background: #040507;
+    border-radius: 14px;
+    overflow: hidden;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.feed-promoted-live-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.feed-promoted-live-center-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    pointer-events: none;
+    text-align: center;
+    padding: 16px;
+}
+
+.feed-promoted-live-wifi-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    font-size: 2.6rem;
+    line-height: 1;
+    animation: vortexLiveWifiPulse 1.35s ease-in-out infinite;
+    filter: drop-shadow(0 2px 10px rgba(0, 212, 255, 0.75));
+}
+
+@keyframes vortexLiveWifiPulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+    50% {
+        transform: scale(1.18);
+        opacity: 1;
+    }
+}
+
+.feed-promoted-live-now-label {
+    font-size: 0.94rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92), 0 0 14px rgba(255, 0, 85, 0.75);
+}
+
+.feed-promoted-live-tap-hint {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #e4e4e7;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
 
 
 

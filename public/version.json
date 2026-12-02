@@ -1,6 +1,6 @@
 {
-  "version": "1.0.361",
-  "build": 361,
+  "version": "1.0.369",
+  "build": 369,
   "releaseDate": "2026-12-02",
-  "notes": "Limite de armazenamento de 15 GB para todos os usuários e expansão +15 GB por R$ 20,00 via Pix (v1.0.361)"
+  "notes": "Valores ajustados das Moedas de Ouro na Loja via Pix real: 100 por R$ 4,99, 500 por R$ 19,99 e 1.500 por R$ 49,99 v1.0.369"
 }

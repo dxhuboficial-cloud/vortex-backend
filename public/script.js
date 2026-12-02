@@ -1450,6 +1450,8 @@ function createRingtonePlayer() {
     return player;
 }
 
+export const DAILY_CHEST_COIN_SOUND_URL = '/sounds/chest-coins.mp3';
+
 // Sons da aplicação híbridos (Arquivos de alta fidelidade locais + fallback Web Audio API)
 function createAudioTonePlayer(type) {
     if (type === 'ringtone') {
@@ -1460,6 +1462,7 @@ function createAudioTonePlayer(type) {
         notification: '/sounds/notification.mp3',
         reply: '/sounds/message-send.mp3',
         unlock: '/sounds/unlock.mp3',
+        chestCoins: '/sounds/chest-coins.mp3',
         click: ''
     };
 
@@ -12826,6 +12829,9 @@ function listenToStories() {
             userStoriesMap[data.authorUid].push(data);
         });
         cachedStories = nextCachedStories;
+        if (typeof syncUserStorageUsageFromExistingContent === 'function') {
+            syncUserStorageUsageFromExistingContent({ forceFirestore: false, stories: cachedStories }).catch(() => {});
+        }
 
         checkAndReleaseScheduledItems();
 
@@ -16466,9 +16472,22 @@ document.getElementById('publish-status-btn')?.addEventListener('click', async (
                 storyData.aiRecommendationScore = adRecScore.aiScore;
             }
 
-            const incomingStoryBytes = (typeof estimateMediaPayloadBytes === 'function'
-                ? estimateMediaPayloadBytes(mediaSrc, pendingStatusFile?.size || 0) + estimateMediaPayloadBytes(localAudioPayload)
-                : 0);
+            const storyMainBytes = typeof estimateMediaPayloadBytes === 'function'
+                ? estimateMediaPayloadBytes(mediaSrc, pendingStatusFile?.size || 0)
+                : 0;
+            const storyAudioBytes = typeof estimateMediaPayloadBytes === 'function'
+                ? estimateMediaPayloadBytes(localAudioPayload)
+                : 0;
+            const storyMsgBytes = typeof estimateTextMessageBytes === 'function'
+                ? estimateTextMessageBytes(finalCaption || '')
+                : 0;
+            const storyCatMap = {
+                videos: isVideo ? storyMainBytes : 0,
+                images: !isVideo ? storyMainBytes : 0,
+                audios: storyAudioBytes,
+                messages: storyMsgBytes
+            };
+            const incomingStoryBytes = storyCatMap.videos + storyCatMap.images + storyCatMap.audios + storyCatMap.messages;
             if (typeof checkUserStorageQuotaForUpload === 'function') {
                 const storyStorageCheck = checkUserStorageQuotaForUpload(incomingStoryBytes, currentProfile);
                 if (!storyStorageCheck.allowed) {
@@ -16478,6 +16497,7 @@ document.getElementById('publish-status-btn')?.addEventListener('click', async (
             }
             if (incomingStoryBytes > 0) {
                 storyData.storageBytes = incomingStoryBytes;
+                storyData.storageBytesByCategory = storyCatMap;
             }
 
             const storyDocRef = await saveMediaWithChunks('stories', storyData, 'src', mediaSrc);
@@ -16487,8 +16507,13 @@ document.getElementById('publish-status-btn')?.addEventListener('click', async (
                 mediaChunkCache.set(`story_audio_${storyDocRef.id}`, localAudioPayload);
             }
 
-            if (incomingStoryBytes > 0 && typeof recordUserStorageUsageDelta === 'function') {
-                await recordUserStorageUsageDelta(incomingStoryBytes);
+            if (incomingStoryBytes > 0 && typeof recordUserStorageUsageBatch === 'function') {
+                await recordUserStorageUsageBatch(storyCatMap, {
+                    videos: storyCatMap.videos > 0 ? 1 : 0,
+                    images: storyCatMap.images > 0 ? 1 : 0,
+                    audios: storyCatMap.audios > 0 ? 1 : 0,
+                    messages: storyCatMap.messages > 0 ? 1 : 0
+                });
             }
 
             if (isStoryScheduled) {
@@ -25064,7 +25089,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.361';
+export const CURRENT_APP_VERSION = '1.0.369';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -25813,10 +25838,77 @@ export async function cleanStorageCache() {
 }
 document.getElementById('clean-storage-btn')?.addEventListener('click', cleanStorageCache);
 
-// Sistema de Limite de Armazenamento de 15 GB para todos os usuários + Expansão +15 GB por R$ 20,00 (v1.0.361)
+// Sistema de Limite de Armazenamento de 15 GB para todos os usuários + Contagem (Vídeos, Imagens, Áudios e Mensagens) + Expansão +15 GB por R$ 20,00 (v1.0.361 / v1.0.362)
 export const DEFAULT_USER_STORAGE_LIMIT_BYTES = 15 * 1024 * 1024 * 1024; // 15 GB
 export const STORAGE_UPGRADE_EXTRA_BYTES = 15 * 1024 * 1024 * 1024; // +15 GB por pagamento
 export const STORAGE_UPGRADE_PRICE_BRL = 20.00;
+export const STORAGE_CATEGORIES = ['videos', 'images', 'audios', 'messages'];
+
+export function createEmptyStorageBreakdown() {
+    return { videos: 0, images: 0, audios: 0, messages: 0 };
+}
+
+export function normalizeStorageBreakdown(raw) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    return {
+        videos: Math.max(0, Math.round(Number(src.videos || 0)) || 0),
+        images: Math.max(0, Math.round(Number(src.images || 0)) || 0),
+        audios: Math.max(0, Math.round(Number(src.audios || 0)) || 0),
+        messages: Math.max(0, Math.round(Number(src.messages || 0)) || 0)
+    };
+}
+
+export function parseMediaSizeTextToBytes(sizeText) {
+    if (typeof sizeText === 'number' && Number.isFinite(sizeText) && sizeText > 0) {
+        return Math.round(sizeText);
+    }
+    const raw = String(sizeText || '').trim().toUpperCase().replace(',', '.');
+    if (!raw) return 0;
+    const match = raw.match(/([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB)?/);
+    if (!match) return 0;
+    const val = parseFloat(match[1]);
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    const unit = match[2] || 'KB';
+    if (unit === 'TB') return Math.round(val * 1024 * 1024 * 1024 * 1024);
+    if (unit === 'GB') return Math.round(val * 1024 * 1024 * 1024);
+    if (unit === 'MB') return Math.round(val * 1024 * 1024);
+    if (unit === 'KB') return Math.round(val * 1024);
+    return Math.round(val);
+}
+
+export function estimateTextMessageBytes(objOrText) {
+    if (!objOrText) return 0;
+    if (typeof objOrText === 'string') {
+        const len = objOrText.trim().length;
+        if (!len) return 0;
+        return Math.max(128, len * 2);
+    }
+    if (typeof objOrText === 'object') {
+        const textParts = [
+            objOrText.text,
+            objOrText.title,
+            objOrText.caption,
+            objOrText.buttonTitle,
+            objOrText.buttonUrl,
+            objOrText.fileName,
+            objOrText.poll?.question,
+            ...(Array.isArray(objOrText.poll?.options) ? objOrText.poll.options.map(o => (typeof o === 'string' ? o : o?.text || '')) : [])
+        ].filter(Boolean).join(' ').trim();
+        const extraStruct = (objOrText.pix || objOrText.order || objOrText.form || objOrText.poll) ? 256 : 0;
+        const totalChars = textParts.length;
+        if (!totalChars && !extraStruct) return 0;
+        return Math.max(128, (totalChars * 2) + extraStruct);
+    }
+    return 0;
+}
+
+export function resolveChatMessageStorageCategory(type) {
+    const t = String(type || 'text').toLowerCase().trim();
+    if (t === 'video' || t.startsWith('video/')) return 'videos';
+    if (t === 'image' || t === 'photo' || t.startsWith('image/')) return 'images';
+    if (t === 'audio' || t === 'music' || t === 'voice' || t.startsWith('audio/')) return 'audios';
+    return 'messages';
+}
 
 export function formatStorageBytes(bytes) {
     const safeBytes = Math.max(0, Number(bytes || 0));
@@ -25866,9 +25958,294 @@ export function estimateMediaPayloadBytes(payload, fallbackSize = 0) {
     return str.length;
 }
 
+export function calculateUserStorageBreakdownFromSources(uid, sources = {}) {
+    const breakdown = createEmptyStorageBreakdown();
+    const counts = createEmptyStorageBreakdown();
+    if (!uid) return { totalBytes: 0, breakdown, counts };
+
+    const safeUid = String(uid);
+    const posts = Array.isArray(sources.posts) ? sources.posts : [];
+    const stories = Array.isArray(sources.stories) ? sources.stories : [];
+    const messages = Array.isArray(sources.messages) ? sources.messages : [];
+    const communityPosts = Array.isArray(sources.communityPosts) ? sources.communityPosts : [];
+
+    // 1. Posts do usuário (vídeos, imagens, áudios anexados, texto) + comentários do usuário
+    posts.forEach(post => {
+        if (!post || typeof post !== 'object') return;
+        if (String(post.authorUid || '') === safeUid) {
+            if (post.storageBytesByCategory && typeof post.storageBytesByCategory === 'object') {
+                const catMap = normalizeStorageBreakdown(post.storageBytesByCategory);
+                STORAGE_CATEGORIES.forEach(cat => {
+                    if (catMap[cat] > 0) {
+                        breakdown[cat] += catMap[cat];
+                        counts[cat] += 1;
+                    }
+                });
+            } else {
+                const isVid = String(post.type || '').toLowerCase() === 'video';
+                const chunkEst = (post.hasChunks && Number(post.totalChunks || 0) > 0)
+                    ? Math.round(Number(post.totalChunks) * Number(post.chunkSize || 500000) * 0.75)
+                    : 0;
+                const slidesEst = Array.isArray(post.mediaItems)
+                    ? post.mediaItems.reduce((s, item) => s + estimateMediaPayloadBytes(item, 0), 0)
+                    : 0;
+                const mainMediaBytes = Number(post.storageBytes || 0)
+                    || parseMediaSizeTextToBytes(post.mediaSizeKB)
+                    || chunkEst
+                    || Math.max(estimateMediaPayloadBytes(post.mediaData, 0), slidesEst);
+                if (isVid) {
+                    if (mainMediaBytes > 0) {
+                        breakdown.videos += mainMediaBytes;
+                        counts.videos += 1;
+                    }
+                } else if (mainMediaBytes > 0) {
+                    breakdown.images += mainMediaBytes;
+                    counts.images += 1;
+                }
+                const coverBytes = estimateMediaPayloadBytes(post.videoCoverData || post.thumbnailData || '', 0);
+                if (coverBytes > 0) {
+                    breakdown.images += coverBytes;
+                    counts.images += 1;
+                }
+                const audioBytes = Number(post.audioStorageBytes || 0)
+                    || (post.music?.isLocalAudio ? (estimateMediaPayloadBytes(post.music.audioUrl || '', 0) || 65536) : 0);
+                if (audioBytes > 0) {
+                    breakdown.audios += audioBytes;
+                    counts.audios += 1;
+                }
+                const postTextBytes = estimateTextMessageBytes({ title: post.title, caption: post.caption });
+                if (postTextBytes > 0) {
+                    breakdown.messages += postTextBytes;
+                    counts.messages += 1;
+                }
+            }
+        }
+
+        if (Array.isArray(post.comments)) {
+            post.comments.forEach(c => {
+                if (c && String(c.authorUid || '') === safeUid) {
+                    const cBytes = Number(c.storageBytes || 0) || estimateTextMessageBytes(c.text || '');
+                    if (cBytes > 0) {
+                        breakdown.messages += cBytes;
+                        counts.messages += 1;
+                    }
+                }
+            });
+        }
+    });
+
+    // 2. Stories do usuário (vídeos, imagens, áudios)
+    stories.forEach(st => {
+        if (!st || typeof st !== 'object') return;
+        const stUid = String(st.authorUid || st.uid || '');
+        if (stUid !== safeUid) return;
+        if (st.storageBytesByCategory && typeof st.storageBytesByCategory === 'object') {
+            const catMap = normalizeStorageBreakdown(st.storageBytesByCategory);
+            STORAGE_CATEGORIES.forEach(cat => {
+                if (catMap[cat] > 0) {
+                    breakdown[cat] += catMap[cat];
+                    counts[cat] += 1;
+                }
+            });
+            return;
+        }
+        const isVid = String(st.type || '').toLowerCase() === 'video';
+        const chunkEst = (st.hasChunks && Number(st.totalChunks || 0) > 0)
+            ? Math.round(Number(st.totalChunks) * Number(st.chunkSize || 500000) * 0.75)
+            : 0;
+        const mediaBytes = Number(st.storageBytes || 0)
+            || parseMediaSizeTextToBytes(st.mediaSizeKB)
+            || chunkEst
+            || estimateMediaPayloadBytes(st.src || '', 0);
+        if (isVid) {
+            if (mediaBytes > 0) {
+                breakdown.videos += mediaBytes;
+                counts.videos += 1;
+            }
+        } else if (mediaBytes > 0) {
+            breakdown.images += mediaBytes;
+            counts.images += 1;
+        }
+        if (st.music?.hasAudioChunks) {
+            breakdown.audios += 65536;
+            counts.audios += 1;
+        }
+        const captionBytes = estimateTextMessageBytes(st.caption || '');
+        if (captionBytes > 0) {
+            breakdown.messages += captionBytes;
+            counts.messages += 1;
+        }
+    });
+
+    // 3. Publicações da Comunidade (mensagens e imagens)
+    communityPosts.forEach(cp => {
+        if (!cp || typeof cp !== 'object') return;
+        if (cp.storageBytesByCategory && typeof cp.storageBytesByCategory === 'object') {
+            const catMap = normalizeStorageBreakdown(cp.storageBytesByCategory);
+            STORAGE_CATEGORIES.forEach(cat => {
+                if (catMap[cat] > 0) {
+                    breakdown[cat] += catMap[cat];
+                    counts[cat] += 1;
+                }
+            });
+            return;
+        }
+        const msgBytes = estimateTextMessageBytes({ text: cp.text, poll: cp.poll });
+        if (msgBytes > 0) {
+            breakdown.messages += msgBytes;
+            counts.messages += 1;
+        }
+        const imgCount = Number(cp.photosCount || (Array.isArray(cp.photoMediaIds) ? cp.photoMediaIds.length : 0) || 0);
+        const pollImgCount = (cp.poll?.type === 'image' && Array.isArray(cp.poll.options)) ? cp.poll.options.length : 0;
+        const imgBytes = Number(cp.storageBytes || 0) || ((imgCount + pollImgCount) * 80000);
+        if (imgBytes > 0) {
+            breakdown.images += imgBytes;
+            counts.images += Math.max(1, imgCount + pollImgCount);
+        }
+    });
+
+    // 4. Mensagens enviadas no Chat (vídeos, imagens, áudios e textos/arquivos/cards)
+    messages.forEach(msg => {
+        if (!msg || typeof msg !== 'object') return;
+        if (String(msg.senderUid || '') !== safeUid) return;
+        const cat = msg.storageCategory && STORAGE_CATEGORIES.includes(msg.storageCategory)
+            ? msg.storageCategory
+            : resolveChatMessageStorageCategory(msg.type);
+        const chunkEst = (msg.hasChunks && Number(msg.totalChunks || 0) > 0)
+            ? Math.round(Number(msg.totalChunks) * Number(msg.chunkSize || 500000) * 0.75)
+            : 0;
+        const mediaBytes = Number(msg.storageBytes || 0)
+            || parseMediaSizeTextToBytes(msg.fileSize)
+            || chunkEst
+            || estimateMediaPayloadBytes(msg.fileData || '', 0);
+        const textBytes = estimateTextMessageBytes(msg);
+        const totalMsgBytes = Math.max(mediaBytes, cat === 'messages' ? (mediaBytes + textBytes) : mediaBytes);
+        if (totalMsgBytes > 0) {
+            breakdown[cat] += totalMsgBytes;
+            counts[cat] += 1;
+        } else if (textBytes > 0) {
+            breakdown.messages += textBytes;
+            counts.messages += 1;
+        }
+    });
+
+    const totalBytes = breakdown.videos + breakdown.images + breakdown.audios + breakdown.messages;
+    return { totalBytes, breakdown, counts };
+}
+
+let lastStorageSyncTimestamp = 0;
+
+export async function syncUserStorageUsageFromExistingContent(options = {}) {
+    if (!currentUser || !currentUser.uid) {
+        return { totalBytes: 0, breakdown: createEmptyStorageBreakdown(), counts: createEmptyStorageBreakdown() };
+    }
+    const uid = String(currentUser.uid);
+    const now = Date.now();
+    if (!options.force && !options.replace && (now - lastStorageSyncTimestamp) < 4000) {
+        const curState = getUserStorageQuotaState(currentProfile);
+        return { totalBytes: curState.usedBytes, breakdown: curState.breakdown, counts: curState.counts };
+    }
+    lastStorageSyncTimestamp = now;
+
+    let posts = Array.isArray(options.posts) ? options.posts : (Array.isArray(cachedFeedPosts) ? [...cachedFeedPosts] : []);
+    let stories = Array.isArray(options.stories) ? options.stories : (Array.isArray(cachedStories) ? [...cachedStories] : []);
+    const communityPosts = Array.isArray(options.communityPosts)
+        ? options.communityPosts
+        : (Array.isArray(currentProfile?.channelCommunityPosts) ? currentProfile.channelCommunityPosts : []);
+    let messages = Array.isArray(options.messages) ? [...options.messages] : [];
+
+    if ((options.forceFirestore || posts.length === 0) && typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+        try {
+            const pSnap = await getDocs(collection(db, 'posts'));
+            if (pSnap && Array.isArray(pSnap.docs)) {
+                posts = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            }
+        } catch (_) {}
+    }
+
+    if ((options.forceFirestore || stories.length === 0) && typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+        try {
+            const sSnap = await getDocs(collection(db, 'stories'));
+            if (sSnap && Array.isArray(sSnap.docs)) {
+                stories = sSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            }
+        } catch (_) {}
+    }
+
+    if ((options.forceFirestore || options.scanChats) && messages.length === 0 && typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+        const chatIds = new Set();
+        const activeId = typeof getActiveChatId === 'function' ? getActiveChatId() : null;
+        if (activeId) chatIds.add(activeId);
+        if (typeof contactUserDataMap !== 'undefined' && contactUserDataMap && typeof contactUserDataMap.forEach === 'function') {
+            contactUserDataMap.forEach((cData, cUid) => {
+                if (!cUid || cUid === uid) return;
+                if (cData?.isGroup) chatIds.add(`group_${cUid}`);
+                else chatIds.add([uid, cUid].sort().join('_'));
+            });
+        }
+        const chatIdList = Array.from(chatIds).slice(0, 15);
+        for (const cId of chatIdList) {
+            try {
+                const mSnap = await getDocs(collection(db, 'chats', cId, 'messages'));
+                if (mSnap && Array.isArray(mSnap.docs)) {
+                    mSnap.docs.forEach(d => messages.push({ id: d.id, ...d.data() }));
+                }
+            } catch (_) {}
+        }
+    }
+
+    const computed = calculateUserStorageBreakdownFromSources(uid, { posts, stories, messages, communityPosts });
+    if (!currentProfile) currentProfile = {};
+
+    const prevBreakdown = normalizeStorageBreakdown(currentProfile.storageBreakdown);
+    const prevCounts = normalizeStorageBreakdown(currentProfile.storageCounts);
+    const prevUsed = Math.max(0, Number(currentProfile.storageUsedBytes || 0));
+
+    const mergedBreakdown = options.replace
+        ? computed.breakdown
+        : {
+            videos: Math.max(prevBreakdown.videos, computed.breakdown.videos),
+            images: Math.max(prevBreakdown.images, computed.breakdown.images),
+            audios: Math.max(prevBreakdown.audios, computed.breakdown.audios),
+            messages: Math.max(prevBreakdown.messages, computed.breakdown.messages)
+        };
+    const mergedCounts = options.replace
+        ? computed.counts
+        : {
+            videos: Math.max(prevCounts.videos, computed.counts.videos),
+            images: Math.max(prevCounts.images, computed.counts.images),
+            audios: Math.max(prevCounts.audios, computed.counts.audios),
+            messages: Math.max(prevCounts.messages, computed.counts.messages)
+        };
+    const mergedBreakdownTotal = mergedBreakdown.videos + mergedBreakdown.images + mergedBreakdown.audios + mergedBreakdown.messages;
+    const nextUsed = options.replace ? computed.totalBytes : Math.max(prevUsed, mergedBreakdownTotal);
+
+    const changed = nextUsed !== prevUsed || STORAGE_CATEGORIES.some(cat => mergedBreakdown[cat] !== prevBreakdown[cat]);
+    currentProfile.storageBreakdown = mergedBreakdown;
+    currentProfile.storageCounts = mergedCounts;
+    currentProfile.storageUsedBytes = nextUsed;
+    renderUserStorageQuotaUI(currentProfile);
+
+    if (changed && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            await setDoc(doc(db, 'users', uid), {
+                storageUsedBytes: nextUsed,
+                storageBreakdown: mergedBreakdown,
+                storageCounts: mergedCounts,
+                storageUpdatedAt: Date.now()
+            }, { merge: true });
+        } catch (_) {}
+    }
+
+    return { totalBytes: nextUsed, breakdown: mergedBreakdown, counts: mergedCounts };
+}
+
 export function getUserStorageQuotaState(profile = currentProfile) {
     const p = profile && typeof profile === 'object' ? profile : {};
-    const usedBytes = Math.max(0, Number(p.storageUsedBytes || 0));
+    const breakdown = normalizeStorageBreakdown(p.storageBreakdown);
+    const counts = normalizeStorageBreakdown(p.storageCounts);
+    const breakdownTotal = breakdown.videos + breakdown.images + breakdown.audios + breakdown.messages;
+    const usedBytes = Math.max(0, Number(p.storageUsedBytes || 0), breakdownTotal);
     const bonusBytes = Math.max(0, Number(p.storageBonusBytes || 0));
     const baseLimitBytes = DEFAULT_USER_STORAGE_LIMIT_BYTES;
     const limitBytes = Math.max(baseLimitBytes + bonusBytes, Number(p.storageLimitBytes || 0));
@@ -25879,6 +26256,8 @@ export function getUserStorageQuotaState(profile = currentProfile) {
     const upgradeCount = Math.max(0, Number(p.storageUpgradeCount || 0));
     return {
         usedBytes,
+        breakdown,
+        counts,
         bonusBytes,
         baseLimitBytes,
         limitBytes,
@@ -25926,6 +26305,16 @@ export function renderUserStorageQuotaUI(profile = currentProfile) {
     const statusDesc = document.getElementById('storage-quota-status-desc');
     const upgradeBtn = document.getElementById('open-storage-upgrade-btn');
 
+    const catVideosEl = document.getElementById('storage-cat-videos');
+    const catImagesEl = document.getElementById('storage-cat-images');
+    const catAudiosEl = document.getElementById('storage-cat-audios');
+    const catMessagesEl = document.getElementById('storage-cat-messages');
+
+    if (catVideosEl) catVideosEl.textContent = formatStorageBytes(state.breakdown.videos);
+    if (catImagesEl) catImagesEl.textContent = formatStorageBytes(state.breakdown.images);
+    if (catAudiosEl) catAudiosEl.textContent = formatStorageBytes(state.breakdown.audios);
+    if (catMessagesEl) catMessagesEl.textContent = formatStorageBytes(state.breakdown.messages);
+
     if (settingCard) {
         settingCard.classList.toggle('is-full', state.isFull);
         settingCard.classList.toggle('is-warning', state.isNearFull);
@@ -25943,13 +26332,13 @@ export function renderUserStorageQuotaUI(profile = currentProfile) {
     }
     if (statusDesc) {
         if (state.isFull) {
-            statusDesc.textContent = `Armazenamento cheio! Pague a taxa de R$ ${priceStr} via Pix para liberar +${extraStr} e continuar enviando mídias.`;
+            statusDesc.textContent = `Armazenamento cheio! Vídeos, imagens, áudios e mensagens somam ${usedStr}. Pague R$ ${priceStr} via Pix para liberar +${extraStr}.`;
         } else if (state.isNearFull) {
             statusDesc.textContent = `Quase cheio (${state.percentUsed}%). Libere +${extraStr} extras por R$ ${priceStr} antes de atingir o limite.`;
         } else if (state.bonusBytes > 0) {
-            statusDesc.textContent = `Você possui ${limitStr} (15 GB iniciais + ${formatStorageBytes(state.bonusBytes)} liberados).`;
+            statusDesc.textContent = `Você possui ${limitStr} (15 GB iniciais + ${formatStorageBytes(state.bonusBytes)} liberados) somando vídeos, imagens, áudios e mensagens.`;
         } else {
-            statusDesc.textContent = `Todos os usuários têm 15 GB gratuitos. Ao encher, pague R$ ${priceStr} para liberar +${extraStr}.`;
+            statusDesc.textContent = `Conta vídeos, imagens, áudios e mensagens postados (15 GB grátis; ao encher, pague R$ ${priceStr} para liberar +${extraStr}).`;
         }
     }
     if (upgradeBtn) {
@@ -25991,16 +26380,64 @@ export function handleStorageQuotaExceeded(checkResult, options = {}) {
     return false;
 }
 
-export async function recordUserStorageUsageDelta(deltaBytes) {
+export async function recordUserStorageUsageBatch(deltasByCategory = {}, countDeltas = {}) {
+    if (!currentProfile) currentProfile = {};
+    const prevBreakdown = normalizeStorageBreakdown(currentProfile.storageBreakdown);
+    const prevCounts = normalizeStorageBreakdown(currentProfile.storageCounts);
+    const nextBreakdown = { ...prevBreakdown };
+    const nextCounts = { ...prevCounts };
+    let totalDelta = 0;
+
+    STORAGE_CATEGORIES.forEach(cat => {
+        const d = Math.round(Number(deltasByCategory?.[cat] || 0));
+        if (Number.isFinite(d) && d !== 0) {
+            nextBreakdown[cat] = Math.max(0, prevBreakdown[cat] + d);
+            totalDelta += d;
+        }
+        const cDelta = Math.round(Number(countDeltas?.[cat] || 0));
+        if (Number.isFinite(cDelta) && cDelta !== 0) {
+            nextCounts[cat] = Math.max(0, prevCounts[cat] + cDelta);
+        }
+    });
+
+    const prevUsed = Math.max(0, Number(currentProfile.storageUsedBytes || 0));
+    const breakdownSum = nextBreakdown.videos + nextBreakdown.images + nextBreakdown.audios + nextBreakdown.messages;
+    const nextUsed = Math.max(0, prevUsed + totalDelta, breakdownSum);
+
+    currentProfile.storageBreakdown = nextBreakdown;
+    currentProfile.storageCounts = nextCounts;
+    currentProfile.storageUsedBytes = nextUsed;
+    renderUserStorageQuotaUI(currentProfile);
+
+    if (currentUser && currentUser.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                storageUsedBytes: nextUsed,
+                storageBreakdown: nextBreakdown,
+                storageCounts: nextCounts,
+                storageUpdatedAt: Date.now()
+            }, { merge: true });
+        } catch (_) {}
+    }
+    return nextUsed;
+}
+
+export async function recordUserStorageUsageDelta(deltaBytes, category = null, countDelta = 0) {
     const delta = Math.round(Number(deltaBytes || 0));
     if (!Number.isFinite(delta) || delta === 0) return getUserStorageQuotaState(currentProfile).usedBytes;
+
+    if (category && STORAGE_CATEGORIES.includes(category)) {
+        const cDelta = countDelta || (delta > 0 ? 1 : -1);
+        return recordUserStorageUsageBatch({ [category]: delta }, { [category]: cDelta });
+    }
+
     if (!currentProfile) currentProfile = {};
     const prev = Math.max(0, Number(currentProfile.storageUsedBytes || 0));
     const nextUsed = Math.max(0, prev + delta);
     currentProfile.storageUsedBytes = nextUsed;
     renderUserStorageQuotaUI(currentProfile);
 
-    if (currentUser && currentUser.uid) {
+    if (currentUser && currentUser.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
         try {
             await setDoc(doc(db, 'users', currentUser.uid), {
                 storageUsedBytes: nextUsed,
@@ -29390,9 +29827,16 @@ async function sendChatMessage(type = 'text', payload = {}) {
         const uniqueMsgId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_${currentUser.uid.substring(0, 5)}`;
         msgData.clientMsgId = uniqueMsgId;
 
-        const incomingChatMediaBytes = msgData.fileData
+        const chatStorageCategory = resolveChatMessageStorageCategory(type);
+        const chatMediaBytes = msgData.fileData
             ? estimateMediaPayloadBytes(msgData.fileData, Number(payload?.fileSize || 0))
-            : 0;
+            : parseMediaSizeTextToBytes(msgData.fileSize);
+        const chatTextBytes = estimateTextMessageBytes(msgData);
+        const incomingChatMediaBytes = Math.max(
+            chatMediaBytes,
+            chatStorageCategory === 'messages' ? (chatMediaBytes + chatTextBytes) : chatMediaBytes,
+            chatStorageCategory === 'messages' ? 128 : 0
+        );
         if (incomingChatMediaBytes > 0) {
             const chatStorageCheck = checkUserStorageQuotaForUpload(incomingChatMediaBytes, currentProfile);
             if (!chatStorageCheck.allowed) {
@@ -29400,6 +29844,7 @@ async function sendChatMessage(type = 'text', payload = {}) {
                 return null;
             }
             msgData.storageBytes = incomingChatMediaBytes;
+            msgData.storageCategory = chatStorageCategory;
         }
 
         let messageRef;
@@ -29411,7 +29856,7 @@ async function sendChatMessage(type = 'text', payload = {}) {
             messageRef = targetDocRef;
         }
         if (incomingChatMediaBytes > 0) {
-            recordUserStorageUsageDelta(incomingChatMediaBytes).catch(() => {});
+            recordUserStorageUsageDelta(incomingChatMediaBytes, chatStorageCategory, 1).catch(() => {});
         }
         playSound(replySendSound);
         return messageRef;
@@ -35256,9 +35701,18 @@ function listenToRequests() {
 }
 
 let currentChatFilter = 'todos';
+let previousChatFilterBeforeLives = 'todos';
 
 export function applyChatFilter(filter = currentChatFilter) {
+    if (filter === 'lives') {
+        if (currentChatFilter !== 'lives') {
+            previousChatFilterBeforeLives = currentChatFilter;
+        }
+        openLivesDirectoryScreen();
+        return;
+    }
     currentChatFilter = filter;
+    previousChatFilterBeforeLives = filter;
     const chatListEl = document.getElementById('chat-conversations-list');
     const cards = document.querySelectorAll('.chat-card');
     const gamesContainer = document.getElementById('games-category-container');
@@ -35363,6 +35817,10 @@ if (typeof window !== 'undefined') {
 document.querySelectorAll('.filter-pill').forEach(pill => {
     pill.addEventListener('click', () => {
         playSound(clickSound);
+        if (pill.dataset.filter === 'lives') {
+            openLivesDirectoryScreen();
+            return;
+        }
         document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
         pill.classList.add('active');
         applyChatFilter(pill.dataset.filter);
@@ -35599,10 +36057,24 @@ export async function deletePost(postId) {
             cachedFeedPosts = cachedFeedPosts.filter(p => p && String(p.id) !== String(postId));
         }
         if (currentUser && postToDelete && postToDelete.authorUid === currentUser.uid) {
-            const reclaimedBytes = Number(postToDelete.storageBytes || 0)
-                || estimateMediaPayloadBytes(postToDelete.mediaData || '', 0);
-            if (reclaimedBytes > 0) {
-                await recordUserStorageUsageDelta(-reclaimedBytes);
+            if (postToDelete.storageBytesByCategory && typeof postToDelete.storageBytesByCategory === 'object') {
+                const negDeltas = {};
+                const negCounts = {};
+                STORAGE_CATEGORIES.forEach(cat => {
+                    const val = Math.max(0, Number(postToDelete.storageBytesByCategory[cat] || 0));
+                    if (val > 0) {
+                        negDeltas[cat] = -val;
+                        negCounts[cat] = -1;
+                    }
+                });
+                await recordUserStorageUsageBatch(negDeltas, negCounts);
+            } else {
+                const reclaimedBytes = Number(postToDelete.storageBytes || 0)
+                    || estimateMediaPayloadBytes(postToDelete.mediaData || '', 0);
+                if (reclaimedBytes > 0) {
+                    const fallbackCat = String(postToDelete.type || '').toLowerCase() === 'video' ? 'videos' : 'images';
+                    await recordUserStorageUsageDelta(-reclaimedBytes, fallbackCat, -1);
+                }
             }
         }
         showToast('Post excluído', 'A publicação foi removida com sucesso.', 'green');
@@ -40135,6 +40607,7 @@ function renderPostsFeed(posts = []) {
         mobileFeedFilterSig = filterSig;
         lastRenderedFeedRenderKey = '';
         feedList.innerHTML = '<div class="post-empty">Nenhuma postagem ainda. Seja o primeiro a publicar.</div>';
+        if (typeof syncPromotedLiveCardInFeed === 'function') syncPromotedLiveCardInFeed();
         if (window.lucide) lucide.createIcons();
         return;
     }
@@ -40247,6 +40720,10 @@ function renderPostsFeed(posts = []) {
             lastRenderedFeedRenderKey = nextFeedKey;
             feedFullRenderCount++;
         }
+    }
+
+    if (typeof syncPromotedLiveCardInFeed === 'function') {
+        syncPromotedLiveCardInFeed();
     }
 
     if (activeChannelViewerPostId && Array.isArray(posts)) {
@@ -40628,11 +41105,23 @@ export async function submitPostComment() {
         likes: []
     };
 
-    const updated = [...(activeCommentPost.comments || []), newComment];
+    const commentBytes = estimateTextMessageBytes(text);
+    if (commentBytes > 0) {
+        const commentStorageCheck = checkUserStorageQuotaForUpload(commentBytes, currentProfile);
+        if (!commentStorageCheck.allowed) {
+            handleStorageQuotaExceeded(commentStorageCheck);
+            return;
+        }
+    }
+
+    const updated = [...(activeCommentPost.comments || []), { ...newComment, storageBytes: commentBytes }];
     activeCommentPost.comments = updated;
 
     try {
         await updateDoc(doc(db, 'posts', activeCommentPost.id), { comments: updated });
+        if (commentBytes > 0) {
+            recordUserStorageUsageDelta(commentBytes, 'messages', 1).catch(() => {});
+        }
         // Notificar o dono do post sobre o novo comentário
         if (activeCommentPost.authorUid && activeCommentPost.authorUid !== currentUser.uid) {
             sendActivityNotification(activeCommentPost.authorUid, 'comment_post', {
@@ -40971,6 +41460,9 @@ function listenToPosts(options = {}) {
         const posts = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
         cachedFeedPosts = posts;
         schedulePostsFeedRender(posts);
+        if (typeof syncUserStorageUsageFromExistingContent === 'function') {
+            syncUserStorageUsageFromExistingContent({ forceFirestore: false, posts }).catch(() => {});
+        }
     }, (error) => {
         console.error('Erro ao ouvir posts:', error);
     });
@@ -42338,12 +42830,22 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             const totalSlidesChars = imagesToSave.reduce((sum, s) => sum + String(s || '').length, 0);
             const shouldChunkSlides = !isVideo && imagesToSave.length > 1 && totalSlidesChars > 450000;
 
-            const incomingPostBytes = Math.max(
+            const mainMediaBytes = Math.max(
                 Number(file?.size || pendingPostMediaInfo?.size || 0),
                 !isVideo && imagesToSave.length > 0
                     ? imagesToSave.reduce((sum, s) => sum + estimateMediaPayloadBytes(s, 0), 0)
                     : estimateMediaPayloadBytes(primaryMediaPayload, 0)
-            ) + estimateMediaPayloadBytes(pendingPostVideoCoverData, 0) + estimateMediaPayloadBytes(localPostAudioPayload, 0);
+            );
+            const coverImageBytes = estimateMediaPayloadBytes(pendingPostVideoCoverData, 0);
+            const audioPartBytes = estimateMediaPayloadBytes(localPostAudioPayload, 0);
+            const textPartBytes = estimateTextMessageBytes({ title: postDoc.title, caption: postDoc.caption });
+            const postCategoryBytes = {
+                videos: isVideo ? mainMediaBytes : 0,
+                images: (!isVideo ? mainMediaBytes : 0) + coverImageBytes,
+                audios: audioPartBytes,
+                messages: textPartBytes
+            };
+            const incomingPostBytes = postCategoryBytes.videos + postCategoryBytes.images + postCategoryBytes.audios + postCategoryBytes.messages;
 
             const postStorageCheck = checkUserStorageQuotaForUpload(incomingPostBytes, currentProfile);
             if (!postStorageCheck.allowed) {
@@ -42352,6 +42854,8 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             }
             if (incomingPostBytes > 0) {
                 postDoc.storageBytes = incomingPostBytes;
+                postDoc.storageBytesByCategory = postCategoryBytes;
+                if (audioPartBytes > 0) postDoc.audioStorageBytes = audioPartBytes;
             }
 
             const postDocRef = await saveMediaWithChunks('posts', postDoc, 'mediaData', primaryMediaPayload);
@@ -42380,7 +42884,12 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             }
 
             if (incomingPostBytes > 0) {
-                await recordUserStorageUsageDelta(incomingPostBytes);
+                await recordUserStorageUsageBatch(postCategoryBytes, {
+                    videos: postCategoryBytes.videos > 0 ? 1 : 0,
+                    images: postCategoryBytes.images > 0 ? 1 : 0,
+                    audios: postCategoryBytes.audios > 0 ? 1 : 0,
+                    messages: postCategoryBytes.messages > 0 ? 1 : 0
+                });
             }
 
             if (isPostScheduled) {
@@ -42457,6 +42966,7 @@ function closeFeedOverlay() {
     document.getElementById('attachment-panel')?.classList.remove('active');
     setBottomNavActive('');
     stopFeedPostMusic();
+    if (typeof cleanupFeedPromotedLivePreview === 'function') cleanupFeedPromotedLivePreview();
     const searchInput = document.getElementById('feed-search-input');
     if (searchInput && searchInput.value) {
         searchInput.value = '';
@@ -42507,6 +43017,8 @@ document.getElementById('feed-btn')?.addEventListener('click', () => {
         initCyberMeteorsCanvas();
     }
     setupFeedSearchListeners();
+    if (typeof listenToActiveLives === 'function') listenToActiveLives();
+    if (typeof syncPromotedLiveCardInFeed === 'function') syncPromotedLiveCardInFeed();
 });
 
 export function openPostComposerScreen({ defaultFormat = 'auto', fromChannel = false } = {}) {
@@ -44399,6 +44911,8 @@ document.getElementById('settings-btn')?.addEventListener('click', () => {
     const verBadge = document.getElementById('app-version-display-badge');
     if (verBadge) verBadge.innerText = `v${CURRENT_APP_VERSION} ⚡`;
     document.getElementById('settings-panel')?.classList.add('active');
+    renderUserStorageQuotaUI(currentProfile);
+    syncUserStorageUsageFromExistingContent({ forceFirestore: true }).catch(() => {});
     if (typeof updateCompanyChatbotSettingsUI === 'function') updateCompanyChatbotSettingsUI();
     if (typeof checkBetaTesterAutoApproval === 'function') checkBetaTesterAutoApproval();
     if (typeof updateBetaTesterUI === 'function') updateBetaTesterUI();
@@ -45286,12 +45800,21 @@ if (typeof window !== 'undefined') {
     window.DEFAULT_USER_STORAGE_LIMIT_BYTES = DEFAULT_USER_STORAGE_LIMIT_BYTES;
     window.STORAGE_UPGRADE_EXTRA_BYTES = STORAGE_UPGRADE_EXTRA_BYTES;
     window.STORAGE_UPGRADE_PRICE_BRL = STORAGE_UPGRADE_PRICE_BRL;
+    window.STORAGE_CATEGORIES = STORAGE_CATEGORIES;
+    window.createEmptyStorageBreakdown = createEmptyStorageBreakdown;
+    window.normalizeStorageBreakdown = normalizeStorageBreakdown;
+    window.parseMediaSizeTextToBytes = parseMediaSizeTextToBytes;
+    window.estimateTextMessageBytes = estimateTextMessageBytes;
+    window.resolveChatMessageStorageCategory = resolveChatMessageStorageCategory;
     window.formatStorageBytes = formatStorageBytes;
     window.estimateMediaPayloadBytes = estimateMediaPayloadBytes;
+    window.calculateUserStorageBreakdownFromSources = calculateUserStorageBreakdownFromSources;
+    window.syncUserStorageUsageFromExistingContent = syncUserStorageUsageFromExistingContent;
     window.getUserStorageQuotaState = getUserStorageQuotaState;
     window.checkUserStorageQuotaForUpload = checkUserStorageQuotaForUpload;
     window.renderUserStorageQuotaUI = renderUserStorageQuotaUI;
     window.handleStorageQuotaExceeded = handleStorageQuotaExceeded;
+    window.recordUserStorageUsageBatch = recordUserStorageUsageBatch;
     window.recordUserStorageUsageDelta = recordUserStorageUsageDelta;
     window.openStorageUpgradeModal = openStorageUpgradeModal;
     window.closeStorageUpgradeModal = closeStorageUpgradeModal;
@@ -49031,7 +49554,10 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.buildCompanyButtonCardHTML = buildCompanyButtonCardHTML;
     window.openForwardModal = openForwardModal;
 
-    // Baú Diário e Saque Pix (v1.0.215)
+    // Baú Diário e Saque Pix (v1.0.215 / v1.0.363)
+    window.DAILY_CHEST_COIN_SOUND_URL = DAILY_CHEST_COIN_SOUND_URL;
+    window.playCoinRewardSound = playCoinRewardSound;
+    window.preloadDailyChestCoinSound = preloadDailyChestCoinSound;
     window.openDailyChestModal = openDailyChestModal;
     window.closeDailyChestModal = closeDailyChestModal;
     window.claimDailyChestReward = claimDailyChestReward;
@@ -49777,7 +50303,9 @@ export function formatBRLCurrency(val) {
     return 'R$ ' + num.toFixed(2).replace('.', ',');
 }
 
-export function playCoinRewardSound() {
+let chestCoinsAudioEl = null;
+
+function playSyntheticCoinRewardFallback() {
     try {
         if (typeof window === 'undefined') return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -49810,6 +50338,44 @@ export function playCoinRewardSound() {
         gain2.connect(ctx.destination);
         osc2.start(now + 0.09);
         osc2.stop(now + 0.35);
+    } catch (_) {}
+}
+
+export function preloadDailyChestCoinSound() {
+    try {
+        if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+        if (!chestCoinsAudioEl || chestCoinsAudioEl.__audioCtor !== window.Audio) {
+            const el = new window.Audio(DAILY_CHEST_COIN_SOUND_URL);
+            el.preload = 'auto';
+            el.volume = 0.95;
+            try { el.__audioCtor = window.Audio; } catch (_) {}
+            chestCoinsAudioEl = el;
+        }
+        return chestCoinsAudioEl;
+    } catch (_) {
+        return null;
+    }
+}
+
+export function playCoinRewardSound() {
+    try {
+        if (typeof window === 'undefined') return;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return;
+        }
+        const audio = preloadDailyChestCoinSound();
+        if (audio && typeof audio.play === 'function') {
+            try {
+                audio.currentTime = 0;
+                audio.volume = 0.95;
+                const playPromise = audio.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    return playPromise.catch(() => playSyntheticCoinRewardFallback());
+                }
+                return playPromise;
+            } catch (_) {}
+        }
+        playSyntheticCoinRewardFallback();
     } catch (_) {}
 }
 
@@ -49965,6 +50531,7 @@ export function updateDailyChestUI() {
 
 export function openDailyChestModal() {
     updateDailyChestUI();
+    preloadDailyChestCoinSound();
     const modal = document.getElementById('daily-chest-modal');
     if (modal) {
         modal.style.display = 'flex';
@@ -64245,8 +64812,20 @@ export async function deleteChannelCommunityPost(commPostId, options = {}) {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
 
-        if (removedPost && Number(removedPost.storageBytes || 0) > 0) {
-            await recordUserStorageUsageDelta(-Number(removedPost.storageBytes));
+        if (removedPost?.storageBytesByCategory && typeof removedPost.storageBytesByCategory === 'object') {
+            const negDeltas = {};
+            const negCounts = {};
+            STORAGE_CATEGORIES.forEach(cat => {
+                const v = Math.max(0, Number(removedPost.storageBytesByCategory[cat] || 0));
+                if (v > 0) {
+                    negDeltas[cat] = -v;
+                    negCounts[cat] = -1;
+                }
+            });
+            await recordUserStorageUsageBatch(negDeltas, negCounts);
+        } else if (removedPost && Number(removedPost.storageBytes || 0) > 0) {
+            const hasImgs = Number(removedPost.photosCount || removedPost.photoMediaIds?.length || 0) > 0;
+            await recordUserStorageUsageDelta(-Number(removedPost.storageBytes), hasImgs ? 'images' : 'messages', -1);
         }
     }
 
@@ -64665,12 +65244,20 @@ export async function publishChannelCommunityPost() {
         }
     }
 
-    const incomingCommBytes = [
+    const commImagesBytes = [
         ...(Array.isArray(photosToPublish) ? photosToPublish.map(p => estimateMediaPayloadBytes(p?.dataUrl || '', p?.size || 0)) : []),
         ...((pollPayload && pollPayload.type === 'image' && Array.isArray(pendingImagePollEntries))
             ? pendingImagePollEntries.map(e => estimateMediaPayloadBytes(e?.dataUrl || '', e?.size || 0))
             : [])
     ].reduce((acc, n) => acc + n, 0);
+    const commMessagesBytes = estimateTextMessageBytes({ text, poll: pollPayload });
+    const commCategoryMap = {
+        videos: 0,
+        images: commImagesBytes,
+        audios: 0,
+        messages: commMessagesBytes
+    };
+    const incomingCommBytes = commImagesBytes + commMessagesBytes;
     if (incomingCommBytes > 0) {
         const commStorageCheck = checkUserStorageQuotaForUpload(incomingCommBytes, currentProfile);
         if (!commStorageCheck.allowed) {
@@ -64756,6 +65343,7 @@ export async function publishChannelCommunityPost() {
         }
         if (incomingCommBytes > 0) {
             newPost.storageBytes = incomingCommBytes;
+            newPost.storageBytesByCategory = commCategoryMap;
         }
 
         const combined = [newPost, ...existing];
@@ -64782,7 +65370,10 @@ export async function publishChannelCommunityPost() {
         } catch (_) {}
 
         if (incomingCommBytes > 0) {
-            await recordUserStorageUsageDelta(incomingCommBytes);
+            await recordUserStorageUsageBatch(commCategoryMap, {
+                images: commImagesBytes > 0 ? 1 : 0,
+                messages: commMessagesBytes > 0 ? 1 : 0
+            });
         }
 
         openChannelCommunityModal();
@@ -66672,6 +67263,2835 @@ if (typeof window !== 'undefined') {
     initVortexLoadingScreen();
     resolveGoogleRedirectAuthResult();
 }
+
+/* ==========================================================================
+   VORTEX LIVE AO VIVO ⚡ (v1.0.368 WebRTC Real, PK por Convite, Pix & PRO Feed Reels)
+   ========================================================================== */
+export const VORTEX_LIVE_PK_DEFAULT_SECONDS = 300;
+export const LIVE_PRO_STORAGE_EXTRA_BYTES = 10 * 1024 * 1024 * 1024;
+export const LIVE_FEED_PROMOTION_WINDOW_MS = 2 * 60 * 1000;
+const LIVE_PREMIUM_EMOJIS = ['💎', '💰', '👑'];
+
+export const LIVE_GOLD_COIN_PACKS = {
+    100: { coins: 100, amount: 4.99, priceLabel: 'R$ 4,99', title: '100 Moedas de Ouro' },
+    500: { coins: 500, amount: 19.99, priceLabel: 'R$ 19,99', title: '500 Moedas de Ouro' },
+    1500: { coins: 1500, amount: 49.99, priceLabel: 'R$ 49,99', title: '1.500 Moedas de Ouro' }
+};
+
+export const LIVE_SUBSCRIPTION_PLANS = {
+    PRO: {
+        tier: 'PRO',
+        amount: 19.90,
+        priceLabel: 'R$ 19,90',
+        title: 'Plano PRO VORTEX',
+        description: 'Armazenamento extra exclusivo para Live (+10 GB até o plano expirar — separado do armazenamento geral), Alcançar mais pessoas no Feed Reels e 500 Moedas/mês.',
+        monthlyCoins: 500,
+        extraLiveStorageBytes: LIVE_PRO_STORAGE_EXTRA_BYTES
+    },
+    VIP: {
+        tier: 'VIP',
+        amount: 49.90,
+        priceLabel: 'R$ 49,90',
+        title: 'Plano VIP VORTEX',
+        description: 'Selo Verificado Dourado, Suporte Vortex VIP e Conteúdo Exclusivo.',
+        monthlyCoins: 0,
+        extraLiveStorageBytes: 0
+    }
+};
+
+export function getUserLiveStorageState(profile = currentProfile, now = Date.now()) {
+    const p = profile || {};
+    const expiresAt = Number(p.liveStorageExpiresAt || p.livePlanExpiresAt || 0);
+    const hasPro = p.livePlan === 'PRO' && Boolean(p.livePlanActive);
+    const rawBonus = Math.max(0, Number(p.liveStorageBonusBytes || 0));
+    const isExpired = Boolean(hasPro && expiresAt > 0 && now >= expiresAt);
+    const active = Boolean(hasPro && rawBonus > 0 && (expiresAt <= 0 || now < expiresAt));
+    const limitBytes = active ? Math.max(rawBonus, Number(p.liveStorageLimitBytes || rawBonus)) : 0;
+    const usedBytes = Math.max(0, Number(p.liveStorageUsedBytes || 0));
+    return {
+        active,
+        isExpired,
+        scope: 'live_only',
+        bonusBytes: active ? rawBonus : 0,
+        limitBytes,
+        usedBytes,
+        expiresAt
+    };
+}
+
+export function hasActiveProReachBoost(profile = currentProfile, now = Date.now()) {
+    const p = profile || {};
+    if (p.livePlan !== 'PRO' || !p.livePlanActive || !p.liveReachBoost) return false;
+    const expiresAt = Number(p.livePlanExpiresAt || 0);
+    if (expiresAt > 0 && now >= expiresAt) return false;
+    return true;
+}
+
+let activeLiveSession = null;
+let currentLiveMode = 'solo';
+let liveMediaStream = null;
+let liveChallengerStream = null;
+let liveCameraEnabled = true;
+let liveMicEnabled = true;
+let liveFacingMode = 'user';
+let livePkTimerInterval = null;
+let livePkSecondsLeft = VORTEX_LIVE_PK_DEFAULT_SECONDS;
+let liveRoomsUnsubscribe = null;
+let liveSessionUnsubscribe = null;
+let liveMessagesUnsubscribe = null;
+let liveEventsUnsubscribe = null;
+let liveViewersSignalingUnsub = null;
+let liveViewerPeerConnection = null;
+let liveViewerSignalingUnsub = null;
+let liveViewerCandidatesUnsub = null;
+let livePkPeerConnection = null;
+let livePkSignalingUnsub = null;
+const liveHostPeerConnections = new Map();
+const liveHostViewerUnsubs = new Map();
+const processedLiveEventIds = new Set();
+const processedLivePixPaymentIds = new Set();
+let activeLiveTab = 'inicio';
+let liveNotificationsUnread = 0;
+let cachedActiveLives = [];
+let lastLiveChatSentAt = 0;
+let activeLiveCheckoutConfig = null;
+let activeLivePixPaymentId = null;
+let livePixPollingInterval = null;
+let lastHandledPkRejectionAt = 0;
+let liveReachRotationTimer = null;
+let feedPromotedLiveExpireTimeout = null;
+let feedPromotedLiveClockInterval = null;
+let feedPromotedLivePeerConnection = null;
+let feedPromotedLiveSignalUnsub = null;
+let feedPromotedLiveCandsUnsub = null;
+let activePromotedLiveCardId = null;
+
+function formatLiveTimerClock(totalSeconds) {
+    const safe = Math.max(0, Math.floor(Number(totalSeconds || 0)));
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function appendLiveChatItemToDOM({ sender = 'Sistema', text = '', isSystem = false, isGift = false, isPremium = false, isVerified = false } = {}) {
+    const box = document.getElementById('live-chat-messages');
+    if (!box) return;
+    const item = document.createElement('div');
+    const cls = ['vortex-live-chat-msg'];
+    if (isSystem) cls.push('system');
+    if (isGift) cls.push('gift-msg');
+    if (isPremium) cls.push('premium-msg');
+    item.className = cls.join(' ');
+    const safeSender = typeof escapeHTML === 'function' ? escapeHTML(String(sender)) : String(sender);
+    const safeText = typeof escapeHTML === 'function' ? escapeHTML(String(text)) : String(text);
+    const badgeMark = isVerified ? ' ⭐' : '';
+    item.innerHTML = `<span style="color:${isGift ? '#ff4d6d' : (isSystem ? '#ffe052' : '#67e8f9')}; font-weight:800;">${safeSender}${badgeMark}:</span> ${safeText}`;
+    box.appendChild(item);
+    box.scrollTop = box.scrollHeight;
+}
+
+export function spawnLiveFloatingSticker(emoji = '⚡') {
+    const container = document.getElementById('live-floating-stickers');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'vortex-live-floating-sticker';
+    el.textContent = emoji;
+    el.style.left = `${15 + Math.floor(Math.random() * 68)}%`;
+    container.appendChild(el);
+    const t = setTimeout(() => { try { el.remove(); } catch (_) {} }, 2200);
+    if (t && typeof t.unref === 'function') t.unref();
+}
+
+export function updateLiveEnergyUI() {
+    const p1 = Math.max(5, Math.min(95, Number(activeLiveSession?.pkPointsP1 ?? 50)));
+    const p2 = 100 - p1;
+
+    const barP1 = document.getElementById('live-energy-p1');
+    const barP2 = document.getElementById('live-energy-p2');
+    const card1 = document.getElementById('live-player-1');
+    const card2 = document.getElementById('live-player-2');
+    const p2Score = document.getElementById('live-p2-score');
+
+    if (barP1) {
+        barP1.style.width = `${p1}%`;
+        barP1.textContent = `${p1}%`;
+    }
+    if (barP2) {
+        barP2.style.width = `${p2}%`;
+        barP2.textContent = `${p2}%`;
+    }
+    if (card1) card1.classList.toggle('dominando', currentLiveMode === 'pk' && p1 >= 80);
+    if (card2) card2.classList.toggle('dominando', currentLiveMode === 'pk' && p2 >= 80);
+    if (p2Score) p2Score.textContent = `${p2} pts`;
+}
+
+export function getAvailablePkOpponents() {
+    const myUid = currentUser?.uid || '';
+    const myLiveId = activeLiveSession?.id || '';
+    return (Array.isArray(cachedActiveLives) ? cachedActiveLives : []).filter(room =>
+        room
+        && room.status === 'live'
+        && room.id !== myLiveId
+        && room.hostUid
+        && room.hostUid !== myUid
+        && room.pkStatus !== 'active'
+    );
+}
+
+export function renderIncomingLivePkInvite(invite = activeLiveSession?.pkInvite) {
+    const banner = document.getElementById('live-pk-invite-banner');
+    const textEl = document.getElementById('live-pk-invite-text');
+    const isHost = Boolean(activeLiveSession && currentUser?.uid && activeLiveSession.hostUid === currentUser.uid);
+    const isPending = Boolean(isHost && invite && invite.status === 'pending' && invite.fromLiveId);
+
+    if (banner) {
+        banner.style.display = isPending ? 'flex' : 'none';
+    }
+    if (textEl && isPending) {
+        const senderHandle = invite.fromHostUsername || invite.fromHostName || '@CriadorVIP';
+        textEl.textContent = `${senderHandle} quer iniciar uma Batalha PK ao vivo com você!`;
+    }
+    return isPending;
+}
+
+export function updateLivePkAvailabilityUI() {
+    const reqBtn = document.getElementById('live-request-pk-btn');
+    const endBtn = document.getElementById('live-end-pk-btn');
+    const targetsPanel = document.getElementById('live-pk-targets-panel');
+    const isLive = Boolean(activeLiveSession && activeLiveSession.status === 'live');
+    const isHost = Boolean(activeLiveSession && currentUser?.uid && activeLiveSession.hostUid === currentUser.uid);
+    const isPkActive = Boolean(activeLiveSession && activeLiveSession.pkStatus === 'active' && currentLiveMode === 'pk');
+    const opponents = getAvailablePkOpponents();
+
+    if (reqBtn) {
+        const canRequest = isLive && isHost && !isPkActive && opponents.length >= 1;
+        reqBtn.style.display = canRequest ? 'inline-flex' : 'none';
+    }
+    if (endBtn) {
+        endBtn.style.display = (isLive && isHost && isPkActive) ? 'inline-flex' : 'none';
+    }
+    if (targetsPanel && (!isLive || !isHost || isPkActive || opponents.length === 0)) {
+        targetsPanel.style.display = 'none';
+    }
+    renderIncomingLivePkInvite(activeLiveSession?.pkInvite || null);
+    return { opponentsCount: opponents.length, isPkActive };
+}
+
+function updateLiveMediaDbStatusPill() {
+    const el = document.getElementById('live-media-db-status');
+    if (!el) return;
+    const isLive = Boolean(activeLiveSession && activeLiveSession.status === 'live');
+    if (!isLive) {
+        el.classList.remove('is-warning');
+        el.textContent = '📷 Câmera & Mic prontos';
+        return;
+    }
+    const camState = liveCameraEnabled ? 'Cam ON' : 'Cam OFF';
+    const micState = liveMicEnabled ? 'Mic ON' : 'Mic OFF';
+    el.classList.toggle('is-warning', !liveCameraEnabled && !liveMicEnabled);
+    el.textContent = `📡 Banco & WebRTC: ${camState} • ${micState}`;
+}
+
+function updateLiveControlButtonsUI() {
+    const camBtn = document.getElementById('live-toggle-camera-btn');
+    const micBtn = document.getElementById('live-toggle-mic-btn');
+    if (camBtn) camBtn.classList.toggle('is-off', !liveCameraEnabled);
+    if (micBtn) micBtn.classList.toggle('is-off', !liveMicEnabled);
+
+    const startStopBtn = document.getElementById('live-start-stop-btn');
+    const statusPill = document.getElementById('live-status-pill');
+    const modBar = document.getElementById('live-host-mod-bar');
+    const slowBadge = document.getElementById('live-slowmode-badge');
+    const viewersEl = document.getElementById('live-viewers-count');
+    const likeEl = document.getElementById('live-like-count');
+    const timerEl = document.getElementById('live-pk-timer');
+    const coinsPill = document.getElementById('live-coins-balance-pill');
+    const liveStoragePill = document.getElementById('live-storage-quota-pill');
+
+    const isLive = Boolean(activeLiveSession && activeLiveSession.status === 'live');
+    const isHost = Boolean(activeLiveSession && currentUser?.uid && activeLiveSession.hostUid === currentUser.uid);
+    const isPkActive = Boolean(currentLiveMode === 'pk' && activeLiveSession?.pkStatus === 'active');
+
+    if (statusPill) {
+        statusPill.classList.toggle('is-live', isLive);
+        statusPill.textContent = isLive
+            ? (isPkActive ? '🔴 AO VIVO • BATALHA PK' : '🔴 AO VIVO')
+            : 'OFFLINE';
+    }
+    if (startStopBtn) {
+        startStopBtn.classList.toggle('is-broadcasting', isLive && isHost);
+        startStopBtn.innerHTML = isLive && isHost
+            ? '<i data-lucide="square"></i> <span>Encerrar Live</span>'
+            : '<i data-lucide="video"></i> <span>Iniciar Live</span>';
+    }
+    if (modBar) {
+        modBar.style.display = (isLive && (isHost || isUserAdmin(currentUser, currentProfile))) ? 'flex' : 'none';
+    }
+    if (slowBadge) {
+        slowBadge.style.display = activeLiveSession?.slowMode ? 'inline-flex' : 'none';
+    }
+    if (viewersEl) {
+        viewersEl.textContent = String(Math.max(1, Number(activeLiveSession?.viewersCount || 1)));
+    }
+    if (likeEl) {
+        likeEl.textContent = String(Math.max(0, Number(activeLiveSession?.likesCount || 0)));
+    }
+    if (timerEl) {
+        timerEl.textContent = formatLiveTimerClock(livePkSecondsLeft);
+        timerEl.style.display = isPkActive ? 'inline-flex' : 'none';
+    }
+    if (coinsPill) {
+        const coins = Math.max(0, Number(currentProfile?.liveCoinsBalance || 0));
+        coinsPill.textContent = `🪙 ${coins}`;
+    }
+    if (liveStoragePill) {
+        const liveStore = getUserLiveStorageState();
+        if (liveStore.active) {
+            const usedStr = typeof formatStorageBytes === 'function' ? formatStorageBytes(liveStore.usedBytes) : '0 MB';
+            liveStoragePill.textContent = `💾 Live: ${usedStr} / 10 GB`;
+            liveStoragePill.style.display = 'inline-flex';
+        } else {
+            liveStoragePill.style.display = 'none';
+        }
+    }
+
+    for (const soonBtnId of ['live-coin-rain-btn', 'live-gift-p1-btn', 'live-gift-p2-btn', 'live-gift-car-btn', 'live-gift-jet-btn']) {
+        const soonBtn = document.getElementById(soonBtnId);
+        if (soonBtn) {
+            soonBtn.disabled = true;
+            soonBtn.setAttribute?.('aria-disabled', 'true');
+            soonBtn.setAttribute?.('data-coming-soon', 'true');
+            soonBtn.classList?.add('is-coming-soon');
+        }
+    }
+
+    updateLiveMediaDbStatusPill();
+    updateLivePkAvailabilityUI();
+}
+
+function updateLivePlayerIdentityUI() {
+    const p1Name = document.getElementById('live-p1-name');
+    const p1Badge = document.getElementById('live-p1-badge');
+    const p1Followers = document.getElementById('live-p1-followers');
+    const p2Name = document.getElementById('live-p2-name');
+    const headerAvatar = document.getElementById('live-header-profile-pic');
+
+    const displayHandle = activeLiveSession?.hostUsername
+        || currentProfile?.username
+        || (currentProfile?.name ? `@${String(currentProfile.name).replace(/\s+/g, '_')}` : '@CriadorVIP');
+    if (p1Name) p1Name.textContent = displayHandle.startsWith('@') ? displayHandle : `@${displayHandle}`;
+    if (p1Badge) p1Badge.textContent = checkIsVipUser(currentProfile) ? '⭐' : '';
+
+    if (headerAvatar) {
+        if (currentProfile?.avatar) {
+            headerAvatar.style.backgroundImage = `url('${currentProfile.avatar}')`;
+            headerAvatar.style.backgroundSize = 'cover';
+            headerAvatar.textContent = '';
+        } else {
+            headerAvatar.style.backgroundImage = '';
+            headerAvatar.textContent = (String(currentProfile?.name || displayHandle || 'V').replace(/^@/, '').trim()[0] || 'V').toUpperCase();
+        }
+    }
+
+    const followersCount = Array.isArray(currentProfile?.followers)
+        ? currentProfile.followers.length
+        : Number(currentProfile?.followersCount || 0);
+    if (p1Followers) p1Followers.textContent = `${followersCount} seguidores`;
+
+    const rawPartner = activeLiveSession?.pkPartnerUsername || activeLiveSession?.challengerName || 'Oponente PK';
+    const safePartner = rawPartner === 'Oponente PK'
+        ? 'Oponente PK'
+        : (rawPartner.startsWith('@') ? rawPartner : `@${rawPartner}`);
+    if (p2Name) p2Name.textContent = safePartner;
+}
+
+export function setVortexLiveMode(mode = 'solo') {
+    const nextMode = mode === 'pk' ? 'pk' : 'solo';
+    currentLiveMode = nextMode;
+    const pkGrid = document.getElementById('live-pk-grid');
+    const p2Card = document.getElementById('live-player-2');
+    const vsBadge = document.getElementById('live-vs-badge');
+    const energyWrap = document.getElementById('live-energy-wrap');
+
+    const isPk = nextMode === 'pk';
+    if (pkGrid) pkGrid.classList.toggle('is-solo', !isPk);
+    if (p2Card) p2Card.style.display = isPk ? 'flex' : 'none';
+    if (vsBadge) vsBadge.style.display = isPk ? 'flex' : 'none';
+    if (energyWrap) energyWrap.style.display = isPk ? 'flex' : 'none';
+
+    if (activeLiveSession) {
+        activeLiveSession.mode = nextMode;
+    }
+    updateLiveControlButtonsUI();
+    updateLiveEnergyUI();
+    return nextMode;
+}
+
+function stopLivePkTimer() {
+    if (livePkTimerInterval) {
+        clearInterval(livePkTimerInterval);
+        livePkTimerInterval = null;
+    }
+}
+
+function startLivePkTimer() {
+    stopLivePkTimer();
+    livePkSecondsLeft = VORTEX_LIVE_PK_DEFAULT_SECONDS;
+    const timerEl = document.getElementById('live-pk-timer');
+    if (timerEl) timerEl.textContent = formatLiveTimerClock(livePkSecondsLeft);
+
+    livePkTimerInterval = setInterval(() => {
+        if (!activeLiveSession || activeLiveSession.status !== 'live' || currentLiveMode !== 'pk') {
+            stopLivePkTimer();
+            return;
+        }
+        if (livePkSecondsLeft > 0) {
+            livePkSecondsLeft -= 1;
+            const el = document.getElementById('live-pk-timer');
+            if (el) el.textContent = formatLiveTimerClock(livePkSecondsLeft);
+        } else {
+            stopLivePkTimer();
+        }
+    }, 1000);
+    if (livePkTimerInterval && typeof livePkTimerInterval.unref === 'function') {
+        livePkTimerInterval.unref();
+    }
+}
+
+function cleanupLivePkWebRTC() {
+    if (typeof livePkSignalingUnsub === 'function') {
+        try { livePkSignalingUnsub(); } catch (_) {}
+        livePkSignalingUnsub = null;
+    }
+    if (livePkPeerConnection) {
+        try { livePkPeerConnection.close(); } catch (_) {}
+        livePkPeerConnection = null;
+    }
+    if (liveChallengerStream && typeof liveChallengerStream.getTracks === 'function') {
+        try { liveChallengerStream.getTracks().forEach(t => t?.stop?.()); } catch (_) {}
+        liveChallengerStream = null;
+    }
+    const p2Video = document.getElementById('live-challenger-video');
+    if (p2Video) {
+        try { p2Video.srcObject = null; } catch (_) {}
+    }
+    const p2Ph = document.getElementById('live-p2-placeholder');
+    if (p2Ph) p2Ph.style.display = 'flex';
+}
+
+export function cleanupLiveWebRTCConnections() {
+    if (typeof liveViewersSignalingUnsub === 'function') {
+        try { liveViewersSignalingUnsub(); } catch (_) {}
+        liveViewersSignalingUnsub = null;
+    }
+    liveHostViewerUnsubs.forEach((unsub) => { try { unsub(); } catch (_) {} });
+    liveHostViewerUnsubs.clear();
+    liveHostPeerConnections.forEach((pc) => { try { pc?.close?.(); } catch (_) {} });
+    liveHostPeerConnections.clear();
+
+    if (typeof liveViewerSignalingUnsub === 'function') {
+        try { liveViewerSignalingUnsub(); } catch (_) {}
+        liveViewerSignalingUnsub = null;
+    }
+    if (typeof liveViewerCandidatesUnsub === 'function') {
+        try { liveViewerCandidatesUnsub(); } catch (_) {}
+        liveViewerCandidatesUnsub = null;
+    }
+    if (liveViewerPeerConnection) {
+        try { liveViewerPeerConnection.close(); } catch (_) {}
+        liveViewerPeerConnection = null;
+    }
+
+    cleanupLivePkWebRTC();
+}
+
+function detachActiveLiveRoomListeners() {
+    if (typeof liveSessionUnsubscribe === 'function') {
+        try { liveSessionUnsubscribe(); } catch (_) {}
+        liveSessionUnsubscribe = null;
+    }
+    if (typeof liveMessagesUnsubscribe === 'function') {
+        try { liveMessagesUnsubscribe(); } catch (_) {}
+        liveMessagesUnsubscribe = null;
+    }
+    if (typeof liveEventsUnsubscribe === 'function') {
+        try { liveEventsUnsubscribe(); } catch (_) {}
+        liveEventsUnsubscribe = null;
+    }
+    cleanupLiveWebRTCConnections();
+}
+
+export async function publishLiveRealtimeEvent(liveId, eventData = {}) {
+    if (!liveId || typeof addDoc !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') return null;
+    try {
+        return await addDoc(collection(db, 'lives', liveId, 'events'), {
+            ...eventData,
+            senderUid: currentUser?.uid || 'anon',
+            createdAt: Date.now()
+        });
+    } catch (_) {
+        return null;
+    }
+}
+
+function attachLiveEventsListener(liveId) {
+    if (typeof liveEventsUnsubscribe === 'function') {
+        try { liveEventsUnsubscribe(); } catch (_) {}
+        liveEventsUnsubscribe = null;
+    }
+    if (!liveId || typeof onSnapshot !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') return;
+    try {
+        liveEventsUnsubscribe = onSnapshot(collection(db, 'lives', liveId, 'events'), (snap) => {
+            if (!snap || !Array.isArray(snap.docs)) return;
+            snap.docs.forEach(d => {
+                if (!d || processedLiveEventIds.has(d.id)) return;
+                processedLiveEventIds.add(d.id);
+                const ev = d.data() || {};
+                if (ev.senderUid && currentUser?.uid && ev.senderUid === currentUser.uid) return;
+                if (ev.type === 'like') {
+                    spawnLiveFloatingSticker('❤️');
+                }
+            });
+        });
+    } catch (_) {}
+}
+
+export function startLiveHostWebRTCBroadcast(liveId) {
+    if (!liveId || typeof onSnapshot !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') return null;
+    if (typeof liveViewersSignalingUnsub === 'function') {
+        try { liveViewersSignalingUnsub(); } catch (_) {}
+        liveViewersSignalingUnsub = null;
+    }
+    try {
+        liveViewersSignalingUnsub = onSnapshot(collection(db, 'lives', liveId, 'viewers'), (snap) => {
+            if (!snap || !Array.isArray(snap.docs)) return;
+            snap.docs.forEach(async (vDoc) => {
+                const viewerUid = vDoc.id;
+                const vData = vDoc.data() || {};
+                if (!viewerUid || viewerUid === currentUser?.uid) return;
+
+                if (!liveHostPeerConnections.has(viewerUid) && (vData.status === 'requesting' || !vData.offer)) {
+                    if (typeof RTCPeerConnection !== 'function') return;
+                    const pc = new RTCPeerConnection(rtcServers);
+                    liveHostPeerConnections.set(viewerUid, pc);
+
+                    if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
+                        liveMediaStream.getTracks().forEach(track => {
+                            try { pc.addTrack(track, liveMediaStream); } catch (_) {}
+                        });
+                    }
+
+                    pc.onicecandidate = (ev) => {
+                        if (ev.candidate && typeof addDoc === 'function') {
+                            addDoc(collection(db, 'lives', liveId, 'viewers', viewerUid, 'hostCandidates'), ev.candidate.toJSON ? ev.candidate.toJSON() : { ...ev.candidate }).catch(() => {});
+                        }
+                    };
+
+                    try {
+                        const offer = await pc.createOffer();
+                        await pc.setLocalDescription(offer);
+                        if (typeof setDoc === 'function' && typeof doc === 'function') {
+                            await setDoc(doc(db, 'lives', liveId, 'viewers', viewerUid), {
+                                offer: { type: offer.type, sdp: offer.sdp },
+                                status: 'offering',
+                                hostUid: currentUser?.uid || ''
+                            }, { merge: true });
+                        }
+                    } catch (_) {}
+
+                    const candUnsub = onSnapshot(collection(db, 'lives', liveId, 'viewers', viewerUid, 'viewerCandidates'), (cSnap) => {
+                        cSnap?.docs?.forEach(cDoc => {
+                            const cData = cDoc.data();
+                            if (cData && typeof pc.addIceCandidate === 'function') {
+                                pc.addIceCandidate(cData).catch(() => {});
+                            }
+                        });
+                    });
+                    liveHostViewerUnsubs.set(viewerUid, candUnsub);
+                }
+
+                const existingPc = liveHostPeerConnections.get(viewerUid);
+                if (existingPc && vData.answer && !existingPc.__remoteAnswerApplied) {
+                    existingPc.__remoteAnswerApplied = true;
+                    try {
+                        await existingPc.setRemoteDescription(vData.answer);
+                    } catch (_) {}
+                }
+            });
+        });
+    } catch (_) {}
+    return liveViewersSignalingUnsub;
+}
+
+export async function connectViewerToLiveWebRTC(liveId) {
+    if (!liveId || !currentUser?.uid) return null;
+    const viewerUid = currentUser.uid;
+    const viewerDocPath = typeof doc === 'function' && typeof db !== 'undefined'
+        ? doc(db, 'lives', liveId, 'viewers', viewerUid)
+        : null;
+
+    if (viewerDocPath && typeof setDoc === 'function') {
+        await setDoc(viewerDocPath, {
+            viewerUid,
+            viewerName: currentProfile?.username || currentProfile?.name || 'Espectador',
+            status: 'requesting',
+            joinedAt: Date.now()
+        }, { merge: true }).catch(() => {});
+    }
+
+    if (typeof RTCPeerConnection !== 'function') {
+        return { signalingRequested: true, hasWebRTC: false };
+    }
+
+    if (liveViewerPeerConnection) {
+        try { liveViewerPeerConnection.close(); } catch (_) {}
+    }
+    const pc = new RTCPeerConnection(rtcServers);
+    liveViewerPeerConnection = pc;
+
+    pc.ontrack = (ev) => {
+        const remoteStream = ev.streams && ev.streams[0];
+        if (!remoteStream) return;
+        const videoEl = document.getElementById('live-webcam-video');
+        const placeholderEl = document.getElementById('live-camera-placeholder');
+        if (videoEl) {
+            try {
+                videoEl.muted = false;
+                videoEl.srcObject = remoteStream;
+                if (typeof videoEl.play === 'function') Promise.resolve(videoEl.play()).catch(() => {});
+            } catch (_) {}
+        }
+        if (placeholderEl) placeholderEl.style.display = 'none';
+    };
+
+    pc.onicecandidate = (ev) => {
+        if (ev.candidate && typeof addDoc === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+            addDoc(collection(db, 'lives', liveId, 'viewers', viewerUid, 'viewerCandidates'), ev.candidate.toJSON ? ev.candidate.toJSON() : { ...ev.candidate }).catch(() => {});
+        }
+    };
+
+    if (viewerDocPath && typeof onSnapshot === 'function') {
+        liveViewerSignalingUnsub = onSnapshot(viewerDocPath, async (snap) => {
+            if (!snap || !snap.exists()) return;
+            const data = snap.data() || {};
+            if (data.offer && !pc.__offerAnswered) {
+                pc.__offerAnswered = true;
+                try {
+                    await pc.setRemoteDescription(data.offer);
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    if (typeof setDoc === 'function') {
+                        await setDoc(viewerDocPath, {
+                            answer: { type: answer.type, sdp: answer.sdp },
+                            status: 'connected'
+                        }, { merge: true });
+                    }
+                } catch (_) {}
+            }
+        });
+    }
+
+    if (typeof collection === 'function' && typeof onSnapshot === 'function' && typeof db !== 'undefined') {
+        liveViewerCandidatesUnsub = onSnapshot(collection(db, 'lives', liveId, 'viewers', viewerUid, 'hostCandidates'), (cSnap) => {
+            cSnap?.docs?.forEach(cDoc => {
+                const cData = cDoc.data();
+                if (cData && typeof pc.addIceCandidate === 'function') {
+                    pc.addIceCandidate(cData).catch(() => {});
+                }
+            });
+        });
+    }
+
+    return pc;
+}
+
+export async function connectPkHostsWebRTC(pkMatchId, isInitiator = false) {
+    if (!pkMatchId || typeof RTCPeerConnection !== 'function') {
+        return { matchId: pkMatchId || null, signalingPrepared: true, hasWebRTC: false };
+    }
+    cleanupLivePkWebRTC();
+    const signalDoc = (typeof doc === 'function' && typeof db !== 'undefined')
+        ? doc(db, 'lives', pkMatchId, 'pk_signaling', 'match')
+        : null;
+
+    const pc = new RTCPeerConnection(rtcServers);
+    livePkPeerConnection = pc;
+
+    if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
+        liveMediaStream.getTracks().forEach(t => {
+            try { pc.addTrack(t, liveMediaStream); } catch (_) {}
+        });
+    }
+
+    pc.ontrack = (ev) => {
+        const remoteStream = ev.streams && ev.streams[0];
+        if (!remoteStream) return;
+        liveChallengerStream = remoteStream;
+        const p2Video = document.getElementById('live-challenger-video');
+        const p2Ph = document.getElementById('live-p2-placeholder');
+        if (p2Video) {
+            try {
+                p2Video.muted = false;
+                p2Video.srcObject = remoteStream;
+                if (typeof p2Video.play === 'function') Promise.resolve(p2Video.play()).catch(() => {});
+            } catch (_) {}
+        }
+        if (p2Ph) p2Ph.style.display = 'none';
+    };
+
+    if (signalDoc && isInitiator) {
+        try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            if (typeof setDoc === 'function') {
+                await setDoc(signalDoc, {
+                    initiatorUid: currentUser?.uid || '',
+                    offer: { type: offer.type, sdp: offer.sdp },
+                    updatedAt: Date.now()
+                }, { merge: true }).catch(() => {});
+            }
+        } catch (_) {}
+    }
+
+    if (signalDoc && typeof onSnapshot === 'function') {
+        livePkSignalingUnsub = onSnapshot(signalDoc, async (snap) => {
+            if (!snap || !snap.exists()) return;
+            const data = snap.data() || {};
+            if (!isInitiator && data.offer && !pc.__pkAnswered) {
+                pc.__pkAnswered = true;
+                try {
+                    await pc.setRemoteDescription(data.offer);
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    if (typeof setDoc === 'function') {
+                        await setDoc(signalDoc, {
+                            responderUid: currentUser?.uid || '',
+                            answer: { type: answer.type, sdp: answer.sdp },
+                            updatedAt: Date.now()
+                        }, { merge: true }).catch(() => {});
+                    }
+                } catch (_) {}
+            } else if (isInitiator && data.answer && !pc.__pkAnswerApplied) {
+                pc.__pkAnswerApplied = true;
+                try {
+                    await pc.setRemoteDescription(data.answer);
+                } catch (_) {}
+            }
+        });
+    }
+
+    return pc;
+}
+
+export function toggleLivePkTargetsPanel(forceOpen = null) {
+    const panel = document.getElementById('live-pk-targets-panel');
+    const list = document.getElementById('live-pk-targets-list');
+    if (!panel || !list) return [];
+
+    const opponents = getAvailablePkOpponents();
+    const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : (panel.style.display === 'none' || !panel.style.display);
+    if (!shouldOpen || opponents.length === 0) {
+        panel.style.display = 'none';
+        if (opponents.length === 0) {
+            showToast('Live Única Ativa', 'Não há outro criador fazendo live agora para solicitar PK.', 'blue');
+        }
+        return opponents;
+    }
+
+    const esc = (val) => (typeof escapeHTML === 'function' ? escapeHTML(String(val || '')) : String(val || ''));
+    list.innerHTML = opponents.map(opp => {
+        const oppHandle = esc(opp.hostUsername || opp.hostName || '@Criador');
+        const oppTitle = esc(opp.title || 'Live ao vivo');
+        return `
+            <div class="vortex-live-pk-target-row">
+                <div class="vortex-live-pk-target-info">
+                    <strong>${oppHandle}</strong>
+                    <span>${oppTitle}</span>
+                </div>
+                <button type="button" class="vortex-live-pk-accept-btn" data-pk-target-live="${esc(opp.id)}">Solicitar PK ⚔️</button>
+            </div>
+        `;
+    }).join('');
+
+    list.querySelectorAll('[data-pk-target-live]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset?.pkTargetLive;
+            if (targetId) requestLivePkBattle(targetId);
+        });
+    });
+
+    panel.style.display = 'flex';
+    return opponents;
+}
+
+export async function requestLivePkBattle(targetLiveId) {
+    if (!currentUser || !activeLiveSession || activeLiveSession.status !== 'live' || activeLiveSession.hostUid !== currentUser.uid) {
+        showToast('Inicie sua Live primeiro', 'Você precisa estar fazendo uma live ao vivo para solicitar PK.', 'orange');
+        return { ok: false, reason: 'not_live' };
+    }
+
+    const opponents = getAvailablePkOpponents();
+    const targetRoom = opponents.find(o => o.id === targetLiveId) || (targetLiveId ? cachedActiveLives.find(o => o && o.id === targetLiveId && o.status === 'live' && o.hostUid !== currentUser.uid) : opponents[0]);
+
+    if (!targetRoom) {
+        showToast('Nenhum criador disponível', 'Só é possível solicitar PK quando houver duas pessoas fazendo live na plataforma.', 'orange');
+        return { ok: false, reason: 'no_opponent_live' };
+    }
+
+    const myHandle = activeLiveSession.hostUsername
+        || currentProfile?.username
+        || `@${String(currentProfile?.name || 'CriadorVIP').replace(/\s+/g, '_')}`;
+    const safeMyHandle = myHandle.startsWith('@') ? myHandle : `@${myHandle}`;
+
+    const invite = {
+        id: `pk_inv_${Date.now()}`,
+        fromLiveId: activeLiveSession.id,
+        fromHostUid: currentUser.uid,
+        fromHostName: activeLiveSession.hostName || currentProfile?.name || 'Criador VORTEX',
+        fromHostUsername: safeMyHandle,
+        toLiveId: targetRoom.id,
+        toHostUid: targetRoom.hostUid,
+        toHostUsername: targetRoom.hostUsername || targetRoom.hostName || '@Criador',
+        status: 'pending',
+        createdAt: Date.now()
+    };
+
+    activeLiveSession.pkStatus = 'pending';
+    activeLiveSession.pkTargetLiveId = targetRoom.id;
+    activeLiveSession.pkTargetUsername = invite.toHostUsername;
+
+    const panel = document.getElementById('live-pk-targets-panel');
+    if (panel) panel.style.display = 'none';
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await setDoc(doc(db, 'lives', targetRoom.id), {
+            pkInvite: invite
+        }, { merge: true }).catch(() => {});
+        await setDoc(doc(db, 'lives', activeLiveSession.id), {
+            pkStatus: 'pending',
+            pkTargetLiveId: targetRoom.id,
+            pkTargetUsername: invite.toHostUsername
+        }, { merge: true }).catch(() => {});
+    }
+
+    updateLiveControlButtonsUI();
+    appendLiveChatItemToDOM({
+        sender: 'SISTEMA',
+        text: `Convite de Batalha PK enviado para ${invite.toHostUsername}. Aguardando resposta...`,
+        isSystem: true
+    });
+    showToast('Convite de PK Enviado ⚔️', `Aguardando ${invite.toHostUsername} aceitar ou recusar.`, 'blue');
+    return { ok: true, invite };
+}
+
+export async function acceptLivePkInvite(inviteOverride = null) {
+    if (!currentUser || !activeLiveSession || activeLiveSession.status !== 'live') {
+        return { ok: false, reason: 'not_live' };
+    }
+    const invite = inviteOverride || activeLiveSession.pkInvite;
+    if (!invite || !invite.fromLiveId || invite.status === 'accepted') {
+        return { ok: false, reason: 'no_pending_invite' };
+    }
+
+    const now = Date.now();
+    const myLiveId = (invite.toLiveId && activeLiveSession.id === invite.fromLiveId) ? invite.toLiveId : activeLiveSession.id;
+    const fromLiveId = invite.fromLiveId;
+    const pkMatchId = [myLiveId, fromLiveId].sort().join('__pk__');
+    const myHandle = (myLiveId === invite.toLiveId ? invite.toHostUsername : null) || activeLiveSession.hostUsername || currentProfile?.username || '@CriadorVIP';
+    const partnerHandle = invite.fromHostUsername || invite.fromHostName || '@CriadorPK';
+    const recipientUid = (invite.toLiveId === myLiveId && invite.toHostUid) ? invite.toHostUid : currentUser.uid;
+    const recipientHandle = (invite.toLiveId === myLiveId && invite.toHostUsername) ? invite.toHostUsername : myHandle;
+
+    activeLiveSession.mode = 'pk';
+    activeLiveSession.pkStatus = 'active';
+    activeLiveSession.pkMatchId = pkMatchId;
+    activeLiveSession.pkPartnerLiveId = activeLiveSession.id === fromLiveId ? myLiveId : fromLiveId;
+    activeLiveSession.pkPartnerUid = activeLiveSession.id === fromLiveId ? recipientUid : (invite.fromHostUid || null);
+    activeLiveSession.pkPartnerUsername = activeLiveSession.id === fromLiveId ? recipientHandle : partnerHandle;
+    activeLiveSession.challengerUid = activeLiveSession.pkPartnerUid;
+    activeLiveSession.challengerName = activeLiveSession.pkPartnerUsername;
+    activeLiveSession.pkPointsP1 = 50;
+    activeLiveSession.pkPointsP2 = 50;
+    activeLiveSession.pkInvite = { ...invite, status: 'accepted', respondedAt: now };
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await setDoc(doc(db, 'lives', myLiveId), {
+            mode: 'pk',
+            pkStatus: 'active',
+            pkMatchId,
+            pkPartnerLiveId: fromLiveId,
+            pkPartnerUid: invite.fromHostUid || null,
+            pkPartnerUsername: partnerHandle,
+            challengerUid: invite.fromHostUid || null,
+            challengerName: partnerHandle,
+            pkPointsP1: 50,
+            pkPointsP2: 50,
+            pkStartedAt: now,
+            pkInvite: { ...invite, status: 'accepted', respondedAt: now }
+        }, { merge: true }).catch(() => {});
+
+        await setDoc(doc(db, 'lives', fromLiveId), {
+            mode: 'pk',
+            pkStatus: 'active',
+            pkMatchId,
+            pkPartnerLiveId: myLiveId,
+            pkPartnerUid: recipientUid,
+            pkPartnerUsername: recipientHandle,
+            challengerUid: recipientUid,
+            challengerName: recipientHandle,
+            pkPointsP1: 50,
+            pkPointsP2: 50,
+            pkStartedAt: now
+        }, { merge: true }).catch(() => {});
+    }
+
+    setVortexLiveMode('pk');
+    updateLivePlayerIdentityUI();
+    startLivePkTimer();
+    await connectPkHostsWebRTC(pkMatchId, false);
+    appendLiveChatItemToDOM({
+        sender: 'SISTEMA',
+        text: `Batalha PK iniciada entre ${myHandle} e ${partnerHandle}! ⚔️`,
+        isSystem: true
+    });
+    showToast('PK Aceito! ⚔️', `Batalha ao vivo contra ${partnerHandle} iniciada!`, 'green');
+    return { ok: true, mode: 'pk', pkMatchId };
+}
+
+export async function rejectLivePkInvite(inviteOverride = null) {
+    if (!activeLiveSession) return { ok: false, reason: 'no_session' };
+    const invite = inviteOverride || activeLiveSession.pkInvite;
+    const now = Date.now();
+    const myLiveId = (invite?.toLiveId && activeLiveSession.id === invite.fromLiveId) ? invite.toLiveId : activeLiveSession.id;
+    const myHandle = (invite?.toLiveId === myLiveId && invite?.toHostUsername) ? invite.toHostUsername : (activeLiveSession.hostUsername || currentProfile?.username || '@CriadorVIP');
+
+    activeLiveSession.mode = 'solo';
+    activeLiveSession.pkStatus = 'none';
+    activeLiveSession.pkInvite = null;
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        if (myLiveId) {
+            await setDoc(doc(db, 'lives', myLiveId), {
+                mode: 'solo',
+                pkStatus: 'none',
+                pkInvite: invite ? { ...invite, status: 'rejected', respondedAt: now } : null
+            }, { merge: true }).catch(() => {});
+        }
+        if (invite?.fromLiveId) {
+            await setDoc(doc(db, 'lives', invite.fromLiveId), {
+                mode: 'solo',
+                pkStatus: 'none',
+                pkLastResponse: {
+                    status: 'rejected',
+                    byUsername: myHandle,
+                    at: now
+                }
+            }, { merge: true }).catch(() => {});
+        }
+    }
+
+    setVortexLiveMode('solo');
+    updateLivePlayerIdentityUI();
+    showToast('PK Recusado', 'Você recusou o convite de PK. Sua live continua normal.', 'blue');
+    return { ok: true, mode: 'solo', pkStatus: 'none', rejected: true };
+}
+
+export async function endLivePkBattle() {
+    if (!activeLiveSession) return false;
+    const myLiveId = activeLiveSession.id;
+    const partnerLiveId = activeLiveSession.pkPartnerLiveId;
+
+    stopLivePkTimer();
+    cleanupLivePkWebRTC();
+
+    activeLiveSession.mode = 'solo';
+    activeLiveSession.pkStatus = 'none';
+    activeLiveSession.pkMatchId = null;
+    activeLiveSession.pkPartnerLiveId = null;
+    activeLiveSession.pkPartnerUid = null;
+    activeLiveSession.pkPartnerUsername = null;
+    activeLiveSession.challengerUid = null;
+    activeLiveSession.challengerName = null;
+    activeLiveSession.pkInvite = null;
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        const clearPatch = {
+            mode: 'solo',
+            pkStatus: 'none',
+            pkMatchId: null,
+            pkPartnerLiveId: null,
+            pkPartnerUid: null,
+            pkPartnerUsername: null,
+            challengerUid: null,
+            challengerName: null,
+            pkInvite: null
+        };
+        if (myLiveId) await setDoc(doc(db, 'lives', myLiveId), clearPatch, { merge: true }).catch(() => {});
+        if (partnerLiveId) await setDoc(doc(db, 'lives', partnerLiveId), clearPatch, { merge: true }).catch(() => {});
+    }
+
+    setVortexLiveMode('solo');
+    updateLivePlayerIdentityUI();
+    appendLiveChatItemToDOM({
+        sender: 'SISTEMA',
+        text: 'Batalha PK encerrada. A live voltou ao formato individual normal.',
+        isSystem: true
+    });
+    return true;
+}
+
+function attachLiveHostSessionListener(liveId) {
+    if (typeof liveSessionUnsubscribe === 'function') {
+        try { liveSessionUnsubscribe(); } catch (_) {}
+        liveSessionUnsubscribe = null;
+    }
+    if (!liveId || typeof onSnapshot !== 'function' || typeof doc === 'function' === false || typeof db === 'undefined') return;
+    try {
+        liveSessionUnsubscribe = onSnapshot(doc(db, 'lives', liveId), (snap) => {
+            if (!snap || !snap.exists()) return;
+            const data = snap.data() || {};
+            if (!activeLiveSession || activeLiveSession.id !== liveId) return;
+
+            const prevPkStatus = activeLiveSession.pkStatus;
+            activeLiveSession = { ...activeLiveSession, ...data };
+
+            if (data.pkLastResponse?.status === 'rejected' && Number(data.pkLastResponse.at || 0) > lastHandledPkRejectionAt) {
+                lastHandledPkRejectionAt = Number(data.pkLastResponse.at || Date.now());
+                showToast('PK Recusado', `${data.pkLastResponse.byUsername || 'O criador'} recusou o PK — sua live continua normal.`, 'blue');
+                setVortexLiveMode('solo');
+            }
+
+            if (data.pkStatus === 'active' && prevPkStatus !== 'active' && data.pkMatchId) {
+                setVortexLiveMode('pk');
+                startLivePkTimer();
+                if (!livePkPeerConnection) {
+                    connectPkHostsWebRTC(data.pkMatchId, true);
+                }
+            } else if (data.pkStatus !== 'active' && currentLiveMode === 'pk') {
+                stopLivePkTimer();
+                cleanupLivePkWebRTC();
+                setVortexLiveMode('solo');
+            }
+
+            updateLivePlayerIdentityUI();
+            updateLiveEnergyUI();
+            updateLiveControlButtonsUI();
+        });
+    } catch (_) {}
+}
+
+function attachLiveMessagesListener(liveId) {
+    if (typeof liveMessagesUnsubscribe === 'function') {
+        try { liveMessagesUnsubscribe(); } catch (_) {}
+        liveMessagesUnsubscribe = null;
+    }
+    if (!liveId || typeof onSnapshot !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') return;
+    try {
+        liveMessagesUnsubscribe = onSnapshot(collection(db, 'lives', liveId, 'messages'), (snap) => {
+            if (!snap || !Array.isArray(snap.docs)) return;
+            const box = document.getElementById('live-chat-messages');
+            if (!box) return;
+            const msgs = snap.docs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
+                .slice(-60);
+            if (msgs.length === 0) return;
+            box.innerHTML = '';
+            msgs.forEach(m => {
+                appendLiveChatItemToDOM({
+                    sender: m.senderName || 'Espectador',
+                    text: m.text || '',
+                    isSystem: Boolean(m.isSystem),
+                    isGift: Boolean(m.isGift),
+                    isPremium: Boolean(m.isPremium),
+                    isVerified: Boolean(m.isVerified)
+                });
+            });
+        });
+    } catch (_) {}
+}
+
+export function renderActiveLivesList(lives = cachedActiveLives) {
+    const listEl = document.getElementById('live-active-rooms-list');
+    const activeRooms = Array.isArray(lives) ? lives.filter(l => l && l.status === 'live') : [];
+    if (Array.isArray(lives) && lives !== cachedActiveLives) {
+        cachedActiveLives = activeRooms;
+    }
+
+    renderLivesDirectoryGrid(activeRooms);
+    updateLivePkAvailabilityUI();
+    syncPromotedLiveCardInFeed(activeRooms);
+    if (!listEl) return activeRooms;
+
+    if (activeRooms.length === 0) {
+        listEl.innerHTML = '<span class="vortex-live-rooms-empty">Nenhuma live externa ativa no momento. Clique em "Iniciar Live" para começar!</span>';
+        return activeRooms;
+    }
+
+    listEl.innerHTML = activeRooms.map(room => {
+        const title = typeof escapeHTML === 'function' ? escapeHTML(String(room.title || 'Live VORTEX')) : String(room.title || 'Live VORTEX');
+        const host = typeof escapeHTML === 'function' ? escapeHTML(String(room.hostUsername || room.hostName || '@Criador')) : String(room.hostUsername || '@Criador');
+        return `<button type="button" class="vortex-live-room-chip" data-live-room-id="${room.id}">🔴 ${host} • ${title} (${Math.max(1, Number(room.viewersCount || 1))})</button>`;
+    }).join('');
+
+    listEl.querySelectorAll('.vortex-live-room-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const roomId = btn.dataset.liveRoomId;
+            if (roomId) joinVortexLiveRoom(roomId);
+        });
+    });
+
+    return activeRooms;
+}
+
+export function listenToActiveLives() {
+    if (typeof liveRoomsUnsubscribe === 'function') return liveRoomsUnsubscribe;
+    if (typeof onSnapshot !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') return null;
+    try {
+        liveRoomsUnsubscribe = onSnapshot(collection(db, 'lives'), (snap) => {
+            if (!snap || !Array.isArray(snap.docs)) return;
+            cachedActiveLives = snap.docs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .filter(l => l && l.status === 'live')
+                .sort((a, b) => Number(b.startedAt || 0) - Number(a.startedAt || 0));
+            renderActiveLivesList(cachedActiveLives);
+        }, () => {});
+    } catch (_) {}
+    return liveRoomsUnsubscribe;
+}
+
+export function stopLiveReachPromotionRotation() {
+    if (liveReachRotationTimer) {
+        clearTimeout(liveReachRotationTimer);
+        liveReachRotationTimer = null;
+    }
+}
+
+export function cleanupFeedPromotedLivePreview() {
+    if (feedPromotedLiveExpireTimeout) {
+        clearTimeout(feedPromotedLiveExpireTimeout);
+        feedPromotedLiveExpireTimeout = null;
+    }
+    if (feedPromotedLiveClockInterval) {
+        clearInterval(feedPromotedLiveClockInterval);
+        feedPromotedLiveClockInterval = null;
+    }
+    if (typeof feedPromotedLiveSignalUnsub === 'function') {
+        try { feedPromotedLiveSignalUnsub(); } catch (_) {}
+        feedPromotedLiveSignalUnsub = null;
+    }
+    if (typeof feedPromotedLiveCandsUnsub === 'function') {
+        try { feedPromotedLiveCandsUnsub(); } catch (_) {}
+        feedPromotedLiveCandsUnsub = null;
+    }
+    if (feedPromotedLivePeerConnection) {
+        try { feedPromotedLivePeerConnection.close(); } catch (_) {}
+        feedPromotedLivePeerConnection = null;
+    }
+    activePromotedLiveCardId = null;
+}
+
+export async function collectLoggedInReachTargets(hostUid, hostEmail = '', options = {}) {
+    let rawUsers = Array.isArray(options.users) ? options.users : null;
+    if (!rawUsers && typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+        try {
+            const snap = await getDocs(collection(db, 'users'));
+            rawUsers = snap?.docs?.map(d => ({ uid: d.id, ...(d.data() || {}) })) || [];
+        } catch (_) {
+            rawUsers = [];
+        }
+    }
+    if (!Array.isArray(rawUsers)) return [];
+
+    const normalizedHostEmail = String(hostEmail || '').trim().toLowerCase();
+    const seenEmails = new Set();
+    const targets = [];
+
+    for (const u of rawUsers) {
+        if (!u || u.deleted || u.isDeleted) continue;
+        if (u.online !== true) continue;
+        const uid = String(u.uid || u.id || '').trim();
+        if (!uid || (hostUid && uid === String(hostUid))) continue;
+        const email = String(u.email || '').trim().toLowerCase();
+        if (!email || !email.includes('@')) continue;
+        if (normalizedHostEmail && email === normalizedHostEmail) continue;
+        if (seenEmails.has(email)) continue;
+        seenEmails.add(email);
+        targets.push({
+            uid,
+            email,
+            name: String(u.name || u.username || email.split('@')[0] || 'Usuário VORTEX').trim()
+        });
+    }
+
+    targets.sort((a, b) => a.email.localeCompare(b.email));
+    return targets;
+}
+
+export async function startLiveReachPromotionRotation(liveId, options = {}) {
+    stopLiveReachPromotionRotation();
+    if (!liveId) return null;
+    const targetLive = (activeLiveSession && activeLiveSession.id === liveId)
+        ? activeLiveSession
+        : cachedActiveLives.find(l => l && l.id === liveId);
+    if (!targetLive || targetLive.status !== 'live') return null;
+    if (!options.force && !hasActiveProReachBoost(currentProfile)) return null;
+
+    const durationMs = Math.max(1000, Number(options.durationMs || LIVE_FEED_PROMOTION_WINDOW_MS));
+    const hostEmail = currentUser?.email || currentProfile?.email || targetLive.hostEmail || '';
+    const queue = await collectLoggedInReachTargets(targetLive.hostUid, hostEmail, options);
+    const now = Number(options.now || Date.now());
+
+    const reachPromotion = {
+        enabled: true,
+        durationPerAccountMs: durationMs,
+        queue,
+        currentIndex: 0,
+        currentTargetUid: queue[0]?.uid || null,
+        currentTargetEmail: queue[0]?.email || null,
+        currentTurnStartedAt: now,
+        currentTurnExpiresAt: queue[0] ? (now + durationMs) : now,
+        servedEmails: queue[0] ? [queue[0].email] : [],
+        status: queue.length > 0 ? 'active' : 'waiting_accounts',
+        updatedAt: now
+    };
+
+    targetLive.reachPromotion = reachPromotion;
+    if (activeLiveSession && activeLiveSession.id === liveId) {
+        activeLiveSession.reachPromotion = reachPromotion;
+    }
+    cachedActiveLives = cachedActiveLives.map(l => (l && l.id === liveId ? { ...l, reachPromotion } : l));
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await setDoc(doc(db, 'lives', liveId), { reachPromotion }, { merge: true }).catch(() => {});
+    }
+
+    if (queue.length > 0 && options.scheduleTimer !== false) {
+        liveReachRotationTimer = setTimeout(() => {
+            advanceLiveReachPromotionTurn(liveId);
+        }, durationMs);
+        if (liveReachRotationTimer && typeof liveReachRotationTimer.unref === 'function') {
+            liveReachRotationTimer.unref();
+        }
+    }
+
+    syncPromotedLiveCardInFeed(cachedActiveLives);
+    return reachPromotion;
+}
+
+export async function advanceLiveReachPromotionTurn(liveId = activeLiveSession?.id, options = {}) {
+    stopLiveReachPromotionRotation();
+    if (!liveId) return null;
+
+    let liveDoc = (activeLiveSession && activeLiveSession.id === liveId)
+        ? activeLiveSession
+        : cachedActiveLives.find(l => l && l.id === liveId) || null;
+    if (!liveDoc && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const snap = await getDoc(doc(db, 'lives', liveId));
+            if (snap && snap.exists()) liveDoc = { id: snap.id, ...snap.data() };
+        } catch (_) {}
+    }
+
+    if (!liveDoc || liveDoc.status !== 'live' || !liveDoc.reachPromotion?.enabled) {
+        return null;
+    }
+
+    const promo = liveDoc.reachPromotion;
+    const durationMs = Math.max(1000, Number(options.durationMs || promo.durationPerAccountMs || LIVE_FEED_PROMOTION_WINDOW_MS));
+    const queue = Array.isArray(promo.queue) ? promo.queue : [];
+    const servedSet = new Set(Array.isArray(promo.servedEmails) ? promo.servedEmails : []);
+    const nextIndex = Number(promo.currentIndex ?? 0) + 1;
+    let nextTarget = queue[nextIndex] || null;
+    let resolvedIndex = nextIndex;
+
+    if (!nextTarget && options.refreshUsers) {
+        const freshTargets = await collectLoggedInReachTargets(liveDoc.hostUid, liveDoc.hostEmail || '', options);
+        nextTarget = freshTargets.find(t => !servedSet.has(t.email)) || null;
+        if (nextTarget) {
+            queue.push(nextTarget);
+            resolvedIndex = queue.length - 1;
+        }
+    }
+
+    const now = Number(options.now || Date.now());
+    let updatedPromo;
+    if (nextTarget) {
+        servedSet.add(nextTarget.email);
+        updatedPromo = {
+            ...promo,
+            queue,
+            currentIndex: resolvedIndex,
+            currentTargetUid: nextTarget.uid,
+            currentTargetEmail: nextTarget.email,
+            currentTurnStartedAt: now,
+            currentTurnExpiresAt: now + durationMs,
+            servedEmails: Array.from(servedSet),
+            status: 'active',
+            updatedAt: now
+        };
+    } else {
+        updatedPromo = {
+            ...promo,
+            queue,
+            currentTargetUid: null,
+            currentTargetEmail: null,
+            currentTurnExpiresAt: now,
+            servedEmails: Array.from(servedSet),
+            status: 'completed',
+            updatedAt: now
+        };
+    }
+
+    liveDoc.reachPromotion = updatedPromo;
+    if (activeLiveSession && activeLiveSession.id === liveId) {
+        activeLiveSession.reachPromotion = updatedPromo;
+    }
+    cachedActiveLives = cachedActiveLives.map(l => (l && l.id === liveId ? { ...l, reachPromotion: updatedPromo } : l));
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await setDoc(doc(db, 'lives', liveId), { reachPromotion: updatedPromo }, { merge: true }).catch(() => {});
+    }
+
+    if (nextTarget && options.scheduleTimer !== false) {
+        liveReachRotationTimer = setTimeout(() => {
+            advanceLiveReachPromotionTurn(liveId);
+        }, durationMs);
+        if (liveReachRotationTimer && typeof liveReachRotationTimer.unref === 'function') {
+            liveReachRotationTimer.unref();
+        }
+    }
+
+    syncPromotedLiveCardInFeed(cachedActiveLives, { now });
+    return updatedPromo;
+}
+
+export function isPromotedLiveVisibleForUser(liveDoc, user = currentUser, profile = currentProfile, now = Date.now()) {
+    if (!liveDoc || liveDoc.status !== 'live') return false;
+    const promo = liveDoc.reachPromotion;
+    if (!promo || !promo.enabled || promo.status !== 'active') return false;
+    const myUid = String(user?.uid || '').trim();
+    if (!myUid) return false;
+    if (liveDoc.hostUid && myUid === String(liveDoc.hostUid)) return false;
+
+    const startedAt = Number(promo.currentTurnStartedAt || 0);
+    const expiresAt = Number(promo.currentTurnExpiresAt || 0);
+    if (!expiresAt || now < startedAt || now >= expiresAt) return false;
+
+    const myEmail = String(user?.email || profile?.email || '').trim().toLowerCase();
+    const targetEmail = String(promo.currentTargetEmail || '').trim().toLowerCase();
+    const targetUid = String(promo.currentTargetUid || '').trim();
+
+    if (targetEmail && myEmail) {
+        return targetEmail === myEmail;
+    }
+    return Boolean(targetUid && myUid === targetUid);
+}
+
+export async function connectFeedPreviewToLiveWebRTC(liveId, videoEl) {
+    if (!liveId || !currentUser?.uid) return null;
+    const previewViewerId = `${currentUser.uid}_feedpreview`;
+    const viewerDocPath = (typeof doc === 'function' && typeof db !== 'undefined')
+        ? doc(db, 'lives', liveId, 'viewers', previewViewerId)
+        : null;
+
+    if (viewerDocPath && typeof setDoc === 'function') {
+        await setDoc(viewerDocPath, {
+            viewerUid: previewViewerId,
+            baseUid: currentUser.uid,
+            viewerEmail: currentUser.email || currentProfile?.email || '',
+            isFeedPreview: true,
+            status: 'requesting',
+            joinedAt: Date.now()
+        }, { merge: true }).catch(() => {});
+    }
+
+    if (typeof RTCPeerConnection !== 'function') {
+        return { signalingRequested: true, hasWebRTC: false, previewViewerId };
+    }
+
+    if (feedPromotedLivePeerConnection) {
+        try { feedPromotedLivePeerConnection.close(); } catch (_) {}
+    }
+    const pc = new RTCPeerConnection(rtcServers);
+    feedPromotedLivePeerConnection = pc;
+
+    pc.ontrack = (ev) => {
+        const remoteStream = ev.streams && ev.streams[0];
+        if (!remoteStream) return;
+        const targetVideo = videoEl || document.getElementById('feed-promoted-live-video');
+        if (targetVideo) {
+            try {
+                targetVideo.muted = true;
+                targetVideo.srcObject = remoteStream;
+                if (typeof targetVideo.play === 'function') Promise.resolve(targetVideo.play()).catch(() => {});
+            } catch (_) {}
+        }
+    };
+
+    pc.onicecandidate = (ev) => {
+        if (ev.candidate && typeof addDoc === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+            addDoc(collection(db, 'lives', liveId, 'viewers', previewViewerId, 'viewerCandidates'), ev.candidate.toJSON ? ev.candidate.toJSON() : { ...ev.candidate }).catch(() => {});
+        }
+    };
+
+    if (viewerDocPath && typeof onSnapshot === 'function') {
+        feedPromotedLiveSignalUnsub = onSnapshot(viewerDocPath, async (snap) => {
+            if (!snap || !snap.exists()) return;
+            const data = snap.data() || {};
+            if (data.offer && !pc.__previewAnswered) {
+                pc.__previewAnswered = true;
+                try {
+                    await pc.setRemoteDescription(data.offer);
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    if (typeof setDoc === 'function') {
+                        await setDoc(viewerDocPath, {
+                            answer: { type: answer.type, sdp: answer.sdp },
+                            status: 'connected'
+                        }, { merge: true });
+                    }
+                } catch (_) {}
+            }
+        });
+    }
+
+    if (typeof collection === 'function' && typeof onSnapshot === 'function' && typeof db !== 'undefined') {
+        feedPromotedLiveCandsUnsub = onSnapshot(collection(db, 'lives', liveId, 'viewers', previewViewerId, 'hostCandidates'), (cSnap) => {
+            cSnap?.docs?.forEach(cDoc => {
+                const cData = cDoc.data();
+                if (cData && typeof pc.addIceCandidate === 'function') {
+                    pc.addIceCandidate(cData).catch(() => {});
+                }
+            });
+        });
+    }
+
+    return pc;
+}
+
+export async function openPromotedLiveFromFeed(liveId) {
+    if (!liveId) return null;
+    cleanupFeedPromotedLivePreview();
+    if (typeof closeFeedOverlay === 'function') closeFeedOverlay();
+    openVortexLiveScreen();
+    return await joinVortexLiveRoom(liveId);
+}
+
+export function removePromotedLiveCardFromFeed() {
+    cleanupFeedPromotedLivePreview();
+    const feedList = document.getElementById('feed-list');
+    const byId = document.getElementById('feed-promoted-live-card');
+    if (byId && typeof byId.remove === 'function') byId.remove();
+    if (feedList && Array.isArray(feedList.children)) {
+        const idx = feedList.children.findIndex(c => c && (c.id === 'feed-promoted-live-card' || String(c.className || '').includes('feed-promoted-live-card')));
+        if (idx !== -1) feedList.children.splice(idx, 1);
+    }
+    if (feedList?.dataset) delete feedList.dataset.promotedLiveId;
+    return true;
+}
+
+export function syncPromotedLiveCardInFeed(lives = cachedActiveLives, options = {}) {
+    const now = Number(options.now || Date.now());
+    const rooms = Array.isArray(lives) ? lives : cachedActiveLives;
+    const promoted = (Array.isArray(rooms) ? rooms : []).find(room => isPromotedLiveVisibleForUser(room, currentUser, currentProfile, now));
+
+    const feedList = document.getElementById('feed-list');
+    if (!promoted || !feedList) {
+        removePromotedLiveCardFromFeed();
+        return null;
+    }
+
+    const promo = promoted.reachPromotion || {};
+    const remainingMs = Math.max(0, Number(promo.currentTurnExpiresAt || 0) - now);
+    if (remainingMs <= 0) {
+        removePromotedLiveCardFromFeed();
+        return null;
+    }
+
+    const esc = (val) => (typeof escapeHTML === 'function' ? escapeHTML(String(val || '')) : String(val || ''));
+    const liveTitle = esc(promoted.title || 'Live na VORTEX VIP ⚡');
+    const hostHandle = esc(promoted.hostUsername || promoted.hostName || '@CriadorVIP');
+    const remainingSecs = Math.ceil(remainingMs / 1000);
+    const clockStr = formatLiveTimerClock(remainingSecs);
+
+    let card = (Array.isArray(feedList.children) ? feedList.children.find(c => c && c.id === 'feed-promoted-live-card') : null)
+        || document.getElementById('feed-promoted-live-card');
+    const isNewCard = !card || activePromotedLiveCardId !== promoted.id;
+
+    if (isNewCard) {
+        removePromotedLiveCardFromFeed();
+        card = document.createElement('article');
+        card.id = 'feed-promoted-live-card';
+        card.className = 'feed-card feed-promoted-live-card';
+        card.setAttribute?.('data-promoted-live-id', promoted.id);
+        if (card.dataset) card.dataset.promotedLiveId = promoted.id;
+
+        card.innerHTML = `
+            <div class="feed-promoted-live-header">
+                <div class="feed-promoted-live-host-meta">
+                    <strong>${hostHandle}</strong>
+                    <span class="feed-promoted-live-badge">Recomendado • Alcançar mais pessoas</span>
+                </div>
+                <span id="feed-promoted-live-countdown" class="feed-promoted-live-countdown">${clockStr}</span>
+            </div>
+            <h4 class="feed-promoted-live-title">${liveTitle}</h4>
+            <div id="feed-promoted-live-stage" class="feed-promoted-live-stage" role="button" tabindex="0" data-open-promoted-live="${esc(promoted.id)}" aria-label="Assistir live ao vivo ${liveTitle}">
+                <video id="feed-promoted-live-video" class="feed-promoted-live-video" autoplay playsinline muted></video>
+                <div class="feed-promoted-live-center-overlay">
+                    <span class="feed-promoted-live-wifi-icon" aria-hidden="true">🛜</span>
+                    <span class="feed-promoted-live-now-label">AO VIVO AGORA</span>
+                    <span class="feed-promoted-live-tap-hint">Toque para entrar na Live</span>
+                </div>
+            </div>
+        `;
+
+        if (typeof feedList.prepend === 'function') {
+            feedList.prepend(card);
+        } else if (Array.isArray(feedList.children)) {
+            card.parentElement = feedList;
+            feedList.children.unshift(card);
+        } else {
+            feedList.appendChild?.(card);
+        }
+        if (feedList.dataset) feedList.dataset.promotedLiveId = promoted.id;
+        activePromotedLiveCardId = promoted.id;
+
+        const openHandler = (e) => {
+            e?.preventDefault?.();
+            e?.stopPropagation?.();
+            openPromotedLiveFromFeed(promoted.id);
+        };
+        card.onclick = openHandler;
+        card.addEventListener?.('click', openHandler);
+        const stageEl = card.querySelector?.('#feed-promoted-live-stage') || document.getElementById('feed-promoted-live-stage');
+        if (stageEl) {
+            stageEl.onclick = openHandler;
+            stageEl.addEventListener?.('click', openHandler);
+        }
+
+        const previewVideo = card.querySelector?.('#feed-promoted-live-video') || document.getElementById('feed-promoted-live-video');
+        connectFeedPreviewToLiveWebRTC(promoted.id, previewVideo);
+    } else {
+        const cdEl = card.querySelector?.('#feed-promoted-live-countdown') || document.getElementById('feed-promoted-live-countdown');
+        if (cdEl) cdEl.textContent = clockStr;
+    }
+
+    if (feedPromotedLiveExpireTimeout) clearTimeout(feedPromotedLiveExpireTimeout);
+    if (options.scheduleTimer !== false) {
+        feedPromotedLiveExpireTimeout = setTimeout(() => {
+            removePromotedLiveCardFromFeed();
+        }, remainingMs);
+        if (feedPromotedLiveExpireTimeout && typeof feedPromotedLiveExpireTimeout.unref === 'function') {
+            feedPromotedLiveExpireTimeout.unref();
+        }
+    }
+
+    if (feedPromotedLiveClockInterval) clearInterval(feedPromotedLiveClockInterval);
+    if (options.scheduleTimer !== false) {
+        feedPromotedLiveClockInterval = setInterval(() => {
+            const left = Math.max(0, Number(promo.currentTurnExpiresAt || 0) - Date.now());
+            if (left <= 0) {
+                removePromotedLiveCardFromFeed();
+                return;
+            }
+            const cdEl = document.getElementById('feed-promoted-live-countdown');
+            if (cdEl) cdEl.textContent = formatLiveTimerClock(Math.ceil(left / 1000));
+        }, 1000);
+        if (feedPromotedLiveClockInterval && typeof feedPromotedLiveClockInterval.unref === 'function') {
+            feedPromotedLiveClockInterval.unref();
+        }
+    }
+
+    return {
+        visible: true,
+        liveId: promoted.id,
+        targetEmail: promo.currentTargetEmail || null,
+        remainingMs
+    };
+}
+
+export async function startVortexLive(options = {}) {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para iniciar uma Live.', 'red');
+        return null;
+    }
+    if (typeof isUserBanned === 'function' && isUserBanned(currentProfile)) {
+        showToast('Conta Suspensa', 'Sua conta está banida e não pode iniciar lives.', 'red');
+        return null;
+    }
+    if (typeof isUserRestricted === 'function' && isUserRestricted(currentProfile)) {
+        if (typeof showRestrictionActionNotice === 'function') showRestrictionActionNotice();
+        return null;
+    }
+
+    if (activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.hostUid === currentUser.uid) {
+        return activeLiveSession;
+    }
+
+    const titleInp = document.getElementById('live-title-input');
+    const liveTitle = String(options.title || titleInp?.value || 'Live na VORTEX VIP ⚡').trim().slice(0, 80) || 'Live na VORTEX VIP ⚡';
+    setVortexLiveMode('solo');
+
+    liveCameraEnabled = true;
+    liveMicEnabled = true;
+    let streamObtained = false;
+    let hasVideoTrack = false;
+    let hasAudioTrack = false;
+    try {
+        if (typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+            liveMediaStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: liveFacingMode },
+                audio: true
+            });
+            streamObtained = Boolean(liveMediaStream);
+            hasVideoTrack = Boolean(liveMediaStream?.getVideoTracks?.().length);
+            hasAudioTrack = Boolean(liveMediaStream?.getAudioTracks?.().length);
+        }
+    } catch (err) {
+        console.warn('[VORTEX LIVE] Permissão de câmera/mic não concedida:', err);
+        liveCameraEnabled = false;
+        liveMicEnabled = false;
+        showToast('Câmera/Microfone ⚠️', 'Não foi possível ativar sua webcam, mas a sala foi aberta no banco de dados.', 'orange');
+    }
+
+    const videoEl = document.getElementById('live-webcam-video');
+    const placeholderEl = document.getElementById('live-camera-placeholder');
+    if (videoEl && liveMediaStream) {
+        try { videoEl.srcObject = liveMediaStream; } catch (_) {}
+        if (typeof videoEl.play === 'function') {
+            try { Promise.resolve(videoEl.play()).catch(() => {}); } catch (_) {}
+        }
+    }
+    if (placeholderEl) {
+        placeholderEl.style.display = streamObtained ? 'none' : 'flex';
+    }
+
+    const now = Date.now();
+    const liveId = `live_${currentUser.uid}_${now}`;
+    const hostHandleRaw = currentProfile?.username || (currentProfile?.name ? `@${String(currentProfile.name).replace(/\s+/g, '_')}` : '@CriadorVIP');
+    const hostUsername = hostHandleRaw.startsWith('@') ? hostHandleRaw : `@${hostHandleRaw}`;
+
+    const liveDoc = {
+        id: liveId,
+        hostUid: currentUser.uid,
+        hostEmail: currentUser.email || currentProfile?.email || '',
+        hostName: `${currentProfile?.name || ''} ${currentProfile?.surname || ''}`.trim() || 'Criador VORTEX',
+        hostUsername,
+        isHostVip: checkIsVipUser(currentProfile),
+        mode: 'solo',
+        pkStatus: 'none',
+        pkMatchId: null,
+        pkPartnerLiveId: null,
+        pkPartnerUid: null,
+        pkPartnerUsername: null,
+        pkInvite: null,
+        title: liveTitle,
+        status: 'live',
+        cameraEnabled: liveCameraEnabled,
+        micEnabled: liveMicEnabled,
+        hasVideoTrack,
+        hasAudioTrack,
+        facingMode: liveFacingMode,
+        webrtcActive: streamObtained,
+        streamStatus: streamObtained ? 'streaming' : 'room_only',
+        mediaUpdatedAt: now,
+        pkPointsP1: 50,
+        pkPointsP2: 50,
+        likesCount: 0,
+        viewersCount: 1,
+        slowMode: false,
+        startedAt: now
+    };
+
+    activeLiveSession = { ...liveDoc, isHost: true };
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            await setDoc(doc(db, 'lives', liveId), liveDoc, { merge: true });
+        } catch (_) {}
+    }
+
+    stopLivePkTimer();
+    updateLivePlayerIdentityUI();
+    updateLiveEnergyUI();
+    updateLiveControlButtonsUI();
+    attachLiveHostSessionListener(liveId);
+    attachLiveMessagesListener(liveId);
+    attachLiveEventsListener(liveId);
+    startLiveHostWebRTCBroadcast(liveId);
+    renderActiveLivesList([liveDoc, ...cachedActiveLives.filter(l => l && l.id !== liveId)]);
+    if (hasActiveProReachBoost(currentProfile)) {
+        await startLiveReachPromotionRotation(liveId, {
+            durationMs: options.reachWindowMs,
+            users: options.reachUsers,
+            scheduleTimer: options.scheduleReachTimer
+        });
+    }
+    addLiveNotification(`${hostUsername} iniciou a live "${liveTitle}"!`, 'live');
+
+    appendLiveChatItemToDOM({
+        sender: 'Sistema',
+        text: `Live "${liveTitle}" iniciada! Transmissão única ativa com câmera e microfone no banco de dados.`,
+        isSystem: true
+    });
+
+    playSound(unlockSound);
+    showToast('Você está AO VIVO! 🔴', `Live "${liveTitle}" iniciada com câmera e microfone ativos.`, 'green');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return activeLiveSession;
+}
+
+export async function stopVortexLive() {
+    stopLivePkTimer();
+    stopLiveReachPromotionRotation();
+    const closingLive = activeLiveSession;
+    const partnerLiveId = closingLive?.pkPartnerLiveId || null;
+
+    if (partnerLiveId && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await setDoc(doc(db, 'lives', partnerLiveId), {
+            mode: 'solo',
+            pkStatus: 'none',
+            pkMatchId: null,
+            pkPartnerLiveId: null,
+            pkPartnerUid: null,
+            pkPartnerUsername: null,
+            challengerUid: null,
+            challengerName: null
+        }, { merge: true }).catch(() => {});
+    }
+
+    detachActiveLiveRoomListeners();
+
+    if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
+        try {
+            liveMediaStream.getTracks().forEach(t => {
+                if (t && typeof t.stop === 'function') t.stop();
+            });
+        } catch (_) {}
+    }
+    liveMediaStream = null;
+    liveCameraEnabled = true;
+    liveMicEnabled = true;
+
+    const videoEl = document.getElementById('live-webcam-video');
+    if (videoEl) {
+        try { videoEl.srcObject = null; } catch (_) {}
+    }
+    const placeholderEl = document.getElementById('live-camera-placeholder');
+    if (placeholderEl) placeholderEl.style.display = 'flex';
+
+    if (closingLive) {
+        closingLive.status = 'ended';
+        closingLive.pkStatus = 'none';
+        closingLive.mode = 'solo';
+        if (closingLive.id && closingLive.hostUid === currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            try {
+                await setDoc(doc(db, 'lives', closingLive.id), {
+                    status: 'ended',
+                    mode: 'solo',
+                    pkStatus: 'none',
+                    cameraEnabled: false,
+                    micEnabled: false,
+                    webrtcActive: false,
+                    streamStatus: 'ended',
+                    ...(closingLive.reachPromotion ? {
+                        reachPromotion: {
+                            ...closingLive.reachPromotion,
+                            status: 'ended',
+                            currentTargetUid: null,
+                            currentTargetEmail: null,
+                            updatedAt: Date.now()
+                        }
+                    } : {}),
+                    endedAt: Date.now()
+                }, { merge: true });
+            } catch (_) {}
+        }
+    }
+
+    cachedActiveLives = cachedActiveLives.filter(l => !closingLive || l.id !== closingLive.id);
+    activeLiveSession = null;
+    currentLiveMode = 'solo';
+    livePkSecondsLeft = VORTEX_LIVE_PK_DEFAULT_SECONDS;
+    setVortexLiveMode('solo');
+    updateLiveControlButtonsUI();
+    renderActiveLivesList(cachedActiveLives);
+    showToast('Live Encerrada', 'Sua transmissão ao vivo foi finalizada.', 'blue');
+    return true;
+}
+
+export async function joinVortexLiveRoom(liveId) {
+    if (!liveId) return null;
+    let roomData = cachedActiveLives.find(l => l && l.id === liveId) || null;
+    if (!roomData && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const snap = await getDoc(doc(db, 'lives', liveId));
+            if (snap && snap.exists()) roomData = { id: snap.id, ...snap.data() };
+        } catch (_) {}
+    }
+    if (!roomData) {
+        showToast('Live Indisponível', 'Esta transmissão já foi encerrada.', 'orange');
+        return null;
+    }
+
+    if (activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.hostUid === currentUser?.uid && activeLiveSession.id !== liveId) {
+        await stopVortexLive();
+    }
+
+    const viewersCount = Math.max(1, Number(roomData.viewersCount || 1)) + (roomData.hostUid === currentUser?.uid ? 0 : 1);
+    const isPkActive = roomData.mode === 'pk' && roomData.pkStatus === 'active';
+    activeLiveSession = {
+        ...roomData,
+        viewersCount,
+        isHost: Boolean(currentUser?.uid && roomData.hostUid === currentUser.uid)
+    };
+    setVortexLiveMode(isPkActive ? 'pk' : 'solo');
+
+    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        updateDoc(doc(db, 'lives', liveId), { viewersCount }).catch(() => {});
+    }
+
+    detachActiveLiveRoomListeners();
+    if (typeof onSnapshot === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            liveSessionUnsubscribe = onSnapshot(doc(db, 'lives', liveId), (snap) => {
+                if (!snap || !snap.exists()) return;
+                const data = snap.data() || {};
+                if (!activeLiveSession || activeLiveSession.id !== liveId) return;
+                activeLiveSession = { ...activeLiveSession, ...data };
+                const roomPkOn = data.mode === 'pk' && data.pkStatus === 'active';
+                if (roomPkOn && currentLiveMode !== 'pk') setVortexLiveMode('pk');
+                else if (!roomPkOn && currentLiveMode === 'pk') setVortexLiveMode('solo');
+                updateLivePlayerIdentityUI();
+                updateLiveEnergyUI();
+                updateLiveControlButtonsUI();
+                if (data.status === 'ended') {
+                    stopLivePkTimer();
+                    showToast('Live Encerrada', 'O anfitrião encerrou esta transmissão.', 'blue');
+                }
+            });
+        } catch (_) {}
+    }
+
+    attachLiveMessagesListener(liveId);
+    attachLiveEventsListener(liveId);
+    if (!activeLiveSession.isHost) {
+        await connectViewerToLiveWebRTC(liveId);
+    }
+    updateLivePlayerIdentityUI();
+    updateLiveEnergyUI();
+    updateLiveControlButtonsUI();
+    appendLiveChatItemToDOM({
+        sender: 'Sistema',
+        text: `Você entrou na live de ${roomData.hostUsername || roomData.hostName || 'Criador'}!`,
+        isSystem: true
+    });
+    return activeLiveSession;
+}
+
+export async function toggleLiveCamera() {
+    liveCameraEnabled = !liveCameraEnabled;
+    if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
+        liveMediaStream.getVideoTracks().forEach(t => { if (t) t.enabled = liveCameraEnabled; });
+    }
+    if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        activeLiveSession.cameraEnabled = liveCameraEnabled;
+        await updateDoc(doc(db, 'lives', activeLiveSession.id), {
+            cameraEnabled: liveCameraEnabled,
+            mediaUpdatedAt: Date.now()
+        }).catch(() => {});
+    }
+    updateLiveControlButtonsUI();
+    return liveCameraEnabled;
+}
+
+export async function toggleLiveMic() {
+    liveMicEnabled = !liveMicEnabled;
+    if (liveMediaStream && typeof liveMediaStream.getAudioTracks === 'function') {
+        liveMediaStream.getAudioTracks().forEach(t => { if (t) t.enabled = liveMicEnabled; });
+    }
+    if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        activeLiveSession.micEnabled = liveMicEnabled;
+        await updateDoc(doc(db, 'lives', activeLiveSession.id), {
+            micEnabled: liveMicEnabled,
+            mediaUpdatedAt: Date.now()
+        }).catch(() => {});
+    }
+    updateLiveControlButtonsUI();
+    return liveMicEnabled;
+}
+
+export async function flipLiveCamera() {
+    liveFacingMode = liveFacingMode === 'user' ? 'environment' : 'user';
+    if (!activeLiveSession || activeLiveSession.status !== 'live') return liveFacingMode;
+    try {
+        if (typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+            const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: liveFacingMode }, audio: liveMicEnabled });
+            const newVideoTrack = newStream.getVideoTracks?.()[0];
+            if (newVideoTrack) {
+                liveHostPeerConnections.forEach((pc) => {
+                    const sender = pc.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                    if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
+                });
+            }
+            if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
+                liveMediaStream.getTracks().forEach(t => t?.stop?.());
+            }
+            liveMediaStream = newStream;
+            const videoEl = document.getElementById('live-webcam-video');
+            if (videoEl) videoEl.srcObject = liveMediaStream;
+        }
+    } catch (_) {}
+    if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await updateDoc(doc(db, 'lives', activeLiveSession.id), {
+            facingMode: liveFacingMode,
+            mediaUpdatedAt: Date.now()
+        }).catch(() => {});
+    }
+    return liveFacingMode;
+}
+
+export async function sendLiveLike() {
+    if (!activeLiveSession) {
+        activeLiveSession = {
+            id: null,
+            status: 'offline',
+            pkPointsP1: 50,
+            pkPointsP2: 50,
+            likesCount: 0,
+            viewersCount: 1,
+            mode: currentLiveMode
+        };
+    }
+    activeLiveSession.likesCount = Math.max(0, Number(activeLiveSession.likesCount || 0)) + 1;
+    updateLiveControlButtonsUI();
+    spawnLiveFloatingSticker('❤️');
+    if (activeLiveSession.id && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        updateDoc(doc(db, 'lives', activeLiveSession.id), { likesCount: activeLiveSession.likesCount }).catch(() => {});
+        publishLiveRealtimeEvent(activeLiveSession.id, { type: 'like' });
+    }
+    return activeLiveSession.likesCount;
+}
+
+export function sendLiveGift() {
+    showToast('Em Breve 🚀', 'Os botões de Presentes 1 e 2 estarão disponíveis em breve!', 'blue');
+    return { comingSoon: true, blocked: true, message: 'Em Breve' };
+}
+
+export function triggerLiveLuxuryGift(type = 'car') {
+    const isJet = type === 'jet' || type === 'aviao';
+    showToast('Em Breve 🚀', isJet ? 'O Jato VORTEX estará disponível em breve!' : 'O Super Carro estará disponível em breve!', 'blue');
+    return { comingSoon: true, blocked: true, type: isJet ? 'jet' : 'car', message: 'Em Breve' };
+}
+
+export function triggerLiveCoinRain() {
+    showToast('Em Breve 🚀', 'A Chuva de Moedas estará disponível em breve!', 'blue');
+    return { comingSoon: true, blocked: true, message: 'Em Breve' };
+}
+
+export function insertLiveChatEmoji(emoji) {
+    const input = document.getElementById('live-chat-input');
+    if (input) {
+        const next = `${input.value || ''}${String(emoji || '')}`.slice(0, 250);
+        input.value = next;
+        input.focus?.();
+    }
+    spawnLiveFloatingSticker(emoji || '⚡');
+}
+
+export async function sendLiveChatMessage(customText = null) {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre para comentar na Live.', 'red');
+        return false;
+    }
+    if (typeof isUserBanned === 'function' && isUserBanned(currentProfile)) {
+        showToast('Conta Suspensa', 'Sua conta está banida e não pode enviar mensagens.', 'red');
+        return false;
+    }
+    if (typeof isUserRestricted === 'function' && isUserRestricted(currentProfile)) {
+        if (typeof showRestrictionActionNotice === 'function') showRestrictionActionNotice();
+        return false;
+    }
+
+    const input = document.getElementById('live-chat-input');
+    const rawText = customText !== null ? String(customText) : String(input?.value || '');
+    const text = rawText.trim().slice(0, 250);
+    if (!text) return false;
+
+    const isHost = Boolean(activeLiveSession && activeLiveSession.hostUid === currentUser.uid);
+    if (activeLiveSession?.slowMode && !isHost && (Date.now() - lastLiveChatSentAt) < 5000) {
+        showToast('Modo Lento Ativo 🐢', 'Aguarde 5 segundos entre mensagens na Live.', 'orange');
+        return false;
+    }
+
+    if (typeof checkGlobalContentSecurity === 'function') {
+        const secCheck = checkGlobalContentSecurity(text, { context: 'live_chat', uid: currentUser.uid });
+        if (!secCheck.isSafe) {
+            showToast('Segurança Global 🛡️', secCheck.violation.message, 'red');
+            return false;
+        }
+    }
+
+    lastLiveChatSentAt = Date.now();
+    const isPremium = LIVE_PREMIUM_EMOJIS.some(em => text.includes(em));
+    const senderName = currentProfile?.username || currentProfile?.name || 'Espectador';
+    const isVerified = checkIsVipUser(currentProfile);
+
+    appendLiveChatItemToDOM({
+        sender: senderName,
+        text,
+        isPremium,
+        isVerified
+    });
+
+    if (customText === null && input) {
+        input.value = '';
+    }
+
+    if (activeLiveSession?.id && typeof addDoc === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+        try {
+            await addDoc(collection(db, 'lives', activeLiveSession.id, 'messages'), {
+                senderUid: currentUser.uid,
+                senderName,
+                text,
+                isPremium,
+                isVerified,
+                createdAt: Date.now()
+            });
+        } catch (_) {}
+    }
+
+    return { ok: true, isPremium, text };
+}
+
+export async function clearLiveChat() {
+    const box = document.getElementById('live-chat-messages');
+    if (box) {
+        box.innerHTML = '';
+        appendLiveChatItemToDOM({
+            sender: 'Sistema',
+            text: 'O chat foi limpo pelo anfitrião.',
+            isSystem: true
+        });
+    }
+    return true;
+}
+
+export async function toggleLiveSlowMode() {
+    if (!activeLiveSession) {
+        activeLiveSession = { id: null, status: 'offline', slowMode: false, pkPointsP1: 50, pkPointsP2: 50, likesCount: 0, viewersCount: 1 };
+    }
+    activeLiveSession.slowMode = !Boolean(activeLiveSession.slowMode);
+    updateLiveControlButtonsUI();
+    appendLiveChatItemToDOM({
+        sender: 'Sistema',
+        text: activeLiveSession.slowMode ? 'Modo Lento ativado (5s entre mensagens) 🐢' : 'Modo Lento desativado.',
+        isSystem: true
+    });
+    if (activeLiveSession.id && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        updateDoc(doc(db, 'lives', activeLiveSession.id), { slowMode: activeLiveSession.slowMode }).catch(() => {});
+    }
+    return activeLiveSession.slowMode;
+}
+
+let currentLivesDirectoryFilter = 'all';
+let currentLivesDirectorySearch = '';
+
+export function setLivesDirectoryFilter(mode = 'all') {
+    const normalized = mode === 'pk' || mode === 'solo' ? mode : 'all';
+    currentLivesDirectoryFilter = normalized;
+    document.querySelectorAll('.lives-dir-filter-pill').forEach(btn => {
+        btn.classList?.toggle('active', btn.dataset?.liveFilter === normalized);
+    });
+    return renderLivesDirectoryGrid(cachedActiveLives);
+}
+
+export function renderLivesDirectoryGrid(lives = cachedActiveLives) {
+    const activeRooms = Array.isArray(lives) ? lives.filter(l => l && l.status === 'live') : [];
+    const pillCountEl = document.getElementById('lives-filter-count');
+    if (pillCountEl) {
+        pillCountEl.textContent = String(activeRooms.length);
+        pillCountEl.style.display = activeRooms.length > 0 ? 'inline-flex' : 'none';
+    }
+    const dirCountEl = document.getElementById('lives-directory-count-pill');
+    if (dirCountEl) {
+        dirCountEl.textContent = `${activeRooms.length} ao vivo`;
+    }
+
+    const gridEl = document.getElementById('lives-directory-grid');
+    if (!gridEl) return activeRooms;
+
+    const searchQuery = String(currentLivesDirectorySearch || document.getElementById('lives-directory-search-input')?.value || '').trim().toLowerCase();
+    const filteredRooms = activeRooms.filter(room => {
+        const roomMode = room.mode === 'pk' ? 'pk' : 'solo';
+        if (currentLivesDirectoryFilter === 'pk' && roomMode !== 'pk') return false;
+        if (currentLivesDirectoryFilter === 'solo' && roomMode !== 'solo') return false;
+        if (searchQuery) {
+            const hay = `${room.title || ''} ${room.hostUsername || ''} ${room.hostName || ''} ${room.challengerName || ''}`.toLowerCase();
+            if (!hay.includes(searchQuery)) return false;
+        }
+        return true;
+    });
+
+    if (filteredRooms.length === 0) {
+        const emptyTitle = activeRooms.length === 0 ? 'Nenhuma Live ao vivo no momento' : 'Nenhuma live encontrada para este filtro';
+        const emptySub = activeRooms.length === 0
+            ? 'Quando criadores entrarem ao vivo na VORTEX VIP, todas as transmissões aparecerão aqui!'
+            : 'Limpe a pesquisa ou mude o filtro para ver outras transmissões ativas.';
+        gridEl.innerHTML = `
+            <div class="lives-directory-empty">
+                <div class="lives-directory-empty-icon"><i data-lucide="radio"></i></div>
+                <h4>${emptyTitle}</h4>
+                <p>${emptySub}</p>
+                <button type="button" id="lives-directory-empty-start-btn" class="lives-directory-start-btn">
+                    <i data-lucide="video"></i>
+                    <span>Iniciar minha Live 🔴</span>
+                </button>
+            </div>
+        `;
+        document.getElementById('lives-directory-empty-start-btn')?.addEventListener('click', () => {
+            closeLivesDirectoryScreen({ restoreFilter: false });
+            openVortexLiveScreen();
+        });
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        return filteredRooms;
+    }
+
+    const esc = (val) => (typeof escapeHTML === 'function' ? escapeHTML(String(val || '')) : String(val || ''));
+    gridEl.innerHTML = filteredRooms.map(room => {
+        const roomId = esc(room.id);
+        const title = esc(room.title || 'Live na VORTEX VIP ⚡');
+        const hostHandle = esc(room.hostUsername || room.hostName || '@CriadorVIP');
+        const initial = esc((String(room.hostName || room.hostUsername || 'V').replace(/^@/, '').trim()[0] || 'V').toUpperCase());
+        const isSolo = room.mode !== 'pk';
+        const challenger = esc(room.pkPartnerUsername || room.challengerName || '');
+        const viewers = Math.max(1, Number(room.viewersCount || 1));
+        const likes = Math.max(0, Number(room.likesCount || 0));
+        const vipBadge = room.isHostVip ? ' <span class="lives-directory-vip-tag">VIP ✓</span>' : '';
+        return `
+            <article class="lives-directory-card" data-watch-live-id="${roomId}" tabindex="0" role="button" aria-label="Assistir ${title}">
+                <div class="lives-directory-card-cover ${isSolo ? 'is-solo' : 'is-pk'}">
+                    <div class="lives-directory-card-badges">
+                        <span class="lives-directory-live-badge"><span class="lives-pill-dot" aria-hidden="true"></span> AO VIVO</span>
+                        <span class="lives-directory-mode-badge">${isSolo ? '🎥 Ao Vivo' : '⚔️ Arena PK'}</span>
+                    </div>
+                    <span class="lives-directory-viewers-chip"><i data-lucide="eye"></i> ${viewers}</span>
+                    <div class="lives-directory-card-avatar">${initial}</div>
+                    ${(isSolo || !challenger) ? '' : `<div class="lives-directory-pk-vs">${hostHandle} <span>VS</span> ${challenger}</div>`}
+                </div>
+                <div class="lives-directory-card-body">
+                    <h4 class="lives-directory-card-title">${title}</h4>
+                    <div class="lives-directory-card-meta">
+                        <span class="lives-directory-card-host">${hostHandle}${vipBadge}</span>
+                        <span class="lives-directory-card-likes">❤️ ${likes}</span>
+                    </div>
+                    <button type="button" class="lives-directory-watch-btn" data-watch-live-id="${roomId}">
+                        <i data-lucide="play"></i>
+                        <span>Assistir Live</span>
+                    </button>
+                </div>
+            </article>
+        `;
+    }).join('');
+
+    gridEl.querySelectorAll('.lives-directory-watch-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e?.stopPropagation?.();
+            const id = btn.dataset?.watchLiveId;
+            if (id) watchLiveFromDirectory(id);
+        });
+    });
+    gridEl.querySelectorAll('.lives-directory-card').forEach(card => {
+        card.addEventListener('click', () => {
+            const id = card.dataset?.watchLiveId;
+            if (id) watchLiveFromDirectory(id);
+        });
+    });
+
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return filteredRooms;
+}
+
+export async function watchLiveFromDirectory(liveId) {
+    if (!liveId) return null;
+    closeLivesDirectoryScreen({ restoreFilter: false });
+    openVortexLiveScreen();
+    return await joinVortexLiveRoom(liveId);
+}
+
+export function openLivesDirectoryScreen() {
+    const overlay = document.getElementById('vortex-lives-directory-overlay');
+    if (!overlay) return false;
+    document.getElementById('attachment-panel')?.classList.remove('active');
+    if (typeof closeFeedOverlay === 'function') closeFeedOverlay();
+    if (typeof closeBusinessCatalogModal === 'function') closeBusinessCatalogModal();
+    listenToActiveLives();
+    renderLivesDirectoryGrid(cachedActiveLives);
+    overlay.style.display = 'flex';
+    overlay.classList.add('active');
+    overlay.setAttribute('aria-hidden', 'false');
+    playSound(clickSound);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return true;
+}
+
+export function closeLivesDirectoryScreen({ restoreFilter = true } = {}) {
+    const overlay = document.getElementById('vortex-lives-directory-overlay');
+    if (overlay) {
+        overlay.classList.remove('active');
+        overlay.style.display = 'none';
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+    if (restoreFilter) {
+        const targetFilter = previousChatFilterBeforeLives && previousChatFilterBeforeLives !== 'lives'
+            ? previousChatFilterBeforeLives
+            : 'todos';
+        currentChatFilter = targetFilter;
+        document.querySelectorAll('.filter-pill').forEach(p => {
+            p.classList.toggle('active', p.dataset?.filter === targetFilter);
+        });
+    }
+    return true;
+}
+
+export function renderLiveTrendingVideos() {
+    const grid = document.getElementById('live-trending-videos-grid');
+    if (grid) {
+        grid.innerHTML = `
+            <div id="live-videos-coming-soon" class="vortex-live-videos-coming-soon">
+                <i data-lucide="clock"></i>
+                <span class="vortex-live-soon-badge">Em Breve</span>
+                <h3>Vídeos em Alta</h3>
+                <p>Em Breve — Esta seção de vídeos em alta estará disponível em breve na VORTEX VIP.</p>
+            </div>
+        `;
+    }
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return { comingSoon: true, label: 'Em Breve', items: [] };
+}
+
+export function switchVortexLiveTab(tabName = 'inicio') {
+    const valid = ['inicio', 'videos', 'loja', 'planos'];
+    const target = valid.includes(tabName) ? tabName : 'inicio';
+    activeLiveTab = target;
+
+    document.querySelectorAll('.vortex-live-nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset?.liveTab === target);
+    });
+    valid.forEach(t => {
+        const pane = document.getElementById(`live-aba-${t}`);
+        if (pane) {
+            pane.classList.toggle('active', t === target);
+            pane.style.display = t === target ? 'flex' : 'none';
+        }
+    });
+    if (target === 'videos') {
+        renderLiveTrendingVideos();
+    }
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return target;
+}
+
+export function addLiveNotification(text, type = 'system') {
+    const list = document.getElementById('live-notif-list');
+    const badge = document.getElementById('live-notif-badge');
+    const esc = (val) => (typeof escapeHTML === 'function' ? escapeHTML(String(val || '')) : String(val || ''));
+    liveNotificationsUnread += 1;
+
+    if (badge) {
+        badge.textContent = String(liveNotificationsUnread);
+        badge.style.display = 'inline-flex';
+    }
+    if (list) {
+        const item = document.createElement('div');
+        item.className = 'vortex-live-notif-item';
+        const iconName = type === 'live' ? 'radio' : (type === 'gift' ? 'gift' : 'shield-check');
+        item.innerHTML = `
+            <div class="vortex-live-notif-icon ${esc(type)}"><i data-lucide="${iconName}"></i></div>
+            <div class="vortex-live-notif-text">
+                <p>${esc(text)}</p>
+                <span>agora mesmo</span>
+            </div>
+        `;
+        if (typeof list.prepend === 'function') list.prepend(item);
+        else list.appendChild(item);
+    }
+    return liveNotificationsUnread;
+}
+
+export function toggleLiveNotificationsDropdown() {
+    const dropdown = document.getElementById('live-notif-dropdown');
+    const badge = document.getElementById('live-notif-badge');
+    if (!dropdown) return false;
+    const isHidden = dropdown.style.display === 'none' || !dropdown.style.display;
+    dropdown.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) {
+        liveNotificationsUnread = 0;
+        if (badge) badge.style.display = 'none';
+    }
+    return isHidden;
+}
+
+export function searchInVortexLive(queryText = null) {
+    const input = document.getElementById('live-global-search-input');
+    const q = String(queryText !== null ? queryText : (input?.value || '')).trim().toLowerCase();
+    if (!q) return null;
+
+    if (q.includes('loja') || q.includes('moeda') || q.includes('coin')) {
+        return switchVortexLiveTab('loja');
+    }
+    if (q.includes('vip') || q.includes('pro') || q.includes('plano')) {
+        return switchVortexLiveTab('planos');
+    }
+    if (q.includes('video') || q.includes('vídeo')) {
+        return switchVortexLiveTab('videos');
+    }
+    switchVortexLiveTab('inicio');
+    const filtered = cachedActiveLives.filter(l => `${l.title || ''} ${l.hostUsername || ''} ${l.hostName || ''}`.toLowerCase().includes(q));
+    if (filtered.length > 0) {
+        renderActiveLivesList(filtered);
+    } else {
+        showToast('Busca VORTEX', `Buscando por: "${q}"`, 'blue');
+    }
+    return filtered;
+}
+
+function stopLivePixPolling() {
+    if (livePixPollingInterval) {
+        clearInterval(livePixPollingInterval);
+        livePixPollingInterval = null;
+    }
+}
+
+export function closeLivePixCheckoutModal() {
+    stopLivePixPolling();
+    const modal = document.getElementById('live-pix-checkout-modal');
+    if (modal) {
+        modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    activeLiveCheckoutConfig = null;
+    activeLivePixPaymentId = null;
+    return true;
+}
+
+export function openLivePixCheckoutModal(config = {}) {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para realizar compras com dinheiro real.', 'red');
+        return false;
+    }
+    const modal = document.getElementById('live-pix-checkout-modal');
+    if (!modal) return false;
+
+    stopLivePixPolling();
+    activeLivePixPaymentId = null;
+    activeLiveCheckoutConfig = { ...config };
+
+    const titleEl = document.getElementById('live-pix-modal-title');
+    const itemTitleEl = document.getElementById('live-pix-item-title');
+    const itemDescEl = document.getElementById('live-pix-item-desc');
+    const itemPriceEl = document.getElementById('live-pix-item-price');
+    const formStep = document.getElementById('live-pix-step-form');
+    const qrStep = document.getElementById('live-pix-step-qrcode');
+    const successStep = document.getElementById('live-pix-success-view');
+    const genBtn = document.getElementById('generate-live-pix-btn');
+
+    const fullName = `${currentProfile?.name || ''} ${currentProfile?.surname || ''}`.trim();
+    const nameInp = document.getElementById('live-pix-payer-name');
+    const emailInp = document.getElementById('live-pix-payer-email');
+    if (nameInp && !nameInp.value) nameInp.value = fullName || '';
+    if (emailInp && !emailInp.value) emailInp.value = currentUser?.email || currentProfile?.email || '';
+
+    const priceLabel = config.priceLabel || `R$ ${Number(config.amount || 0).toFixed(2).replace('.', ',')}`;
+    if (titleEl) titleEl.textContent = config.kind === 'plan' ? `Assinar ${config.title || 'Plano VORTEX'} • Pix` : `Comprar ${config.title || 'Moedas de Ouro'} • Pix`;
+    if (itemTitleEl) itemTitleEl.textContent = config.title || 'Compra VORTEX VIP';
+    if (itemDescEl) itemDescEl.textContent = config.description || 'Pagamento real via Pix (Mercado Pago).';
+    if (itemPriceEl) itemPriceEl.textContent = priceLabel;
+    if (genBtn) {
+        genBtn.disabled = false;
+        genBtn.innerHTML = `<i data-lucide="qr-code"></i> Gerar Pix Real de ${priceLabel}`;
+    }
+
+    if (formStep) formStep.style.display = 'flex';
+    if (qrStep) qrStep.style.display = 'none';
+    if (successStep) successStep.style.display = 'none';
+
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return true;
+}
+
+export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOverride = null, serverData = {}) {
+    if (!paymentId) return { alreadyProcessed: true, skipped: true };
+    const safePaymentId = String(paymentId);
+    if (processedLivePixPaymentIds.has(safePaymentId)) {
+        return { alreadyProcessed: true, paymentId: safePaymentId };
+    }
+    processedLivePixPaymentIds.add(safePaymentId);
+    stopLivePixPolling();
+
+    const cfg = checkoutOverride || activeLiveCheckoutConfig || {};
+    if (!currentProfile) currentProfile = {};
+    const now = Date.now();
+    let successTitle = 'Pagamento Aprovado!';
+    let successMsg = 'Benefícios liberados com sucesso na sua conta.';
+
+    if (cfg.kind === 'plan') {
+        const tier = String(serverData?.tier || cfg.tier || 'PRO').toUpperCase() === 'VIP' ? 'VIP' : 'PRO';
+        const planInfo = LIVE_SUBSCRIPTION_PLANS[tier];
+        const planExpiresAt = Number(serverData?.planExpiresAt || (now + 30 * 24 * 60 * 60 * 1000));
+        const userPatch = {
+            livePlan: tier,
+            livePlanActive: true,
+            livePlanExpiresAt: planExpiresAt,
+            lastLivePlanPaymentId: safePaymentId,
+            updatedAt: now
+        };
+
+        if (tier === 'PRO') {
+            const addedCoins = Number(planInfo.monthlyCoins || 500);
+            const nextCoins = Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + addedCoins;
+            const liveExtraBytes = Number(planInfo.extraLiveStorageBytes || LIVE_PRO_STORAGE_EXTRA_BYTES);
+
+            currentProfile.livePlan = 'PRO';
+            currentProfile.livePlanActive = true;
+            currentProfile.livePlanExpiresAt = planExpiresAt;
+            currentProfile.liveReachBoost = true;
+            currentProfile.liveCoinsBalance = nextCoins;
+            currentProfile.liveStorageBonusBytes = liveExtraBytes;
+            currentProfile.liveStorageLimitBytes = liveExtraBytes;
+            currentProfile.liveStorageExpiresAt = planExpiresAt;
+
+            userPatch.liveReachBoost = true;
+            userPatch.liveCoinsBalance = nextCoins;
+            userPatch.liveStorageBonusBytes = liveExtraBytes;
+            userPatch.liveStorageLimitBytes = liveExtraBytes;
+            userPatch.liveStorageExpiresAt = planExpiresAt;
+
+            successTitle = 'Plano PRO Ativado! 🚀';
+            successMsg = 'Pagamento de R$ 19,90 aprovado! +10 GB de armazenamento exclusivo para Live (até expirar), Alcançar mais pessoas no Feed Reels e +500 Moedas/mês liberados.';
+        } else {
+            currentProfile.livePlan = 'VIP';
+            currentProfile.livePlanActive = true;
+            currentProfile.livePlanExpiresAt = planExpiresAt;
+            currentProfile.isVip = true;
+            currentProfile.isVerified = true;
+            currentProfile.vipStatus = 'active';
+            currentProfile.vipExpiresAt = planExpiresAt;
+            currentProfile.vortexVipSupport = true;
+            currentProfile.exclusiveContentAccess = true;
+
+            userPatch.isVip = true;
+            userPatch.isVerified = true;
+            userPatch.vipStatus = 'active';
+            userPatch.vipExpiresAt = planExpiresAt;
+            userPatch.vortexVipSupport = true;
+            userPatch.exclusiveContentAccess = true;
+
+            successTitle = 'Plano VIP Ativado! 👑';
+            successMsg = 'Pagamento de R$ 49,90 aprovado! Selo Verificado Dourado, Suporte Vortex VIP e Conteúdo Exclusivo liberados.';
+        }
+
+        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            await setDoc(doc(db, 'users', currentUser.uid), userPatch, { merge: true }).catch(() => {});
+        }
+        if (tier === 'PRO' && activeLiveSession?.status === 'live' && activeLiveSession.hostUid === currentUser?.uid && !activeLiveSession.reachPromotion?.enabled) {
+            await startLiveReachPromotionRotation(activeLiveSession.id);
+        }
+        addLiveNotification(`${successTitle} (${planInfo.priceLabel}/mês)`, 'system');
+    } else {
+        const coins = Math.max(0, Math.round(Number(serverData?.coins || cfg.coins || 0)));
+        const nextCoins = Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + coins;
+        currentProfile.liveCoinsBalance = nextCoins;
+
+        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                liveCoinsBalance: nextCoins,
+                lastLiveCoinsPaymentId: safePaymentId,
+                updatedAt: now
+            }, { merge: true }).catch(() => {});
+        }
+        successTitle = `+${coins} Moedas de Ouro Liberadas! 🪙`;
+        successMsg = `Seu pagamento Pix (${cfg.priceLabel || 'R$ 4,99'}) foi aprovado! Saldo atual: ${nextCoins} Moedas de Ouro.`;
+        addLiveNotification(`+${coins} Moedas de Ouro (${cfg.priceLabel || ''}) creditadas via Pix!`, 'gift');
+    }
+
+    updateLivePlayerIdentityUI();
+    updateLiveControlButtonsUI();
+    if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
+
+    const qrStep = document.getElementById('live-pix-step-qrcode');
+    const formStep = document.getElementById('live-pix-step-form');
+    const successView = document.getElementById('live-pix-success-view');
+    const successTitleEl = document.getElementById('live-pix-success-title');
+    const successMsgEl = document.getElementById('live-pix-success-msg');
+    if (formStep) formStep.style.display = 'none';
+    if (qrStep) qrStep.style.display = 'none';
+    if (successTitleEl) successTitleEl.textContent = successTitle;
+    if (successMsgEl) successMsgEl.textContent = successMsg;
+    if (successView) successView.style.display = 'flex';
+
+    showToast(successTitle, successMsg, 'green');
+    return { alreadyProcessed: false, paymentId: safePaymentId, kind: cfg.kind || 'coins' };
+}
+
+function startLivePixStatusPolling(paymentId, checkoutConfig) {
+    stopLivePixPolling();
+    const endpointBase = checkoutConfig?.kind === 'plan' ? '/api/live-plan-payment-status' : '/api/live-coins-payment-status';
+    let attempts = 0;
+
+    livePixPollingInterval = setInterval(async () => {
+        attempts += 1;
+        if (!paymentId || attempts > 120) {
+            stopLivePixPolling();
+            return;
+        }
+        try {
+            const res = await fetchApi(`${endpointBase}/${encodeURIComponent(paymentId)}`);
+            if (!res || !res.ok) return;
+            const data = await res.json();
+            if (data && data.isApproved) {
+                await handleSuccessfulLiveCheckoutPayment(paymentId, checkoutConfig, data);
+            }
+        } catch (_) {}
+    }, 3500);
+    if (livePixPollingInterval && typeof livePixPollingInterval.unref === 'function') {
+        livePixPollingInterval.unref();
+    }
+}
+
+export async function generateLiveCheckoutPix() {
+    if (!currentUser || !activeLiveCheckoutConfig) {
+        showToast('Login necessário', 'Entre na sua conta e selecione um item para pagar via Pix.', 'red');
+        return null;
+    }
+
+    const nameInput = document.getElementById('live-pix-payer-name');
+    const cpfInput = document.getElementById('live-pix-payer-cpf');
+    const emailInput = document.getElementById('live-pix-payer-email');
+
+    const name = String(nameInput?.value || '').trim();
+    const cpfRaw = String(cpfInput?.value || '').replace(/\D/g, '');
+    const email = String(emailInput?.value || '').trim();
+
+    if (!name || name.length < 3) {
+        showToast('Nome obrigatório', 'Informe seu nome completo para gerar o Pix.', 'red');
+        nameInput?.focus?.();
+        return null;
+    }
+    if (cpfRaw.length !== 11) {
+        showToast('CPF obrigatório', 'Informe um CPF válido com 11 dígitos.', 'red');
+        cpfInput?.focus?.();
+        return null;
+    }
+    if (!email || !email.includes('@') || !email.includes('.')) {
+        showToast('E-mail obrigatório', 'Informe um e-mail válido para o comprovante Pix.', 'red');
+        emailInput?.focus?.();
+        return null;
+    }
+
+    const genBtn = document.getElementById('generate-live-pix-btn');
+    if (genBtn) {
+        genBtn.disabled = true;
+        genBtn.textContent = 'Gerando Pix Real...';
+    }
+
+    try {
+        const isPlan = activeLiveCheckoutConfig.kind === 'plan';
+        const endpoint = isPlan ? '/api/create-live-plan-pix' : '/api/create-live-coins-pix';
+        const payload = isPlan
+            ? { uid: currentUser.uid, tier: activeLiveCheckoutConfig.tier, name, cpf: cpfRaw, email }
+            : { uid: currentUser.uid, coins: activeLiveCheckoutConfig.coins, name, cpf: cpfRaw, email };
+
+        const response = await fetchApi(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || 'Erro ao gerar Pix no Mercado Pago.');
+        }
+
+        activeLivePixPaymentId = data.id;
+        const formStep = document.getElementById('live-pix-step-form');
+        const qrStep = document.getElementById('live-pix-step-qrcode');
+        const qrImg = document.getElementById('live-pix-qr-image');
+        const copyInp = document.getElementById('live-pix-copy-paste-input');
+        const statusTxt = document.getElementById('live-pix-status-text');
+
+        if (qrImg) qrImg.src = data.qr_code_base64 ? `data:image/png;base64,${data.qr_code_base64}` : (data.ticket_url || '');
+        if (copyInp) copyInp.value = data.qr_code || '';
+        if (statusTxt) statusTxt.textContent = `Aguardando pagamento real de ${activeLiveCheckoutConfig.priceLabel} via Pix...`;
+        if (formStep) formStep.style.display = 'none';
+        if (qrStep) qrStep.style.display = 'flex';
+
+        showToast('Pix Gerado! 📱', `QR Code de ${activeLiveCheckoutConfig.priceLabel} pronto para pagamento.`, 'green');
+        startLivePixStatusPolling(data.id, activeLiveCheckoutConfig);
+        return data;
+    } catch (err) {
+        showToast('Erro no Pix', err.message || 'Falha ao gerar pagamento Pix.', 'red');
+        return null;
+    } finally {
+        if (genBtn) {
+            genBtn.disabled = false;
+            genBtn.innerHTML = `<i data-lucide="qr-code"></i> Gerar Pix Real de ${activeLiveCheckoutConfig?.priceLabel || ''}`;
+        }
+    }
+}
+
+export async function copyLivePixCode() {
+    const inp = document.getElementById('live-pix-copy-paste-input');
+    const code = String(inp?.value || '').trim();
+    if (!code) return false;
+    try {
+        if (navigator?.clipboard?.writeText) await navigator.clipboard.writeText(code);
+    } catch (_) {}
+    showToast('Pix Copiado!', 'Código Pix Copia e Cola copiado.', 'green');
+    return true;
+}
+
+export function buyLiveCoinsPack(coins = 100) {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para comprar Moedas de Ouro com dinheiro real.', 'red');
+        return null;
+    }
+    const pack = LIVE_GOLD_COIN_PACKS[Number(coins)] || LIVE_GOLD_COIN_PACKS[100];
+    openLivePixCheckoutModal({
+        kind: 'coins',
+        coins: pack.coins,
+        amount: pack.amount,
+        title: pack.title,
+        priceLabel: pack.priceLabel,
+        description: `Compra real via Pix (Mercado Pago) • Moedas de Ouro na VORTEX VIP.`
+    });
+    return pack;
+}
+
+export function subscribeLivePlan(planTier = 'PRO') {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para assinar um plano.', 'red');
+        return null;
+    }
+    const normalizedTier = String(planTier || 'PRO').toUpperCase() === 'VIP' ? 'VIP' : 'PRO';
+    const plan = LIVE_SUBSCRIPTION_PLANS[normalizedTier];
+    openLivePixCheckoutModal({
+        kind: 'plan',
+        tier: plan.tier,
+        amount: plan.amount,
+        title: plan.title,
+        priceLabel: plan.priceLabel,
+        description: `${plan.description} • Cobrança real de ${plan.priceLabel}/mês via Pix.`
+    });
+    return plan;
+}
+
+export async function openLiveHostDirectMessage() {
+    if (activeLiveSession && activeLiveSession.hostUid && currentUser?.uid && activeLiveSession.hostUid !== currentUser.uid) {
+        const contact = {
+            uid: activeLiveSession.hostUid,
+            name: activeLiveSession.hostName || activeLiveSession.hostUsername || 'Criador VORTEX',
+            username: activeLiveSession.hostUsername || ''
+        };
+        await closeVortexLiveScreen({ keepBroadcast: true });
+        if (typeof openDirectChat === 'function') {
+            await openDirectChat(contact);
+            return true;
+        }
+    }
+    switchVortexLiveTab('inicio');
+    document.getElementById('live-chat-input')?.focus?.();
+    return false;
+}
+
+export function openVortexLiveScreen(options = {}) {
+    const overlay = document.getElementById('vortex-live-overlay');
+    if (!overlay) return false;
+    document.getElementById('attachment-panel')?.classList.remove('active');
+    closeLivesDirectoryScreen({ restoreFilter: false });
+    if (typeof closeFeedOverlay === 'function') closeFeedOverlay();
+    if (typeof closeBusinessCatalogModal === 'function') closeBusinessCatalogModal();
+    setBottomNavActive('');
+
+    switchVortexLiveTab(options.tab || 'inicio');
+    const isPkActive = Boolean(activeLiveSession?.pkStatus === 'active');
+    setVortexLiveMode(options.mode === 'pk' && isPkActive ? 'pk' : (isPkActive ? 'pk' : 'solo'));
+
+    updateLivePlayerIdentityUI();
+    updateLiveEnergyUI();
+    updateLiveControlButtonsUI();
+    listenToActiveLives();
+    renderActiveLivesList(cachedActiveLives);
+
+    overlay.style.display = 'flex';
+    overlay.classList.add('active');
+    overlay.setAttribute('aria-hidden', 'false');
+    playSound(clickSound);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    return true;
+}
+
+export async function closeVortexLiveScreen({ keepBroadcast = false } = {}) {
+    closeLivePixCheckoutModal();
+    if (!keepBroadcast && activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.hostUid === currentUser?.uid) {
+        await stopVortexLive();
+    } else {
+        stopLivePkTimer();
+        detachActiveLiveRoomListeners();
+    }
+    const overlay = document.getElementById('vortex-live-overlay');
+    if (overlay) {
+        overlay.classList.remove('active');
+        overlay.style.display = 'none';
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+    setBottomNavActive('');
+    return true;
+}
+
+document.getElementById('open-live-from-feed-btn')?.addEventListener('click', () => openLivesDirectoryScreen());
+document.getElementById('close-lives-directory-btn')?.addEventListener('click', () => closeLivesDirectoryScreen());
+document.getElementById('lives-directory-start-btn')?.addEventListener('click', () => {
+    closeLivesDirectoryScreen({ restoreFilter: false });
+    openVortexLiveScreen();
+});
+document.getElementById('lives-directory-search-input')?.addEventListener('input', (e) => {
+    currentLivesDirectorySearch = e?.target?.value || '';
+    renderLivesDirectoryGrid(cachedActiveLives);
+});
+document.querySelectorAll('.lives-dir-filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => setLivesDirectoryFilter(btn.dataset?.liveFilter || 'all'));
+});
+document.getElementById('close-vortex-live-btn')?.addEventListener('click', () => closeVortexLiveScreen());
+document.getElementById('live-global-search-btn')?.addEventListener('click', () => searchInVortexLive());
+document.getElementById('live-global-search-input')?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') searchInVortexLive();
+});
+document.getElementById('live-notif-toggle-btn')?.addEventListener('click', () => toggleLiveNotificationsDropdown());
+document.querySelectorAll('.vortex-live-nav-item').forEach(btn => {
+    btn.addEventListener('click', () => switchVortexLiveTab(btn.dataset?.liveTab || 'inicio'));
+});
+document.querySelectorAll('.vortex-live-btn-buy').forEach(btn => {
+    btn.addEventListener('click', () => buyLiveCoinsPack(Number(btn.dataset?.buyCoins || 100)));
+});
+document.querySelectorAll('.vortex-live-btn-plan[data-live-plan]').forEach(btn => {
+    btn.addEventListener('click', () => subscribeLivePlan(btn.dataset?.livePlan || 'PRO'));
+});
+document.getElementById('close-live-pix-modal-btn')?.addEventListener('click', closeLivePixCheckoutModal);
+document.getElementById('close-live-pix-success-btn')?.addEventListener('click', closeLivePixCheckoutModal);
+document.getElementById('generate-live-pix-btn')?.addEventListener('click', generateLiveCheckoutPix);
+document.getElementById('copy-live-pix-btn')?.addEventListener('click', copyLivePixCode);
+document.getElementById('live-request-pk-btn')?.addEventListener('click', () => toggleLivePkTargetsPanel());
+document.getElementById('live-end-pk-btn')?.addEventListener('click', () => endLivePkBattle());
+document.getElementById('live-pk-accept-btn')?.addEventListener('click', () => acceptLivePkInvite());
+document.getElementById('live-pk-reject-btn')?.addEventListener('click', () => rejectLivePkInvite());
+document.getElementById('live-start-stop-btn')?.addEventListener('click', () => {
+    if (activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.hostUid === currentUser?.uid) {
+        stopVortexLive();
+    } else {
+        startVortexLive();
+    }
+});
+document.getElementById('live-like-btn')?.addEventListener('click', (e) => {
+    e?.stopPropagation?.();
+    sendLiveLike();
+});
+document.getElementById('live-p1-dm-btn')?.addEventListener('click', (e) => {
+    e?.stopPropagation?.();
+    openLiveHostDirectMessage();
+});
+document.getElementById('live-player-1')?.addEventListener('click', () => sendLiveLike());
+document.getElementById('live-toggle-camera-btn')?.addEventListener('click', toggleLiveCamera);
+document.getElementById('live-toggle-mic-btn')?.addEventListener('click', toggleLiveMic);
+document.getElementById('live-flip-camera-btn')?.addEventListener('click', flipLiveCamera);
+document.getElementById('live-coin-rain-btn')?.addEventListener('click', () => triggerLiveCoinRain());
+document.getElementById('live-gift-p1-btn')?.addEventListener('click', () => sendLiveGift());
+document.getElementById('live-gift-p2-btn')?.addEventListener('click', () => sendLiveGift());
+document.getElementById('live-gift-car-btn')?.addEventListener('click', () => triggerLiveLuxuryGift('car'));
+document.getElementById('live-gift-jet-btn')?.addEventListener('click', () => triggerLiveLuxuryGift('jet'));
+document.getElementById('live-mod-clear-chat-btn')?.addEventListener('click', clearLiveChat);
+document.getElementById('live-mod-slowmode-btn')?.addEventListener('click', toggleLiveSlowMode);
+document.getElementById('live-chat-send-btn')?.addEventListener('click', () => sendLiveChatMessage());
+document.getElementById('live-chat-input')?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendLiveChatMessage();
+});
+document.querySelectorAll('.vortex-live-emoji-btn').forEach(btn => {
+    btn.addEventListener('click', () => insertLiveChatEmoji(btn.dataset.liveEmoji || '⚡'));
+});
+
+if (typeof window !== 'undefined') {
+    window.LIVE_GOLD_COIN_PACKS = LIVE_GOLD_COIN_PACKS;
+    window.LIVE_SUBSCRIPTION_PLANS = LIVE_SUBSCRIPTION_PLANS;
+    window.LIVE_PRO_STORAGE_EXTRA_BYTES = LIVE_PRO_STORAGE_EXTRA_BYTES;
+    window.LIVE_FEED_PROMOTION_WINDOW_MS = LIVE_FEED_PROMOTION_WINDOW_MS;
+    window.getUserLiveStorageState = getUserLiveStorageState;
+    window.hasActiveProReachBoost = hasActiveProReachBoost;
+    window.collectLoggedInReachTargets = collectLoggedInReachTargets;
+    window.startLiveReachPromotionRotation = startLiveReachPromotionRotation;
+    window.advanceLiveReachPromotionTurn = advanceLiveReachPromotionTurn;
+    window.stopLiveReachPromotionRotation = stopLiveReachPromotionRotation;
+    window.isPromotedLiveVisibleForUser = isPromotedLiveVisibleForUser;
+    window.connectFeedPreviewToLiveWebRTC = connectFeedPreviewToLiveWebRTC;
+    window.syncPromotedLiveCardInFeed = syncPromotedLiveCardInFeed;
+    window.removePromotedLiveCardFromFeed = removePromotedLiveCardFromFeed;
+    window.cleanupFeedPromotedLivePreview = cleanupFeedPromotedLivePreview;
+    window.openPromotedLiveFromFeed = openPromotedLiveFromFeed;
+    window.openVortexLiveScreen = openVortexLiveScreen;
+    window.closeVortexLiveScreen = closeVortexLiveScreen;
+    window.switchVortexLiveTab = switchVortexLiveTab;
+    window.renderLiveTrendingVideos = renderLiveTrendingVideos;
+    window.searchInVortexLive = searchInVortexLive;
+    window.addLiveNotification = addLiveNotification;
+    window.toggleLiveNotificationsDropdown = toggleLiveNotificationsDropdown;
+    window.buyLiveCoinsPack = buyLiveCoinsPack;
+    window.subscribeLivePlan = subscribeLivePlan;
+    window.openLivePixCheckoutModal = openLivePixCheckoutModal;
+    window.closeLivePixCheckoutModal = closeLivePixCheckoutModal;
+    window.generateLiveCheckoutPix = generateLiveCheckoutPix;
+    window.handleSuccessfulLiveCheckoutPayment = handleSuccessfulLiveCheckoutPayment;
+    window.copyLivePixCode = copyLivePixCode;
+    window.openLiveHostDirectMessage = openLiveHostDirectMessage;
+    window.setVortexLiveMode = setVortexLiveMode;
+    window.startVortexLive = startVortexLive;
+    window.stopVortexLive = stopVortexLive;
+    window.joinVortexLiveRoom = joinVortexLiveRoom;
+    window.startLiveHostWebRTCBroadcast = startLiveHostWebRTCBroadcast;
+    window.connectViewerToLiveWebRTC = connectViewerToLiveWebRTC;
+    window.connectPkHostsWebRTC = connectPkHostsWebRTC;
+    window.cleanupLiveWebRTCConnections = cleanupLiveWebRTCConnections;
+    window.getAvailablePkOpponents = getAvailablePkOpponents;
+    window.updateLivePkAvailabilityUI = updateLivePkAvailabilityUI;
+    window.toggleLivePkTargetsPanel = toggleLivePkTargetsPanel;
+    window.requestLivePkBattle = requestLivePkBattle;
+    window.renderIncomingLivePkInvite = renderIncomingLivePkInvite;
+    window.acceptLivePkInvite = acceptLivePkInvite;
+    window.rejectLivePkInvite = rejectLivePkInvite;
+    window.endLivePkBattle = endLivePkBattle;
+    window.publishLiveRealtimeEvent = publishLiveRealtimeEvent;
+    window.toggleLiveCamera = toggleLiveCamera;
+    window.toggleLiveMic = toggleLiveMic;
+    window.flipLiveCamera = flipLiveCamera;
+    window.updateLiveEnergyUI = updateLiveEnergyUI;
+    window.sendLiveLike = sendLiveLike;
+    window.sendLiveGift = sendLiveGift;
+    window.triggerLiveLuxuryGift = triggerLiveLuxuryGift;
+    window.triggerLiveCoinRain = triggerLiveCoinRain;
+    window.insertLiveChatEmoji = insertLiveChatEmoji;
+    window.sendLiveChatMessage = sendLiveChatMessage;
+    window.clearLiveChat = clearLiveChat;
+    window.toggleLiveSlowMode = toggleLiveSlowMode;
+    window.listenToActiveLives = listenToActiveLives;
+    window.renderActiveLivesList = renderActiveLivesList;
+    window.openLivesDirectoryScreen = openLivesDirectoryScreen;
+    window.closeLivesDirectoryScreen = closeLivesDirectoryScreen;
+    window.renderLivesDirectoryGrid = renderLivesDirectoryGrid;
+    window.watchLiveFromDirectory = watchLiveFromDirectory;
+    window.setLivesDirectoryFilter = setLivesDirectoryFilter;
+    window.getActiveLiveSession = () => activeLiveSession;
+}
+
 
 
 

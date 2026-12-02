@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.361">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.361">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.361">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.361">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.369">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.369">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.369">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.369">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.361" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.361" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.361"></noscript>
+    <link rel="preload" href="style.css?v=1.0.369" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.369" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.369"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.361" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.369" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.361">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.361">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.369">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.369">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.361</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.369</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -666,6 +666,7 @@
                 <span class="filter-pill" id="filter-pill-grupos" data-filter="grupos">Grupos</span>
                 <span class="filter-pill" id="filter-pill-vips" data-filter="vips">VIPs</span>
                 <span class="filter-pill" id="filter-pill-jogos" data-filter="jogos">jogos</span>
+                <span class="filter-pill filter-pill-lives" id="filter-pill-lives" data-filter="lives"><span class="lives-pill-dot" aria-hidden="true"></span>Lives<span id="lives-filter-count" class="lives-filter-count" style="display: none;">0</span></span>
             </div>
 
             <!-- Lista de Conversas em Tempo Real -->
@@ -3096,7 +3097,25 @@
                     <div class="storage-quota-progress-track">
                         <div id="storage-quota-progress-fill" class="storage-quota-progress-fill" style="width: 0%;"></div>
                     </div>
-                    <small id="storage-quota-status-desc" class="storage-quota-status-desc">Todos os usuários têm 15 GB gratuitos. Ao encher, pague R$ 20,00 para liberar +15 GB.</small>
+                    <div id="storage-quota-breakdown" class="storage-quota-breakdown-grid">
+                        <div class="storage-quota-cat-chip">
+                            <span class="storage-quota-cat-label">🎬 Vídeos</span>
+                            <strong id="storage-cat-videos" class="storage-quota-cat-value">0 MB</strong>
+                        </div>
+                        <div class="storage-quota-cat-chip">
+                            <span class="storage-quota-cat-label">🖼️ Imagens</span>
+                            <strong id="storage-cat-images" class="storage-quota-cat-value">0 MB</strong>
+                        </div>
+                        <div class="storage-quota-cat-chip">
+                            <span class="storage-quota-cat-label">🎙️ Áudios</span>
+                            <strong id="storage-cat-audios" class="storage-quota-cat-value">0 MB</strong>
+                        </div>
+                        <div class="storage-quota-cat-chip">
+                            <span class="storage-quota-cat-label">💬 Mensagens</span>
+                            <strong id="storage-cat-messages" class="storage-quota-cat-value">0 MB</strong>
+                        </div>
+                    </div>
+                    <small id="storage-quota-status-desc" class="storage-quota-status-desc">Conta vídeos, imagens, áudios e mensagens postados (15 GB grátis; ao encher, pague R$ 20,00 para liberar +15 GB).</small>
                     <button id="open-storage-upgrade-btn" type="button" class="danger-btn storage-upgrade-cta-btn">
                         <i data-lucide="plus-circle"></i> <span>Liberar +15 GB • R$ 20,00</span>
                     </button>
@@ -4540,6 +4559,10 @@
                     <span id="posts-count-label" class="posts-count-label"></span>
                 </div>
                 <div class="feed-header-right-actions">
+                    <button id="open-live-from-feed-btn" class="feed-live-shortcut-btn" type="button" title="Ver Lives ao Vivo">
+                        <i data-lucide="radio"></i>
+                        <span>Lives</span>
+                    </button>
                     <button id="feed-open-channel-btn" class="feed-channel-shortcut-btn" type="button" title="Abrir Meu Canal">
                         <i data-lucide="tv"></i>
                         <span>Canal</span>
@@ -4963,7 +4986,7 @@
             </div>
         </div>
 
-        <!-- Modal de Expansão de Armazenamento (+15 GB por R$ 20,00 via Pix) (v1.0.361) -->
+        <!-- Modal de Expansão de Armazenamento (+15 GB por R$ 20,00 via Pix) (v1.0.369) -->
         <div id="storage-upgrade-modal" class="settings-panel vip-payment-modal storage-upgrade-modal" style="display: none;">
             <div class="panel-header">
                 <div class="header-icon-btn" id="close-storage-upgrade-modal" title="Voltar" aria-label="Voltar" role="button" tabindex="0">
@@ -8345,6 +8368,441 @@
     </div>
 
     <!-- =========================================================
+         VORTEX LIVE & ARENA PK ⚡ (v1.0.369)
+         Transmissão ao vivo, batalha PK 1v1, chat e presentes
+         ========================================================= -->
+    <!-- =========================================================
+         TELA DE LIVES AO VIVO 🔴 (v1.0.369)
+         Lista todas as transmissões ao vivo com filtros e acesso rápido
+         ========================================================= -->
+    <div id="vortex-lives-directory-overlay" class="vortex-lives-directory-overlay" style="display: none;" aria-hidden="true">
+        <div class="lives-directory-topbar">
+            <button type="button" id="close-lives-directory-btn" class="gallery-back-icon" title="Voltar" aria-label="Voltar da tela de Lives">
+                <i data-lucide="arrow-left"></i>
+            </button>
+            <div class="lives-directory-title-group">
+                <span class="lives-directory-title"><span class="lives-pill-dot" aria-hidden="true"></span> Lives ao Vivo</span>
+                <span id="lives-directory-count-pill" class="lives-directory-count-pill">0 ao vivo</span>
+            </div>
+            <button type="button" id="lives-directory-start-btn" class="lives-directory-start-btn">
+                <i data-lucide="radio"></i>
+                <span>+ Fazer Live</span>
+            </button>
+        </div>
+
+        <div class="lives-directory-toolbar">
+            <div class="lives-directory-search-box">
+                <i data-lucide="search"></i>
+                <input type="search" id="lives-directory-search-input" maxlength="60" placeholder="Pesquisar lives por título ou @criador..." autocomplete="off" aria-label="Pesquisar lives ao vivo">
+            </div>
+            <div class="lives-directory-filter-pills" role="group" aria-label="Filtrar lives por modo">
+                <button type="button" id="lives-dir-filter-all" class="lives-dir-filter-pill active" data-live-filter="all">Todas</button>
+                <button type="button" id="lives-dir-filter-pk" class="lives-dir-filter-pill" data-live-filter="pk">Arena PK ⚔️</button>
+                <button type="button" id="lives-dir-filter-solo" class="lives-dir-filter-pill" data-live-filter="solo">Live Solo 🎥</button>
+            </div>
+        </div>
+
+        <div id="lives-directory-body" class="lives-directory-body">
+            <div id="lives-directory-grid" class="lives-directory-grid" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <div id="vortex-live-overlay" class="vortex-live-overlay" style="display: none;" aria-hidden="true">
+        <div class="vortex-live-app-header">
+            <div class="vortex-live-header-left">
+                <button type="button" id="close-vortex-live-btn" class="gallery-back-icon" title="Voltar" aria-label="Voltar da Live">
+                    <i data-lucide="arrow-left"></i>
+                </button>
+                <div class="vortex-live-logo">VORTEX</div>
+            </div>
+            <div class="vortex-live-search-bar">
+                <input type="text" id="live-global-search-input" maxlength="80" placeholder="Buscar vídeos, criadores ou lives..." autocomplete="off" aria-label="Buscar vídeos, criadores ou lives">
+                <button type="button" id="live-global-search-btn" title="Pesquisar na Live" aria-label="Pesquisar">
+                    <i data-lucide="search"></i>
+                </button>
+            </div>
+            <div class="vortex-live-user-menu">
+                <span id="live-storage-quota-pill" class="vortex-live-storage-pill" style="display: none;" title="Armazenamento exclusivo para Live (separado do armazenamento geral)">💾 Live: 0 MB / 10 GB</span>
+                <span id="live-coins-balance-pill" class="vortex-live-coins-pill" title="Saldo de Moedas DX">🪙 0</span>
+                <button type="button" id="live-start-stop-btn" class="vortex-live-start-btn">
+                    <i data-lucide="video"></i>
+                    <span>Iniciar Live</span>
+                </button>
+                <div class="vortex-live-notif-wrapper">
+                    <button type="button" id="live-notif-toggle-btn" class="vortex-live-notif-btn" title="Notificações da Live" aria-label="Notificações da Live">
+                        <i data-lucide="bell"></i>
+                        <span id="live-notif-badge" class="vortex-live-notif-badge">0</span>
+                    </button>
+                    <div id="live-notif-dropdown" class="vortex-live-notif-dropdown" style="display: none;">
+                        <div class="vortex-live-notif-header">Notificações</div>
+                        <div id="live-notif-list" class="vortex-live-notif-list">
+                            <div class="vortex-live-notif-item">
+                                <div class="vortex-live-notif-icon system"><i data-lucide="shield-check"></i></div>
+                                <div class="vortex-live-notif-text">
+                                    <p>Sistema VORTEX Live real pronto.</p>
+                                    <span>agora</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="live-header-profile-pic" class="vortex-live-header-avatar">V</div>
+            </div>
+        </div>
+
+        <div class="vortex-live-shell">
+            <nav class="vortex-live-sidebar" aria-label="Menu VORTEX Live">
+                <button type="button" id="live-tab-btn-inicio" class="vortex-live-nav-item active" data-live-tab="inicio">
+                    <i data-lucide="home"></i>
+                    <span>Início</span>
+                </button>
+                <button type="button" id="live-tab-btn-videos" class="vortex-live-nav-item" data-live-tab="videos">
+                    <i data-lucide="play"></i>
+                    <span>Vídeos</span>
+                </button>
+                <button type="button" id="live-tab-btn-loja" class="vortex-live-nav-item" data-live-tab="loja">
+                    <i data-lucide="coins"></i>
+                    <span>Loja</span>
+                </button>
+                <button type="button" id="live-tab-btn-planos" class="vortex-live-nav-item" data-live-tab="planos">
+                    <i data-lucide="crown"></i>
+                    <span>Planos Pro</span>
+                </button>
+            </nav>
+
+            <section class="vortex-live-content">
+                <div id="live-aba-inicio" class="vortex-live-tab-pane active">
+                    <div id="live-active-rooms-bar" class="vortex-live-rooms-bar">
+                        <span class="vortex-live-rooms-label"><i data-lucide="tv-2"></i> Ao vivo agora:</span>
+                        <div id="live-active-rooms-list" class="vortex-live-rooms-list">
+                            <span class="vortex-live-rooms-empty">Nenhuma live externa ativa no momento. Clique em "Iniciar Live" para começar!</span>
+                        </div>
+                    </div>
+
+                    <div id="live-setup-bar" class="vortex-live-setup-bar">
+                        <div class="vortex-live-setup-field">
+                            <label for="live-title-input">Título da Live</label>
+                            <input type="text" id="live-title-input" maxlength="80" placeholder="Ex: Bate-papo ao vivo na VORTEX VIP ⚡" value="Live na VORTEX VIP ⚡">
+                        </div>
+                    </div>
+
+                    <div class="vortex-live-arena-panel">
+                        <div class="vortex-live-pk-header">
+                            <div class="vortex-live-pk-header-left">
+                                <span id="live-status-pill" class="vortex-live-status-pill">OFFLINE</span>
+                                <span id="live-pk-timer" class="vortex-live-pk-timer" style="display: none;">05:00</span>
+                                <span class="vortex-live-stat-pill"><i data-lucide="eye"></i> <span id="live-viewers-count">1</span></span>
+                                <span id="live-media-db-status" class="vortex-live-media-db-pill">📷 Câmera &amp; Mic prontos</span>
+                            </div>
+                            <div class="vortex-live-pk-header-right">
+                                <button type="button" id="live-request-pk-btn" class="vortex-live-request-pk-btn" style="display: none;" title="Solicitar Batalha PK para outro criador ao vivo">
+                                    <i data-lucide="swords"></i>
+                                    <span>Solicitar PK</span>
+                                </button>
+                                <button type="button" id="live-end-pk-btn" class="vortex-live-end-pk-btn" style="display: none;" title="Encerrar Batalha PK e voltar à Live normal">
+                                    <i data-lucide="x"></i>
+                                    <span>Encerrar PK</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="live-pk-targets-panel" class="vortex-live-pk-targets-panel" style="display: none;">
+                            <div class="vortex-live-pk-targets-title">Escolha um criador ao vivo para desafiar no PK:</div>
+                            <div id="live-pk-targets-list" class="vortex-live-pk-targets-list"></div>
+                        </div>
+
+                        <div id="live-pk-invite-banner" class="vortex-live-pk-invite-banner" style="display: none;">
+                            <span id="live-pk-invite-text">Um criador convidou você para uma Batalha PK!</span>
+                            <div class="vortex-live-pk-invite-actions">
+                                <button type="button" id="live-pk-accept-btn" class="vortex-live-pk-accept-btn">Aceitar PK ⚔️</button>
+                                <button type="button" id="live-pk-reject-btn" class="vortex-live-pk-reject-btn">Recusar</button>
+                            </div>
+                        </div>
+
+                        <div id="live-pk-grid" class="vortex-live-pk-grid is-solo">
+                            <div class="vortex-live-pk-card" id="live-player-1">
+                                <video id="live-webcam-video" autoplay playsinline muted></video>
+                                <div id="live-camera-placeholder" class="vortex-live-camera-placeholder">
+                                    <i data-lucide="video"></i>
+                                    <span>Câmera pronta • Toque em "Iniciar Live"</span>
+                                </div>
+                                <div class="vortex-live-card-overlay">
+                                    <div class="vortex-live-balloon">VORTEX LIVE! ⚡</div>
+                                </div>
+                                <div id="live-floating-stickers" class="vortex-live-floating-stickers" aria-hidden="true"></div>
+                                <div class="vortex-live-card-footer">
+                                    <div class="vortex-live-player-meta">
+                                        <span id="live-p1-name" class="vortex-live-player-name">@CriadorVIP</span>
+                                        <span id="live-p1-badge" class="vortex-live-player-badge"></span>
+                                    </div>
+                                    <div class="vortex-live-player-stats">
+                                        <span id="live-p1-followers" class="vortex-live-stat-chip">0 seguidores</span>
+                                        <button type="button" id="live-like-btn" class="vortex-live-like-btn" title="Curtir Live">
+                                            <i data-lucide="heart"></i>
+                                            <span id="live-like-count">0</span>
+                                        </button>
+                                        <button type="button" id="live-p1-dm-btn" class="vortex-live-dm-btn" title="Enviar Mensagem Privada">
+                                            <i data-lucide="mail"></i>
+                                            <span>Mensagem</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="live-vs-badge" class="vortex-live-vs-badge" style="display: none;">VS</div>
+
+                            <div class="vortex-live-pk-card p2" id="live-player-2" style="display: none;">
+                                <video id="live-challenger-video" autoplay playsinline></video>
+                                <div id="live-p2-placeholder" class="vortex-live-p2-placeholder">
+                                    <i data-lucide="swords"></i>
+                                    <span>Conectando vídeo PK...</span>
+                                </div>
+                                <div class="vortex-live-card-footer">
+                                    <div class="vortex-live-player-meta">
+                                        <span id="live-p2-name" class="vortex-live-player-name">Oponente PK</span>
+                                    </div>
+                                    <div class="vortex-live-player-stats">
+                                        <span id="live-p2-score" class="vortex-live-stat-chip">50 pts</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="live-energy-wrap" class="vortex-live-energy-wrap" style="display: none;">
+                            <div id="live-energy-p1" class="vortex-live-energy-bar p1" style="width: 50%;">50%</div>
+                            <div id="live-energy-p2" class="vortex-live-energy-bar p2" style="width: 50%;">50%</div>
+                        </div>
+
+                        <div class="vortex-live-controls-bar">
+                            <button type="button" id="live-toggle-camera-btn" class="vortex-live-ctrl-btn" title="Ativar/Desativar Câmera">
+                                <i data-lucide="video"></i> <span>Câmera</span>
+                            </button>
+                            <button type="button" id="live-toggle-mic-btn" class="vortex-live-ctrl-btn" title="Ativar/Desativar Microfone">
+                                <i data-lucide="mic"></i> <span>Mic</span>
+                            </button>
+                            <button type="button" id="live-flip-camera-btn" class="vortex-live-ctrl-btn" title="Alternar Câmera Frontal/Traseira">
+                                <i data-lucide="refresh-cw"></i> <span>Virar</span>
+                            </button>
+                            <button type="button" id="live-coin-rain-btn" class="vortex-live-gift-btn is-coming-soon" disabled aria-disabled="true" data-coming-soon="true" title="Chuva de Moedas (Em Breve)">
+                                <span>💰 Chuva de Moedas</span>
+                                <em class="vortex-live-soon-tag">Em Breve</em>
+                            </button>
+                            <button type="button" id="live-gift-p1-btn" class="vortex-live-gift-btn primary is-coming-soon" disabled aria-disabled="true" data-coming-soon="true" title="Presente 1 (Em Breve)">
+                                <span>🎁 Presente 1</span>
+                                <em class="vortex-live-soon-tag">Em Breve</em>
+                            </button>
+                            <button type="button" id="live-gift-p2-btn" class="vortex-live-gift-btn secondary is-coming-soon" disabled aria-disabled="true" data-coming-soon="true" title="Presente 2 (Em Breve)">
+                                <span>🎁 Presente 2</span>
+                                <em class="vortex-live-soon-tag">Em Breve</em>
+                            </button>
+                            <button type="button" id="live-gift-car-btn" class="vortex-live-gift-btn luxury is-coming-soon" disabled aria-disabled="true" data-coming-soon="true" title="Super Carro (Em Breve)">
+                                <span>🏎️ Super Carro</span>
+                                <em class="vortex-live-soon-tag">Em Breve</em>
+                            </button>
+                            <button type="button" id="live-gift-jet-btn" class="vortex-live-gift-btn luxury is-coming-soon" disabled aria-disabled="true" data-coming-soon="true" title="Jato VORTEX (Em Breve)">
+                                <span>✈️ Jato VORTEX</span>
+                                <em class="vortex-live-soon-tag">Em Breve</em>
+                            </button>
+                        </div>
+                        <div id="live-gifts-coming-soon-note" class="vortex-live-soon-note">Presentes, Super Carro, Jato e Chuva de Moedas: <strong>Em Breve</strong></div>
+
+                        <div id="live-host-mod-bar" class="vortex-live-host-mod-bar" style="display: none;">
+                            <span class="vortex-live-mod-label"><i data-lucide="shield"></i> Controles do Anfitrião:</span>
+                            <button type="button" id="live-mod-clear-chat-btn" class="vortex-live-mod-btn">Limpar Chat</button>
+                            <button type="button" id="live-mod-slowmode-btn" class="vortex-live-mod-btn">Modo Lento</button>
+                        </div>
+                    </div>
+
+                    <div class="vortex-live-chat-panel">
+                        <div class="vortex-live-chat-header">
+                            <span><i data-lucide="message-circle"></i> Chat da Comunidade</span>
+                            <span id="live-slowmode-badge" class="vortex-live-slowmode-badge" style="display: none;">Modo Lento 🐢</span>
+                        </div>
+                        <div id="live-chat-messages" class="vortex-live-chat-messages">
+                            <div class="vortex-live-chat-msg system"><span>Sistema:</span> Bem-vindo à VORTEX Live!</div>
+                        </div>
+                        <div class="vortex-live-emoji-bar">
+                            <button type="button" class="vortex-live-emoji-btn" data-live-emoji="💎" title="Diamante">💎</button>
+                            <button type="button" class="vortex-live-emoji-btn" data-live-emoji="💰" title="Moedas">💰</button>
+                            <button type="button" class="vortex-live-emoji-btn" data-live-emoji="🔥" title="Fogo">🔥</button>
+                            <button type="button" class="vortex-live-emoji-btn" data-live-emoji="👑" title="Coroa">👑</button>
+                            <button type="button" class="vortex-live-emoji-btn" data-live-emoji="⚡" title="Raio VIP">⚡</button>
+                        </div>
+                        <div class="vortex-live-chat-input-row">
+                            <input type="text" id="live-chat-input" maxlength="250" placeholder="Envie uma mensagem..." autocomplete="off">
+                            <button type="button" id="live-chat-send-btn" class="vortex-live-chat-send-btn" aria-label="Enviar mensagem na live">
+                                <i data-lucide="send"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="live-aba-videos" class="vortex-live-tab-pane" style="display: none;">
+                    <div class="vortex-live-section-header">
+                        <i data-lucide="flame" style="color: #ff4500;"></i>
+                        <h2>Vídeos em Alta</h2>
+                    </div>
+                    <div id="live-trending-videos-grid" class="vortex-live-videos-grid">
+                        <div id="live-videos-coming-soon" class="vortex-live-videos-coming-soon">
+                            <i data-lucide="clock"></i>
+                            <span class="vortex-live-soon-badge">Em Breve</span>
+                            <h3>Vídeos em Alta</h3>
+                            <p>Em Breve — Esta seção de vídeos em alta estará disponível em breve na VORTEX VIP.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="live-aba-loja" class="vortex-live-tab-pane" style="display: none;">
+                    <div class="vortex-live-section-header">
+                        <i data-lucide="coins" style="color: #ffd700;"></i>
+                        <h2>Loja de Moedas de Ouro</h2>
+                    </div>
+                    <p class="vortex-live-store-subtitle">Pagamento real via Pix (Mercado Pago) • Moedas de Ouro</p>
+                    <div class="vortex-live-coin-grid">
+                        <div class="vortex-live-coin-card">
+                            <div class="vortex-live-coin-icon"><i data-lucide="gem"></i></div>
+                            <h3>Pacote Inicial</h3>
+                            <p>100 Moedas de Ouro</p>
+                            <button type="button" class="vortex-live-btn-buy" data-buy-coins="100" data-buy-amount="4.99" data-buy-price="R$ 4,99">Comprar • R$ 4,99</button>
+                        </div>
+                        <div class="vortex-live-coin-card popular">
+                            <div class="vortex-live-popular-tag">MAIS VENDIDO</div>
+                            <div class="vortex-live-coin-icon"><i data-lucide="sparkles"></i></div>
+                            <h3>Combo Creator</h3>
+                            <p>500 Moedas de Ouro</p>
+                            <button type="button" class="vortex-live-btn-buy" data-buy-coins="500" data-buy-amount="19.99" data-buy-price="R$ 19,99">Comprar • R$ 19,99</button>
+                        </div>
+                        <div class="vortex-live-coin-card premium">
+                            <div class="vortex-live-coin-icon"><i data-lucide="crown"></i></div>
+                            <h3>Pack VIP DX</h3>
+                            <p>1.500 Moedas de Ouro</p>
+                            <button type="button" class="vortex-live-btn-buy" data-buy-coins="1500" data-buy-amount="49.99" data-buy-price="R$ 49,99">Comprar • R$ 49,99</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="live-aba-planos" class="vortex-live-tab-pane" style="display: none;">
+                    <div class="vortex-live-section-header">
+                        <i data-lucide="crown" style="color: #00d4ff;"></i>
+                        <h2>Planos DX Hub Digital</h2>
+                    </div>
+                    <div class="vortex-live-plans-grid">
+                        <div class="vortex-live-plan-card">
+                            <h3>FREE</h3>
+                            <div class="vortex-live-plan-price">R$ 0<span>/mês</span></div>
+                            <ul>
+                                <li><i data-lucide="check"></i> Acesso às Lives</li>
+                                <li><i data-lucide="check"></i> Chat Comum</li>
+                                <li class="disabled"><i data-lucide="x"></i> Selo Verificado</li>
+                            </ul>
+                            <button type="button" class="vortex-live-btn-plan">Plano Atual</button>
+                        </div>
+                        <div class="vortex-live-plan-card featured">
+                            <div class="vortex-live-plan-badge">RECOMENDADO</div>
+                            <h3>PRO</h3>
+                            <div class="vortex-live-plan-price">R$ 19,90<span>/mês</span></div>
+                            <ul>
+                                <li><i data-lucide="check"></i> Armazenamento: +10 GB exclusivo p/ Live (até expirar)</li>
+                                <li><i data-lucide="check"></i> Alcançar mais pessoas (Feed Reels • 2 min por conta)</li>
+                                <li><i data-lucide="check"></i> 500 Moedas/mês</li>
+                            </ul>
+                            <button type="button" class="vortex-live-btn-plan active" data-live-plan="PRO" data-plan-amount="19.90">Assinar Agora • R$ 19,90</button>
+                        </div>
+                        <div class="vortex-live-plan-card premium-vip">
+                            <h3>VIP</h3>
+                            <div class="vortex-live-plan-price">R$ 49,90<span>/mês</span></div>
+                            <ul>
+                                <li><i data-lucide="check"></i> Selo Verificado Dourado</li>
+                                <li><i data-lucide="check"></i> Suporte Vortex VIP</li>
+                                <li><i data-lucide="check"></i> Conteúdo Exclusivo</li>
+                            </ul>
+                            <button type="button" class="vortex-live-btn-plan active" data-live-plan="VIP" data-plan-amount="49.90">Virar VIP • R$ 49,90</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="live-pix-checkout-modal" class="vortex-live-pix-modal" style="display: none;" role="dialog" aria-modal="true">
+            <div class="vortex-live-pix-sheet">
+                <div class="vortex-live-pix-header">
+                    <h3 id="live-pix-modal-title">Pagamento Pix VORTEX</h3>
+                    <button type="button" id="close-live-pix-modal-btn" class="vortex-live-pix-close-btn" aria-label="Fechar pagamento Pix">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+
+                <div class="vortex-live-pix-summary">
+                    <div>
+                        <strong id="live-pix-item-title">100 Moedas de Ouro</strong>
+                        <p id="live-pix-item-desc">Pagamento real via Pix (Mercado Pago).</p>
+                    </div>
+                    <span id="live-pix-item-price" class="vortex-live-pix-price">R$ 4,99</span>
+                </div>
+
+                <div id="live-pix-step-form" class="vortex-live-pix-step">
+                    <div class="vip-form-group">
+                        <label for="live-pix-payer-name">Nome Completo</label>
+                        <input type="text" id="live-pix-payer-name" placeholder="Ex: João da Silva">
+                    </div>
+                    <div class="vip-form-group">
+                        <label for="live-pix-payer-cpf">CPF do Pagador</label>
+                        <input type="text" id="live-pix-payer-cpf" placeholder="000.000.000-00" maxlength="14">
+                    </div>
+                    <div class="vip-form-group">
+                        <label for="live-pix-payer-email">E-mail para Comprovante</label>
+                        <input type="email" id="live-pix-payer-email" placeholder="seu-email@exemplo.com">
+                    </div>
+                    <button type="button" id="generate-live-pix-btn" class="danger-btn vip-pay-action-btn">
+                        <i data-lucide="qr-code"></i> Gerar Pix Real
+                    </button>
+                </div>
+
+                <div id="live-pix-step-qrcode" class="vortex-live-pix-step" style="display: none;">
+                    <div class="pix-qr-container">
+                        <div class="pix-qr-box">
+                            <img id="live-pix-qr-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="QR Code Pix VORTEX Live" class="pix-qr-img" width="220" height="220" loading="lazy" decoding="async">
+                        </div>
+                        <div class="pix-status-badge">
+                            <span class="pix-pulse-dot"></span>
+                            <span id="live-pix-status-text">Aguardando pagamento via Pix...</span>
+                        </div>
+                    </div>
+                    <div class="pix-copy-section">
+                        <label for="live-pix-copy-paste-input">Pix Copia e Cola:</label>
+                        <div class="pix-copy-row">
+                            <input type="text" id="live-pix-copy-paste-input" readonly value="">
+                            <button type="button" id="copy-live-pix-btn" class="danger-btn copy-pix-action-btn" title="Copiar código Pix">
+                                <i data-lucide="copy"></i>
+                                <span>Copiar</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="live-pix-success-view" class="vortex-live-pix-success" style="display: none;">
+                    <div class="vip-success-icon-wrap">
+                        <i data-lucide="badge-check" class="vip-success-icon"></i>
+                    </div>
+                    <h4 id="live-pix-success-title">Pagamento Aprovado!</h4>
+                    <p id="live-pix-success-msg">Seus benefícios foram liberados com sucesso na sua conta.</p>
+                    <button type="button" id="close-live-pix-success-btn" class="danger-btn vip-pay-action-btn">Concluir</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="live-luxury-gift-overlay" class="vortex-live-luxury-overlay" style="display: none;" aria-hidden="true">
+            <div id="live-luxury-gift-item" class="vortex-live-luxury-item">
+                <div class="vortex-live-luxury-banner">
+                    <strong id="live-luxury-gift-sender">@Usuario</strong> enviou <span id="live-luxury-gift-name">SUPER CARRO DX</span>!
+                </div>
+                <div id="live-luxury-gift-visual" class="vortex-live-luxury-visual">🏎️</div>
+            </div>
+        </div>
+        <div id="live-coin-rain-overlay" class="vortex-live-coin-rain" aria-hidden="true"></div>
+    </div>
+
+    <!-- =========================================================
          TELA DE BLOQUEIO TOTAL DE SEGURANÇA VORTEX VIP (v1.0.344)
          Bloqueia WebViews terceiros, geradores de aplicativo/APK, iframes,
          clones e navegadores falsos (sem nenhum botão de entrada/bypass).
@@ -8367,6 +8825,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.361" defer></script>
+    <script type="module" src="script.js?v=1.0.369" defer></script>
 </body>
 </html>
