@@ -24906,7 +24906,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.349';
+export const CURRENT_APP_VERSION = '1.0.350';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -46213,7 +46213,8 @@ export function closeTopmostActiveLayer() {
         'channel-manage-modal',
         'channel-community-modal',
         'channel-about-modal',
-        'channel-customize-modal'
+        'channel-customize-modal',
+        'channel-playlist-modal'
     ];
     for (const subId of channelSubModals) {
         const subEl = document.getElementById(subId);
@@ -57476,6 +57477,10 @@ let activeChannelUnsubscribe = null;
 let activeChannelViewerPostId = null;
 let activeChannelManageFilter = 'videos';
 let activeChannelManageEditPostId = null;
+export const CHANNEL_PLAYLIST_TITLE_MAX = 20;
+export const CHANNEL_PLAYLIST_DESC_MAX = 120;
+let editingChannelPlaylistId = null;
+let pendingChannelPlaylistCoverUrl = '';
 
 /** Retorna true quando o canal do usuário está ativo (padrão true se ainda não definido). */
 export function isUserChannelEnabled(userData = currentProfile) {
@@ -58089,6 +58094,41 @@ export function closeLevelProgressionScreen() {
 
 export const openLevelProgressionScreen = openLevelProgressionModal;
 
+export function normalizeChannelPlaylistItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const title = String(raw.title || raw.name || '').trim().slice(0, CHANNEL_PLAYLIST_TITLE_MAX);
+    if (!title) return null;
+    const description = String(raw.description || raw.desc || '').trim().slice(0, CHANNEL_PLAYLIST_DESC_MAX);
+    const coverUrl = String(raw.coverUrl || raw.cover || '').trim();
+    const videoIds = Array.isArray(raw.videoIds)
+        ? [...new Set(raw.videoIds.filter(Boolean).map(String))]
+        : [];
+    const id = String(raw.id || '').trim() || `pl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const now = Date.now();
+    return {
+        id,
+        title,
+        description,
+        coverUrl,
+        videoIds,
+        createdAt: Number(raw.createdAt) || now,
+        updatedAt: Number(raw.updatedAt) || now
+    };
+}
+
+export function getChannelPlaylistsForUser(userData = null) {
+    const rawList = Array.isArray(userData?.channelPlaylists) ? userData.channelPlaylists : [];
+    const normalized = [];
+    const seenIds = new Set();
+    for (const item of rawList) {
+        const clean = normalizeChannelPlaylistItem(item);
+        if (!clean || seenIds.has(clean.id)) continue;
+        seenIds.add(clean.id);
+        normalized.push(clean);
+    }
+    return normalized;
+}
+
 export function getChannelMediaPostsForUser(uid, tab = 'inicio', playlistFilter = 'all', postsSource = cachedFeedPosts, userData = null) {
     const now = Date.now();
     const source = Array.isArray(postsSource) ? postsSource : [];
@@ -58130,9 +58170,21 @@ export function getChannelMediaPostsForUser(uid, tab = 'inicio', playlistFilter 
     if (tab === 'shorts') return sortPinnedShortsFirst(channelItems.filter(p => classifyChannelPostFormat(p) === 'shorts'));
     if (tab === 'podcasts') return channelItems.filter(p => classifyChannelPostFormat(p) === 'podcasts');
     if (tab === 'playlists') {
-        const playlistItems = channelItems.filter(p => (p.channelPlaylist || '').trim().length > 0 || (p.personalCategory || '').trim().length > 0);
+        const savedPlaylists = getChannelPlaylistsForUser(ownerData);
+        const allPlaylistVideoIds = new Set(savedPlaylists.flatMap(pl => pl.videoIds));
+        const playlistItems = channelItems.filter(p =>
+            allPlaylistVideoIds.has(String(p.id))
+            || (p.channelPlaylist || '').trim().length > 0
+            || (p.personalCategory || '').trim().length > 0
+        );
         if (playlistFilter && playlistFilter !== 'all') {
-            return playlistItems.filter(p => ((p.channelPlaylist || p.personalCategory || '').trim()) === playlistFilter);
+            const matchedPl = savedPlaylists.find(pl => pl.id === playlistFilter || pl.title === playlistFilter) || null;
+            const filterTitle = matchedPl ? matchedPl.title : String(playlistFilter).trim();
+            const matchedIds = matchedPl ? new Set(matchedPl.videoIds) : null;
+            return channelItems.filter(p =>
+                Boolean(matchedIds && matchedIds.has(String(p.id)))
+                || ((p.channelPlaylist || p.personalCategory || '').trim() === filterTitle)
+            );
         }
         return playlistItems;
     }
@@ -58698,27 +58750,103 @@ export function renderChannelScreen() {
         if (tabKey === 'playlists') btn.title = playlistsUnlocked ? 'Playlists' : 'Libera no Nível 50';
     });
 
-    // Barra de Playlists
+    // Barra e Cards de Playlists
     const playlistsBar = document.getElementById('channel-playlists-toolbar');
+    const playlistsCardsGrid = document.getElementById('channel-playlists-cards-grid');
     if (playlistsBar) {
         if (activeChannelTab === 'playlists' && playlistsUnlocked) {
-            const names = Array.from(new Set(
+            const savedPlaylists = getChannelPlaylistsForUser(userData);
+            const savedTitlesLower = new Set(savedPlaylists.map(pl => pl.title.toLowerCase()));
+            const legacyNames = Array.from(new Set(
                 allChannelVideos.map(p => (p.channelPlaylist || p.personalCategory || '').trim()).filter(Boolean)
-            ));
+            )).filter(name => !savedTitlesLower.has(name.toLowerCase()));
+            const createPlaylistBtnHtml = (isOwner && isChannelActive)
+                ? `<button type="button" id="channel-create-playlist-btn" class="channel-pill-btn channel-create-playlist-btn" title="Criar nova playlist"><i data-lucide="list-plus"></i><span>+ Criar Playlist</span></button>`
+                : '';
+            const allPlaylistsCount = getChannelMediaPostsForUser(uid, 'playlists', 'all', cachedFeedPosts, userData).length;
             playlistsBar.style.display = 'flex';
             playlistsBar.innerHTML = [
-                `<button type="button" class="channel-playlist-chip ${activeChannelPlaylistFilter === 'all' ? 'active' : ''}" data-playlist="all">Todas (${getChannelMediaPostsForUser(uid, 'playlists', 'all', cachedFeedPosts, userData).length})</button>`,
-                ...names.map(name => `<button type="button" class="channel-playlist-chip ${activeChannelPlaylistFilter === name ? 'active' : ''}" data-playlist="${escapeHTML(name)}">${escapeHTML(name)}</button>`)
-            ].join('');
+                createPlaylistBtnHtml,
+                `<button type="button" class="channel-playlist-chip ${activeChannelPlaylistFilter === 'all' ? 'active' : ''}" data-playlist="all">Todas (${allPlaylistsCount})</button>`,
+                ...savedPlaylists.map(pl => {
+                    const isPlActive = activeChannelPlaylistFilter === pl.id || activeChannelPlaylistFilter === pl.title;
+                    return `<button type="button" class="channel-playlist-chip ${isPlActive ? 'active' : ''}" data-playlist="${escapeHTML(pl.id)}">${escapeHTML(pl.title)}</button>`;
+                }),
+                ...legacyNames.map(name => `<button type="button" class="channel-playlist-chip ${activeChannelPlaylistFilter === name ? 'active' : ''}" data-playlist="${escapeHTML(name)}">${escapeHTML(name)}</button>`)
+            ].filter(Boolean).join('');
+            const createBtnEl = document.getElementById('channel-create-playlist-btn') || playlistsBar.querySelector?.('#channel-create-playlist-btn');
+            if (createBtnEl) {
+                createBtnEl.addEventListener('click', () => {
+                    playSound(clickSound);
+                    openChannelPlaylistModal(null);
+                });
+            }
             playlistsBar.querySelectorAll('.channel-playlist-chip').forEach(chip => {
                 chip.addEventListener('click', () => {
                     activeChannelPlaylistFilter = chip.dataset.playlist || 'all';
                     renderChannelScreen();
                 });
             });
+
+            if (playlistsCardsGrid) {
+                if (savedPlaylists.length > 0 && (isOwner || isChannelActive)) {
+                    playlistsCardsGrid.style.display = 'grid';
+                    playlistsCardsGrid.innerHTML = savedPlaylists.map(pl => {
+                        const plCount = getChannelMediaPostsForUser(uid, 'playlists', pl.id, cachedFeedPosts, userData).length;
+                        const isCardActive = activeChannelPlaylistFilter === pl.id || activeChannelPlaylistFilter === pl.title;
+                        const safePlId = escapeHTML(pl.id);
+                        const coverAttr = pl.coverUrl ? ` style="background-image:url('${escapeHTML(pl.coverUrl)}');"` : '';
+                        const ownerActionsHtml = (isOwner && isChannelActive)
+                            ? `<div class="channel-playlist-card-actions">
+                                    <button type="button" class="channel-pill-btn channel-playlist-card-btn" data-action="edit-channel-playlist" data-playlist-id="${safePlId}" title="Renomear ou editar playlist"><i data-lucide="edit-2"></i><span>Renomear</span></button>
+                                    <button type="button" class="channel-pill-btn channel-danger-pill channel-playlist-card-btn" data-action="delete-channel-playlist" data-playlist-id="${safePlId}" title="Excluir playlist"><i data-lucide="trash-2"></i><span>Excluir</span></button>
+                               </div>`
+                            : '';
+                        return `<article class="channel-playlist-card${isCardActive ? ' active' : ''}" data-playlist-id="${safePlId}">
+                            <div class="channel-playlist-card-cover"${coverAttr}>
+                                ${pl.coverUrl ? '' : '<i data-lucide="list-video"></i>'}
+                                <span class="channel-playlist-card-badge">${plCount} ${plCount === 1 ? 'vídeo' : 'vídeos'}</span>
+                            </div>
+                            <div class="channel-playlist-card-body">
+                                <h4 class="channel-playlist-card-title">${escapeHTML(pl.title)}</h4>
+                                ${pl.description ? `<p class="channel-playlist-card-desc">${escapeHTML(pl.description)}</p>` : ''}
+                                ${ownerActionsHtml}
+                            </div>
+                        </article>`;
+                    }).join('');
+                    playlistsCardsGrid.querySelectorAll('.channel-playlist-card').forEach(card => {
+                        card.addEventListener('click', (e) => {
+                            if (e?.target?.closest?.('[data-action]')) return;
+                            const pid = card.dataset?.playlistId || 'all';
+                            activeChannelPlaylistFilter = (activeChannelPlaylistFilter === pid) ? 'all' : pid;
+                            renderChannelScreen();
+                        });
+                    });
+                    playlistsCardsGrid.querySelectorAll('[data-action="edit-channel-playlist"]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e?.stopPropagation?.();
+                            playSound(clickSound);
+                            openChannelPlaylistModal(btn.dataset?.playlistId || null);
+                        });
+                    });
+                    playlistsCardsGrid.querySelectorAll('[data-action="delete-channel-playlist"]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e?.stopPropagation?.();
+                            deleteChannelPlaylist(btn.dataset?.playlistId || '');
+                        });
+                    });
+                } else {
+                    playlistsCardsGrid.style.display = 'none';
+                    playlistsCardsGrid.innerHTML = '';
+                }
+            }
         } else {
             playlistsBar.style.display = 'none';
             playlistsBar.innerHTML = '';
+            if (playlistsCardsGrid) {
+                playlistsCardsGrid.style.display = 'none';
+                playlistsCardsGrid.innerHTML = '';
+            }
         }
     }
 
@@ -58741,6 +58869,7 @@ export function renderChannelScreen() {
         if (communityBtn) communityBtn.style.display = 'none';
         if (tabsWrap && tabsWrap.style) tabsWrap.style.display = 'none';
         if (playlistsBar) playlistsBar.style.display = 'none';
+        if (playlistsCardsGrid) playlistsCardsGrid.style.display = 'none';
         if (mediaGridEl) {
             lastRenderedChannelGridKey = '';
             mediaGridEl.innerHTML = '';
@@ -58816,7 +58945,9 @@ export function renderChannelMediaGrid(items = [], tab = 'inicio', isOwner = fal
                 shorts: 'Nenhum Shorts / Reels publicado nesta aba ainda.',
                 imagens: 'Nenhuma imagem publicada no canal ainda.',
                 podcasts: 'Nenhum episódio de Podcast publicado ainda.',
-                playlists: 'Nenhum vídeo organizado em playlists ainda.'
+                playlists: activeChannelPlaylistFilter && activeChannelPlaylistFilter !== 'all'
+                    ? 'Nenhum vídeo adicionado nesta playlist ainda.'
+                    : 'Nenhum vídeo organizado em playlists ainda.'
             };
             emptyTextEl.innerText = labels[tab] || labels.inicio;
         }
@@ -59043,6 +59174,7 @@ export async function openUserChannelScreen(targetUid = null, fallbackData = nul
                     if (liveData.level !== undefined) currentProfile.level = liveData.level;
                     if (liveData.levelActionKeys !== undefined) currentProfile.levelActionKeys = liveData.levelActionKeys;
                     if (liveData.channelPinnedShorts !== undefined) currentProfile.channelPinnedShorts = liveData.channelPinnedShorts;
+                    if (liveData.channelPlaylists !== undefined) currentProfile.channelPlaylists = liveData.channelPlaylists;
                     if (liveData.bestCreatorBadgeUnlocked !== undefined) currentProfile.bestCreatorBadgeUnlocked = liveData.bestCreatorBadgeUnlocked;
                     if (liveData.vortexStarUnlocked !== undefined) currentProfile.vortexStarUnlocked = liveData.vortexStarUnlocked;
                     syncChannelEnabledUI();
@@ -59060,6 +59192,7 @@ export async function openUserChannelScreen(targetUid = null, fallbackData = nul
 
 export function closeUserChannelScreen() {
     closeChannelCustomizeScreen();
+    closeChannelPlaylistScreen();
     closeChannelManageScreen();
     closeChannelAnalyticsScreen();
     closeChannelMembershipScreen();
@@ -59156,6 +59289,286 @@ function syncCustomizeBannerPreviewUI(bannerUrl) {
     if (removeBtn) {
         removeBtn.style.display = bannerUrl ? 'inline-flex' : 'none';
     }
+}
+
+export function syncChannelPlaylistModalCounters() {
+    const titleInput = document.getElementById('channel-playlist-title-input');
+    const descInput = document.getElementById('channel-playlist-desc-input');
+    const titleCounter = document.getElementById('channel-playlist-title-counter');
+    const descCounter = document.getElementById('channel-playlist-desc-counter');
+    const videosCountEl = document.getElementById('channel-playlist-videos-count');
+    if (titleInput && typeof titleInput.value === 'string' && titleInput.value.length > CHANNEL_PLAYLIST_TITLE_MAX) {
+        titleInput.value = titleInput.value.slice(0, CHANNEL_PLAYLIST_TITLE_MAX);
+    }
+    if (descInput && typeof descInput.value === 'string' && descInput.value.length > CHANNEL_PLAYLIST_DESC_MAX) {
+        descInput.value = descInput.value.slice(0, CHANNEL_PLAYLIST_DESC_MAX);
+    }
+    if (titleCounter) {
+        const len = String(titleInput?.value || '').length;
+        titleCounter.innerText = `${len}/${CHANNEL_PLAYLIST_TITLE_MAX}`;
+    }
+    if (descCounter) {
+        const len = String(descInput?.value || '').length;
+        descCounter.innerText = `${len}/${CHANNEL_PLAYLIST_DESC_MAX}`;
+    }
+    if (videosCountEl) {
+        const checkedCount = typeof document.querySelectorAll === 'function'
+            ? document.querySelectorAll('#channel-playlist-videos-picker input[type="checkbox"]:checked').length
+            : 0;
+        videosCountEl.innerText = `${checkedCount} ${checkedCount === 1 ? 'selecionado' : 'selecionados'}`;
+    }
+}
+
+function syncChannelPlaylistCoverPreviewUI(coverUrl) {
+    const preview = document.getElementById('channel-playlist-cover-preview');
+    const placeholder = document.getElementById('channel-playlist-cover-placeholder');
+    const removeBtn = document.getElementById('channel-playlist-cover-remove-btn');
+    const cleanUrl = String(coverUrl || '').trim();
+    if (preview) {
+        preview.style.backgroundImage = cleanUrl ? `url('${cleanUrl}')` : '';
+    }
+    if (placeholder) {
+        placeholder.style.display = cleanUrl ? 'none' : 'inline';
+    }
+    if (removeBtn) {
+        removeBtn.style.display = cleanUrl ? 'inline-flex' : 'none';
+    }
+}
+
+export function closeChannelPlaylistScreen() {
+    const modal = document.getElementById('channel-playlist-modal');
+    if (!modal) return;
+    modal.classList?.remove('active');
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+    editingChannelPlaylistId = null;
+}
+
+export function openChannelPlaylistModal(playlistId = null) {
+    if (!currentUser?.uid) return false;
+    const modal = document.getElementById('channel-playlist-modal');
+    if (!modal) return false;
+    const userData = getEffectiveChannelUserData(currentUser.uid, currentProfile);
+    const playlists = getChannelPlaylistsForUser(userData);
+    const targetPl = playlistId ? (playlists.find(p => p.id === String(playlistId)) || null) : null;
+
+    editingChannelPlaylistId = targetPl ? targetPl.id : null;
+    pendingChannelPlaylistCoverUrl = targetPl ? targetPl.coverUrl : '';
+
+    const modalTitleEl = document.getElementById('channel-playlist-modal-title');
+    const saveBtnEl = document.getElementById('save-channel-playlist-btn');
+    const titleInput = document.getElementById('channel-playlist-title-input');
+    const descInput = document.getElementById('channel-playlist-desc-input');
+    const pickerEl = document.getElementById('channel-playlist-videos-picker');
+
+    if (modalTitleEl) modalTitleEl.innerText = targetPl ? 'Renomear / Editar Playlist' : 'Criar Playlist';
+    if (saveBtnEl) saveBtnEl.innerText = targetPl ? 'Salvar Playlist' : 'Criar Playlist';
+    if (titleInput) titleInput.value = targetPl ? targetPl.title : '';
+    if (descInput) descInput.value = targetPl ? targetPl.description : '';
+    syncChannelPlaylistCoverPreviewUI(pendingChannelPlaylistCoverUrl);
+
+    if (pickerEl) {
+        const channelVideos = getChannelMediaPostsForUser(currentUser.uid, 'inicio', 'all', cachedFeedPosts, userData);
+        const selectedIds = new Set(targetPl ? targetPl.videoIds : []);
+        if (!channelVideos.length) {
+            pickerEl.innerHTML = '<div style="font-size:0.78rem; color:#94a3b8; padding:6px;">Nenhum vídeo publicado no canal ainda. Você já pode criar a playlist e adicionar vídeos depois.</div>';
+        } else {
+            pickerEl.innerHTML = channelVideos.map(v => {
+                const vidId = String(v.id || '');
+                const label = String(v.title || v.caption || 'Vídeo sem título').trim();
+                const isChecked = selectedIds.has(vidId) || (targetPl && (v.channelPlaylist || '').trim() === targetPl.title);
+                return `<label class="channel-playlist-video-option">
+                    <input type="checkbox" value="${escapeHTML(vidId)}"${isChecked ? ' checked' : ''}>
+                    <span>${escapeHTML(label)}</span>
+                </label>`;
+            }).join('');
+            pickerEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.addEventListener('change', syncChannelPlaylistModalCounters);
+            });
+        }
+    }
+
+    syncChannelPlaylistModalCounters();
+    const scrollBody = document.getElementById('channel-playlist-scroll-body');
+    if (scrollBody) scrollBody.scrollTop = 0;
+
+    modal.classList?.add('active');
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.lucide) lucide.createIcons();
+    return true;
+}
+
+export async function handleChannelPlaylistCoverFile(file) {
+    if (!file || !currentUser?.uid) return '';
+    showToast('Processando capa...', 'Otimizando capa da playlist...', 'blue');
+    let coverDataUrl = '';
+    try {
+        if (typeof file === 'string' && file.startsWith('data:image/')) {
+            coverDataUrl = file;
+        } else {
+            if (typeof compressImageFileToKB === 'function') {
+                const compressed = await compressImageFileToKB(file, { maxDimension: 960, targetMaxKB: 180, quality: 0.8 });
+                coverDataUrl = compressed?.dataUrl || compressed?.data || '';
+            }
+            if (!coverDataUrl && typeof compressImage === 'function') {
+                coverDataUrl = await compressImage(file, 960, 0.8);
+            }
+        }
+    } catch (err) {
+        console.error('Erro ao comprimir capa da playlist:', err);
+    }
+    if (!coverDataUrl) {
+        showToast('Erro na Capa', 'Não foi possível processar a imagem da capa.', 'red');
+        return '';
+    }
+    pendingChannelPlaylistCoverUrl = coverDataUrl;
+    syncChannelPlaylistCoverPreviewUI(coverDataUrl);
+    showToast('Capa carregada! 🖼️', 'Clique em salvar para aplicar na playlist.', 'green');
+    return coverDataUrl;
+}
+
+export function removeChannelPlaylistCover() {
+    pendingChannelPlaylistCoverUrl = '';
+    syncChannelPlaylistCoverPreviewUI('');
+    return true;
+}
+
+async function persistChannelPlaylistsList(nextList) {
+    if (!currentUser?.uid) return;
+    if (currentProfile) currentProfile.channelPlaylists = nextList;
+    if (activeChannelUid === currentUser.uid && activeChannelUserData) {
+        activeChannelUserData.channelPlaylists = nextList;
+    }
+    if (typeof contactUserDataMap !== 'undefined' && contactUserDataMap?.set) {
+        const prev = contactUserDataMap.get(currentUser.uid) || {};
+        contactUserDataMap.set(currentUser.uid, { ...prev, channelPlaylists: nextList });
+    }
+    try {
+        if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                channelPlaylists: nextList,
+                updatedAt: Date.now()
+            }, { merge: true });
+        }
+    } catch (err) {
+        console.error('Erro ao salvar playlists do canal:', err);
+    }
+}
+
+export async function saveChannelPlaylist(overrideData = null) {
+    if (!currentUser?.uid) return { success: false, error: 'Faça login para salvar playlist.' };
+    const titleInput = document.getElementById('channel-playlist-title-input');
+    const descInput = document.getElementById('channel-playlist-desc-input');
+
+    const rawTitle = (overrideData && overrideData.title !== undefined)
+        ? String(overrideData.title)
+        : String(titleInput?.value || '');
+    const cleanTitle = rawTitle.trim().slice(0, CHANNEL_PLAYLIST_TITLE_MAX);
+    if (!cleanTitle) {
+        showToast('Nome obrigatório', 'Informe um nome para a playlist (até 20 caracteres).', 'red');
+        return { success: false, error: 'Informe um nome para a playlist.' };
+    }
+
+    const rawDesc = (overrideData && overrideData.description !== undefined)
+        ? String(overrideData.description)
+        : String(descInput?.value || '');
+    const cleanDesc = rawDesc.trim().slice(0, CHANNEL_PLAYLIST_DESC_MAX);
+
+    const coverUrl = (overrideData && overrideData.coverUrl !== undefined)
+        ? String(overrideData.coverUrl || '').trim()
+        : String(pendingChannelPlaylistCoverUrl || '').trim();
+
+    let selectedVideoIds = [];
+    if (overrideData && Array.isArray(overrideData.videoIds)) {
+        selectedVideoIds = [...new Set(overrideData.videoIds.filter(Boolean).map(String))];
+    } else if (typeof document.querySelectorAll === 'function') {
+        selectedVideoIds = Array.from(document.querySelectorAll('#channel-playlist-videos-picker input[type="checkbox"]:checked'))
+            .map(el => String(el.value || '').trim())
+            .filter(Boolean);
+    }
+
+    const targetId = (overrideData && overrideData.id) ? String(overrideData.id) : editingChannelPlaylistId;
+    const existingList = getChannelPlaylistsForUser(currentProfile);
+    const now = Date.now();
+    let savedPlaylist = null;
+    let nextList = [];
+
+    if (targetId && existingList.some(pl => pl.id === targetId)) {
+        nextList = existingList.map(pl => {
+            if (pl.id !== targetId) return pl;
+            savedPlaylist = {
+                ...pl,
+                title: cleanTitle,
+                description: cleanDesc,
+                coverUrl,
+                videoIds: selectedVideoIds,
+                updatedAt: now
+            };
+            return savedPlaylist;
+        });
+    } else {
+        savedPlaylist = {
+            id: targetId || `pl_${now}_${Math.random().toString(36).slice(2, 7)}`,
+            title: cleanTitle,
+            description: cleanDesc,
+            coverUrl,
+            videoIds: selectedVideoIds,
+            createdAt: now,
+            updatedAt: now
+        };
+        nextList = [...existingList, savedPlaylist];
+    }
+
+    await persistChannelPlaylistsList(nextList);
+    closeChannelPlaylistScreen();
+    renderChannelScreen();
+    showToast(
+        targetId ? 'Playlist Atualizada! ✨' : 'Playlist Criada! 🎬',
+        `A playlist "${cleanTitle}" foi salva com sucesso.`,
+        'green'
+    );
+    return { success: true, playlist: savedPlaylist, playlists: nextList };
+}
+
+export async function renameChannelPlaylist(playlistId, newTitle) {
+    if (!currentUser?.uid) return { success: false, error: 'Faça login para renomear playlist.' };
+    const cleanId = String(playlistId || '').trim();
+    const cleanTitle = String(newTitle || '').trim().slice(0, CHANNEL_PLAYLIST_TITLE_MAX);
+    if (!cleanId || !cleanTitle) {
+        showToast('Nome inválido', 'Informe um nome válido com até 20 caracteres.', 'red');
+        return { success: false, error: 'Nome ou playlist inválido.' };
+    }
+    const existingList = getChannelPlaylistsForUser(currentProfile);
+    let updated = null;
+    const nextList = existingList.map(pl => {
+        if (pl.id !== cleanId) return pl;
+        updated = { ...pl, title: cleanTitle, updatedAt: Date.now() };
+        return updated;
+    });
+    if (!updated) {
+        return { success: false, error: 'Playlist não encontrada.' };
+    }
+    await persistChannelPlaylistsList(nextList);
+    renderChannelScreen();
+    showToast('Playlist Renomeada! ✏️', `Agora se chama "${cleanTitle}".`, 'green');
+    return { success: true, playlist: updated, playlists: nextList };
+}
+
+export async function deleteChannelPlaylist(playlistId) {
+    if (!currentUser?.uid) return { success: false };
+    const cleanId = String(playlistId || '').trim();
+    if (!cleanId) return { success: false };
+    const existingList = getChannelPlaylistsForUser(currentProfile);
+    const nextList = existingList.filter(pl => pl.id !== cleanId);
+    if (nextList.length === existingList.length) return { success: false };
+    if (activeChannelPlaylistFilter === cleanId) {
+        activeChannelPlaylistFilter = 'all';
+    }
+    await persistChannelPlaylistsList(nextList);
+    renderChannelScreen();
+    showToast('Playlist Excluída', 'A playlist foi removida do canal.', 'blue');
+    return { success: true, playlists: nextList };
 }
 
 export function openChannelCustomizeModal() {
@@ -63519,8 +63932,25 @@ function bindChannelScreenListeners() {
     document.getElementById('channel-member-check-pix-btn')?.addEventListener('click', () => checkChannelMemberPaymentStatus());
     document.getElementById('channel-member-success-close-btn')?.addEventListener('click', closeChannelMemberCheckoutModal);
 
+    document.getElementById('channel-playlist-title-input')?.addEventListener('input', syncChannelPlaylistModalCounters);
+    document.getElementById('channel-playlist-desc-input')?.addEventListener('input', syncChannelPlaylistModalCounters);
+    const playlistCoverFileInput = document.getElementById('channel-playlist-cover-input');
+    document.getElementById('channel-playlist-cover-upload-btn')?.addEventListener('click', () => {
+        playSound(clickSound);
+        playlistCoverFileInput?.click();
+    });
+    playlistCoverFileInput?.addEventListener('change', async (e) => {
+        const file = e?.target?.files?.[0];
+        if (e?.target) e.target.value = '';
+        if (file) await handleChannelPlaylistCoverFile(file);
+    });
+    document.getElementById('channel-playlist-cover-remove-btn')?.addEventListener('click', removeChannelPlaylistCover);
+    document.getElementById('save-channel-playlist-btn')?.addEventListener('click', () => saveChannelPlaylist());
+    document.getElementById('channel-playlist-topbar-save-btn')?.addEventListener('click', () => saveChannelPlaylist());
+
     [
         ['close-channel-customize-modal', 'channel-customize-modal'],
+        ['close-channel-playlist-modal', 'channel-playlist-modal'],
         ['close-channel-about-modal', 'channel-about-modal'],
         ['close-channel-community-modal', 'channel-community-modal'],
         ['close-channel-manage-modal', 'channel-manage-modal'],
@@ -63552,6 +63982,18 @@ if (typeof window !== 'undefined') {
     window.classifyChannelPostFormat = classifyChannelPostFormat;
     window.collectChannelLinks = collectChannelLinks;
     window.getChannelMediaPostsForUser = getChannelMediaPostsForUser;
+    window.CHANNEL_PLAYLIST_TITLE_MAX = CHANNEL_PLAYLIST_TITLE_MAX;
+    window.CHANNEL_PLAYLIST_DESC_MAX = CHANNEL_PLAYLIST_DESC_MAX;
+    window.normalizeChannelPlaylistItem = normalizeChannelPlaylistItem;
+    window.getChannelPlaylistsForUser = getChannelPlaylistsForUser;
+    window.syncChannelPlaylistModalCounters = syncChannelPlaylistModalCounters;
+    window.openChannelPlaylistModal = openChannelPlaylistModal;
+    window.closeChannelPlaylistScreen = closeChannelPlaylistScreen;
+    window.handleChannelPlaylistCoverFile = handleChannelPlaylistCoverFile;
+    window.removeChannelPlaylistCover = removeChannelPlaylistCover;
+    window.saveChannelPlaylist = saveChannelPlaylist;
+    window.renameChannelPlaylist = renameChannelPlaylist;
+    window.deleteChannelPlaylist = deleteChannelPlaylist;
     window.getChannelFollowerAnalytics = getChannelFollowerAnalytics;
     window.openChannelAnalyticsModal = openChannelAnalyticsModal;
     window.openChannelAnalyticsScreen = openChannelAnalyticsModal;

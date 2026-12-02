@@ -1,6 +1,6 @@
 {
-  "version": "1.0.349",
-  "build": 349,
+  "version": "1.0.350",
+  "build": 350,
   "releaseDate": "2026-12-02",
-  "notes": "IA VORTEX Shield: emojis pulsantes sem limite para Super Fã e Seja Membro do canal, mantendo restrição de comentários e emojis repetidos apenas para não-membros e não-fãs v1.0.349"
+  "notes": "Criação, renomeação (até 20 caracteres), descrição curta (até 120 caracteres) e capa personalizada para Playlists do Canal v1.0.350"
 }

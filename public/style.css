@@ -33030,6 +33030,180 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     background: #ffffff;
     color: #0f0f0f;
 }
+.channel-create-playlist-btn {
+    flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(255, 240, 31, 0.16));
+    border: 1px solid rgba(255, 240, 31, 0.48);
+    color: #fef08a;
+    padding: 6px 13px;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+.channel-create-playlist-btn:hover {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.38), rgba(255, 240, 31, 0.26));
+    border-color: rgba(255, 240, 31, 0.85);
+}
+.channel-playlists-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    padding: 4px 12px 14px;
+    width: 100%;
+    box-sizing: border-box;
+}
+.channel-playlist-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    cursor: pointer;
+}
+.channel-playlist-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+.channel-playlist-card.active {
+    border-color: #ffe600;
+    box-shadow: 0 0 0 1px rgba(255, 230, 0, 0.45), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.channel-playlist-card-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: linear-gradient(135deg, #1f1b38, #111827);
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.42);
+}
+.channel-playlist-card-cover i {
+    width: 30px;
+    height: 30px;
+}
+.channel-playlist-card-badge {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+.channel-playlist-card-body {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+}
+.channel-playlist-card-title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+    word-break: break-word;
+}
+.channel-playlist-card-desc {
+    margin: 0;
+    font-size: 0.77rem;
+    color: #a1a1aa;
+    line-height: 1.38;
+    word-break: break-word;
+}
+.channel-playlist-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+.channel-playlist-card-btn {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+}
+.channel-playlist-container {
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 16px 14px 48px;
+    box-sizing: border-box;
+}
+.channel-playlist-cover-preview {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 220px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(15, 23, 42, 0.92));
+    background-size: cover;
+    background-position: center;
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #a1a1aa;
+    font-size: 0.84rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+.channel-playlist-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.channel-playlist-field-head .channel-modal-label {
+    margin-bottom: 0;
+}
+.channel-playlist-counter {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+.channel-playlist-videos-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.channel-playlist-video-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: #e4e4e7;
+}
+.channel-playlist-video-option span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.channel-playlist-save-btn {
+    width: 100%;
+    margin-top: 8px;
+}
 
 /* Grade Instagram (quadradinhos de Vídeos e Reels abaixo das abas) */
 .channel-ig-grid {
@@ -36520,6 +36694,10 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     #channel-panel .channel-playlists-toolbar {
         padding: 12px 0;
     }
+    #channel-panel .channel-playlists-cards-grid {
+        padding: 4px 0 18px;
+        gap: 14px;
+    }
     #channel-panel .channel-ig-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 14px;
@@ -36539,7 +36717,8 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     .channel-community-container,
     .channel-level-container,
     .channel-about-container,
-    .channel-manage-container {
+    .channel-manage-container,
+    .channel-playlist-container {
         max-width: 1040px;
         padding-left: 28px;
         padding-right: 28px;
