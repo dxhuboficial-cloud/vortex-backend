@@ -1,6 +1,6 @@
 {
-  "version": "1.0.345",
-  "build": 345,
+  "version": "1.0.346",
+  "build": 346,
   "releaseDate": "2026-12-02",
-  "notes": "Organização dos 3 cards do topo do Painel ADM (Manutenção, Evento🍀 e Escudo Anti-Clone) em faixa horizontal com barra de rolagem para celular v1.0.345"
+  "notes": "Correção da restrição da IA ao enviar emojis de Fã e Membro nos comentários (múltiplos emojis no mesmo post, Super Fã e dono do canal) v1.0.346"
 }

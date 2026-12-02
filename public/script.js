@@ -24906,7 +24906,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.345';
+export const CURRENT_APP_VERSION = '1.0.346';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -35501,6 +35501,9 @@ export async function submitInlineComment(postId, text) {
             }
         }
         const commentId = 'comm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        if (postObj.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
+            await ensurePostOwnerChannelDataLoaded(postObj.authorUid).catch(() => {});
+        }
         const isMyVip = checkIsVipUser(currentProfile);
         const memberCtx = getChannelMemberCommentContext(postObj, currentUser.uid);
         const superFanCtx = getChannelSuperFanCommentContext(postObj, currentUser.uid);
@@ -38653,6 +38656,37 @@ function bindFeedInteractions(feedList, posts = []) {
                 openPostCommentCards.add(postId);
                 const input = commentsSection.querySelector('.feed-comment-input');
                 if (input) setTimeout(() => input.focus(), 80);
+                const targetPost = getLivePosts().find(p => p && p.id === postId);
+                if (targetPost?.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function' && !commentsSection.querySelector('.feed-member-emojis-bar')) {
+                    ensurePostOwnerChannelDataLoaded(targetPost.authorUid).then(() => {
+                        if (commentsSection.querySelector('.feed-member-emojis-bar')) return;
+                        const barHtml = buildMemberEmojiPickerBarHTML(targetPost, 'inline');
+                        const formEl = commentsSection.querySelector('.feed-comment-form');
+                        if (barHtml && formEl) {
+                            if (typeof formEl.insertAdjacentHTML === 'function') {
+                                formEl.insertAdjacentHTML('beforebegin', barHtml);
+                            } else {
+                                const tmp = document.createElement('div');
+                                tmp.innerHTML = barHtml;
+                                const barNode = tmp.firstElementChild || tmp;
+                                formEl.parentNode?.insertBefore?.(barNode, formEl);
+                            }
+                            commentsSection.querySelectorAll('[data-action="insert-member-emoji"]').forEach(eb => {
+                                if (!markFeedNodeBound(eb)) return;
+                                eb.addEventListener('click', (ev) => {
+                                    ev.preventDefault();
+                                    ev.stopPropagation();
+                                    const emoji = eb.dataset.emoji || '';
+                                    const targetInp = commentsSection.querySelector(`.feed-comment-input[data-post-id="${postId}"]`);
+                                    if (targetInp && emoji) {
+                                        targetInp.value = `${targetInp.value || ''}${emoji}`.slice(0, 220);
+                                        targetInp.focus?.();
+                                    }
+                                });
+                            });
+                        }
+                    }).catch(() => {});
+                }
             } else {
                 openPostCommentCards.delete(postId);
             }
@@ -39518,6 +39552,14 @@ export function openPostCommentModal(post) {
 
     renderCommentsModalList();
     renderCommentModalMemberEmojiBar(post);
+    if (post?.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
+        ensurePostOwnerChannelDataLoaded(post.authorUid).then(() => {
+            if (activeCommentPost && activeCommentPost.id === post.id) {
+                renderCommentModalMemberEmojiBar(activeCommentPost);
+                renderCommentsModalList();
+            }
+        }).catch(() => {});
+    }
 
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
@@ -39811,6 +39853,9 @@ export async function submitPostComment() {
         }
     }
 
+    if (activeCommentPost.authorUid && typeof ensurePostOwnerChannelDataLoaded === 'function') {
+        await ensurePostOwnerChannelDataLoaded(activeCommentPost.authorUid).catch(() => {});
+    }
     const isMyVip = checkIsVipUser(currentProfile);
     const memberCtx = getChannelMemberCommentContext(activeCommentPost, currentUser.uid);
     const superFanCtx = getChannelSuperFanCommentContext(activeCommentPost, currentUser.uid);
@@ -47597,6 +47642,7 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.COMMENT_BLOCK_48H_MS = COMMENT_BLOCK_48H_MS;
     window.LIKE_BLOCK_24H_MS = LIKE_BLOCK_24H_MS;
     window.canUserCommentByAI = canUserCommentByAI;
+    window.isEmojiOnlyCommentText = isEmojiOnlyCommentText;
     window.applyCommentPunishmentByAI = applyCommentPunishmentByAI;
     window.unblockUserCommentsByAI = unblockUserCommentsByAI;
     window.analyzeCommentByAI = analyzeCommentByAI;
@@ -54812,11 +54858,24 @@ function normalizeCommentForCompare(text = '') {
         .trim();
 }
 
+const COMMENT_EMOJI_UNIT_REGEX = /(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\uD83C[\uDFFB-\uDFFF])?(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\uD83C[\uDFFB-\uDFFF])?)*/gu;
+
+export function isEmojiOnlyCommentText(text = '') {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return false;
+    const matches = trimmed.match(COMMENT_EMOJI_UNIT_REGEX);
+    if (!matches || matches.length === 0) return false;
+    const stripped = trimmed.replace(COMMENT_EMOJI_UNIT_REGEX, '').replace(/[\s\uFE0F\u200D]/g, '');
+    return stripped.length === 0;
+}
+
 function isRandomOrSpamCommentForAI(text = '') {
     const trimmed = String(text || '').trim();
     if (!trimmed) return false;
+    const textWithoutEmojis = trimmed.replace(COMMENT_EMOJI_UNIT_REGEX, '').replace(/[\uFE0F\u200D]/g, '').trim();
+    if (!textWithoutEmojis) return false;
     // Repetição extrema do mesmo caractere (ex: aaaaaaa / kkkkkkkkkkk)
-    if (/(.)\1{6,}/i.test(trimmed)) return true;
+    if (/(.)\1{6,}/i.test(textWithoutEmojis)) return true;
     const norm = normalizeCommentForCompare(trimmed);
     const words = norm.split(' ').filter(Boolean);
     // Mesma palavra repetida 3 ou mais vezes consecutivas/seguidas (ex: "top top top top")
@@ -55025,12 +55084,15 @@ export function analyzeCommentByAI({
         }
     }
 
+    const isPureEmoji = isEmojiOnlyCommentText(cleanText);
+
     // 3. Envios muito rápidos (rajada em < 20s -> apagar e bloquear por 48h)
     if (uid && trackRate) {
         const hist = (aiBehaviorTracker.commentTimestamps.get(uid) || []).filter(c => now - c.ts <= 25000);
-        hist.push({ ts: now, postId, commentId, text: cleanText });
+        hist.push({ ts: now, postId, commentId, text: cleanText, isPureEmoji });
         aiBehaviorTracker.commentTimestamps.set(uid, hist);
-        if (hist.length >= 3) {
+        const nonEmojiCount = hist.filter(h => !h.isPureEmoji).length;
+        if ((!isPureEmoji && nonEmojiCount >= 3) || hist.length >= 12) {
             isTooFast = true;
             signals.push(`Comentários enviados muito rápido (${hist.length} em 25s — bloqueio 48h)`);
         }
@@ -55048,11 +55110,11 @@ export function analyzeCommentByAI({
 
     if (uid) {
         const sameUserOnPost = othersOnPost.filter(c => c.authorUid === uid);
-        if (sameUserOnPost.length >= 1 && sameUserOnPost.some(c => normalizeCommentForCompare(c.text || '') === normNew)) {
+        if (normNew && sameUserOnPost.length >= 1 && sameUserOnPost.some(c => normalizeCommentForCompare(c.text || '') === normNew)) {
             isRepetitive = true;
             signals.push('Mesmo usuário enviando comentários repetidos no post');
         }
-        if (sameUserOnPost.length >= 3) {
+        if (!isPureEmoji && sameUserOnPost.length >= 3) {
             isRepetitive = true;
             signals.push(`Usuário enviou muitos comentários seguidos no mesmo post (${sameUserOnPost.length + 1}x)`);
         }
@@ -55124,7 +55186,7 @@ export function moderatePostCommentsByAI(post = null, options = {}) {
     // Identifica autores com envio muito rápido dentro dos comentários armazenados no post
     const rapidBurstAuthors = new Set();
     for (const c of post.comments) {
-        if (!c || !c.authorUid) continue;
+        if (!c || !c.authorUid || isEmojiOnlyCommentText(c.text || '')) continue;
         const ts = Number(c.createdAt) || 0;
         if (!ts) continue;
         const arr = authorTimestampsMap.get(c.authorUid) || [];
@@ -59163,10 +59225,36 @@ export function isUserActiveChannelMember(ownerData, subscriberUid) {
     return true;
 }
 
+export async function ensurePostOwnerChannelDataLoaded(ownerUid) {
+    const uid = String(ownerUid || '').trim();
+    if (!uid) return null;
+    if (currentUser?.uid === uid && currentProfile && (Array.isArray(currentProfile.channelMembers) || Array.isArray(currentProfile.channelSuperFans))) {
+        return currentProfile;
+    }
+    if (typeof activeChannelUid !== 'undefined' && activeChannelUid === uid && activeChannelUserData && (Array.isArray(activeChannelUserData.channelMembers) || Array.isArray(activeChannelUserData.channelSuperFans))) {
+        return activeChannelUserData;
+    }
+    const existing = typeof contactUserDataMap !== 'undefined' ? contactUserDataMap?.get?.(uid) : null;
+    if (existing && (Array.isArray(existing.channelMembers) || Array.isArray(existing.channelSuperFans)) && existing.channelMemberPerks !== undefined) {
+        return existing;
+    }
+    try {
+        if (typeof db !== 'undefined' && db && typeof getDoc === 'function' && typeof doc === 'function') {
+            const snap = await getDoc(doc(db, 'users', uid));
+            if (snap?.exists?.()) {
+                const merged = { ...(existing || {}), ...snap.data(), uid };
+                contactUserDataMap?.set?.(uid, merged);
+                return merged;
+            }
+        }
+    } catch (_) {}
+    return existing || null;
+}
+
 export function getChannelMemberCommentContext(post, authorUid, commentObj = null) {
     const ownerUid = String(post?.authorUid || '').trim();
     let ownerData = typeof getPostAuthorUserData === 'function' ? getPostAuthorUserData(post) : null;
-    if ((!ownerData || !Array.isArray(ownerData.channelMembers)) && ownerUid) {
+    if ((!ownerData || !Array.isArray(ownerData.channelMembers) || !Array.isArray(ownerData.channelSuperFans)) && ownerUid) {
         const cached = (typeof contactUserDataMap !== 'undefined' && contactUserDataMap?.get?.(ownerUid))
             || ((typeof activeChannelUid !== 'undefined' && activeChannelUid === ownerUid) ? activeChannelUserData : null)
             || ((currentUser?.uid === ownerUid) ? currentProfile : null);
@@ -59177,30 +59265,41 @@ export function getChannelMemberCommentContext(post, authorUid, commentObj = nul
     const isMember = hasOwnerMembersLoaded
         ? isUserActiveChannelMember(ownerData, authorUid)
         : Boolean(commentObj?.isChannelMember);
-    if (!isMember) {
+    const hasOwnerFansLoaded = Boolean(ownerData && Array.isArray(ownerData.channelSuperFans));
+    const isSuperFan = hasOwnerFansLoaded
+        ? isUserActiveChannelSuperFan(ownerData, authorUid)
+        : Boolean(commentObj?.isChannelSuperFan);
+    const isChannelOwner = Boolean(ownerUid && authorUid && String(ownerUid) === String(authorUid));
+    const hasAnimatedEmojiAccess = isMember || isSuperFan || isChannelOwner;
+
+    if (!hasAnimatedEmojiAccess) {
         return {
             isMember: false,
+            isSuperFan: false,
+            isChannelOwner: false,
             exclusiveBadge: false,
             commentPriority: false,
             animatedEmojis: false,
             animatedEmojiList: []
         };
     }
-    const useExclusiveBadge = ownerData?.channelMemberPerks !== undefined
+    const useExclusiveBadge = isMember && (ownerData?.channelMemberPerks !== undefined
         ? perks.exclusiveBadge
-        : (commentObj?.memberExclusiveBadge !== undefined ? Boolean(commentObj.memberExclusiveBadge) : perks.exclusiveBadge);
-    const useCommentPriority = ownerData?.channelMemberPerks !== undefined
+        : (commentObj?.memberExclusiveBadge !== undefined ? Boolean(commentObj.memberExclusiveBadge) : perks.exclusiveBadge));
+    const useCommentPriority = isMember && (ownerData?.channelMemberPerks !== undefined
         ? perks.commentPriority
-        : (commentObj?.memberPriority !== undefined ? Boolean(commentObj.memberPriority) : perks.commentPriority);
+        : (commentObj?.memberPriority !== undefined ? Boolean(commentObj.memberPriority) : perks.commentPriority));
     const useAnimatedEmojis = ownerData?.channelMemberPerks !== undefined
         ? (perks.animatedEmojis && perks.animatedEmojiList.length > 0)
         : (commentObj?.memberAnimatedEmojis !== undefined ? (Boolean(commentObj.memberAnimatedEmojis) && perks.animatedEmojiList.length > 0) : (perks.animatedEmojis && perks.animatedEmojiList.length > 0));
     return {
-        isMember: true,
+        isMember,
+        isSuperFan,
+        isChannelOwner,
         exclusiveBadge: useExclusiveBadge,
         commentPriority: useCommentPriority,
         animatedEmojis: useAnimatedEmojis,
-        animatedEmojiList: perks.animatedEmojiList
+        animatedEmojiList: useAnimatedEmojis ? perks.animatedEmojiList : []
     };
 }
 
@@ -59219,16 +59318,18 @@ export function formatCommentTextWithAnimatedEmojis(text, allowedEmojis = []) {
 export function buildMemberEmojiPickerBarHTML(post, mode = 'inline') {
     if (!post || !currentUser?.uid) return '';
     const ctx = getChannelMemberCommentContext(post, currentUser.uid);
-    if (!ctx.isMember || !ctx.animatedEmojis || !ctx.animatedEmojiList.length) return '';
+    if (!ctx.animatedEmojis || !ctx.animatedEmojiList.length) return '';
     const postIdAttr = escapeHTML(String(post.id || ''));
     const wrapperClass = mode === 'modal' ? 'comment-member-emojis-bar' : 'feed-member-emojis-bar';
     const buttonsHtml = ctx.animatedEmojiList.map(emoji =>
         `<button type="button" class="comment-member-emoji-btn" data-action="insert-member-emoji" data-post-id="${postIdAttr}" data-emoji="${escapeHTML(emoji)}" title="Inserir emoji animado ${escapeHTML(emoji)}"><span class="member-animated-emoji">${escapeHTML(emoji)}</span></button>`
     ).join('');
+    const modalLabel = ctx.isMember ? '👑 Emojis de Membro:' : (ctx.isSuperFan ? '🏆 Emojis de Fã:' : '✨ Emojis do Canal:');
+    const inlineLabel = ctx.isMember ? '👑 Membro:' : (ctx.isSuperFan ? '🏆 Fã:' : '✨ Canal:');
     if (mode === 'modal') {
-        return `<span class="comment-member-emojis-label">👑 Emojis de Membro:</span>${buttonsHtml}`;
+        return `<span class="comment-member-emojis-label">${modalLabel}</span>${buttonsHtml}`;
     }
-    return `<div class="${wrapperClass}" data-post-id="${postIdAttr}" aria-label="Emojis animados exclusivos de Membro"><span class="comment-member-emojis-label">👑 Membro:</span>${buttonsHtml}</div>`;
+    return `<div class="${wrapperClass}" role="group" data-post-id="${postIdAttr}" aria-label="Emojis animados exclusivos de Membro e Fã"><span class="comment-member-emojis-label">${inlineLabel}</span>${buttonsHtml}</div>`;
 }
 
 export function renderCommentModalMemberEmojiBar(post = activeCommentPost) {
@@ -63290,7 +63391,9 @@ if (typeof window !== 'undefined') {
     window.DEFAULT_CHANNEL_MEMBER_PERKS = DEFAULT_CHANNEL_MEMBER_PERKS;
     window.normalizeChannelMemberPerks = normalizeChannelMemberPerks;
     window.isUserActiveChannelMember = isUserActiveChannelMember;
+    window.ensurePostOwnerChannelDataLoaded = ensurePostOwnerChannelDataLoaded;
     window.getChannelMemberCommentContext = getChannelMemberCommentContext;
+    window.buildMemberEmojiPickerBarHTML = buildMemberEmojiPickerBarHTML;
     window.formatCommentTextWithAnimatedEmojis = formatCommentTextWithAnimatedEmojis;
     window.renderCommentModalMemberEmojiBar = renderCommentModalMemberEmojiBar;
     window.SUPERFAN_CELEBRATION_KEYWORDS = SUPERFAN_CELEBRATION_KEYWORDS;
