@@ -1,6 +1,6 @@
 {
-  "version": "1.0.344",
-  "build": 344,
+  "version": "1.0.345",
+  "build": 345,
   "releaseDate": "2026-12-02",
-  "notes": "Escudo de Segurança Anti-Clone, Anti-Gerador de APK, Anti-WebView, Anti-Iframe e Navegadores Falsos + chave no Painel ADM para bloquear navegadores externos (v1.0.344)"
+  "notes": "Organização dos 3 cards do topo do Painel ADM (Manutenção, Evento🍀 e Escudo Anti-Clone) em faixa horizontal com barra de rolagem para celular v1.0.345"
 }

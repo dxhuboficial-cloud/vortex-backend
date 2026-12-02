@@ -38434,6 +38434,67 @@ html.vortex-env-blocked #maintenance-screen-overlay {
     text-align: left;
 }
 
+/* ==========================================================================
+   PAINEL ADM: Faixa Horizontal com Barra de Rolagem dos 3 Cards (v1.0.345)
+   ========================================================================== */
+.admin-top-controls-strip {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 14px 12px;
+    margin: 0;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scroll-padding: 0 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 224, 82, 0.55) rgba(255, 255, 255, 0.08);
+}
+
+.admin-top-controls-strip::-webkit-scrollbar {
+    height: 6px;
+}
+
+.admin-top-controls-strip::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    margin: 0 14px;
+}
+
+.admin-top-controls-strip::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, rgba(255, 224, 82, 0.7), rgba(0, 240, 255, 0.7));
+    border-radius: 999px;
+}
+
+.admin-top-controls-strip > .admin-maintenance-banner,
+.admin-top-controls-strip > .admin-event-confetti-banner,
+.admin-top-controls-strip > .admin-env-security-banner {
+    flex: 0 0 calc(100% - 28px);
+    min-width: 276px;
+    max-width: 340px;
+    margin: 0;
+    padding: 12px 14px;
+    gap: 10px;
+    justify-content: space-between;
+    scroll-snap-align: start;
+    box-sizing: border-box;
+}
+
+@media (min-width: 900px) {
+    .admin-top-controls-strip > .admin-maintenance-banner,
+    .admin-top-controls-strip > .admin-event-confetti-banner,
+    .admin-top-controls-strip > .admin-env-security-banner {
+        flex: 0 0 320px;
+        max-width: 360px;
+    }
+}
+
 
 
 
