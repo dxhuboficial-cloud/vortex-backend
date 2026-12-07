@@ -43935,6 +43935,25 @@ body.games-screen-active #main-fab-btn {
     }
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - PRÉVIA DA CÂMERA AO VIVO (SELF-VIEW) (v1.0.387)
+   ========================================================================== */
+#live-webcam-video {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: none;
+}
+
+.vortex-live-camera-placeholder {
+    cursor: pointer;
+}
+
+#live-toggle-camera-btn.is-camera-live {
+    border-color: rgba(0, 255, 136, 0.55);
+    background: rgba(0, 255, 136, 0.14);
+    color: #86efac;
+}
+
 
 
 

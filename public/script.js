@@ -25363,7 +25363,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.385';
+export const CURRENT_APP_VERSION = '1.0.387';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -37348,6 +37348,11 @@ export function isVideoFeedPost(post) {
     return post.type === 'video' && Number(post.videoDuration || 0) > 60;
 }
 
+export function isAdFeedPost(post) {
+    if (!post) return false;
+    return Boolean(post.isAd || String(post.contentType || '').toLowerCase() === 'ad');
+}
+
 export function getPostImagesList(post) {
     if (!post || post.type === 'video') return [];
     const postId = post.id ? String(post.id) : '';
@@ -37752,11 +37757,13 @@ export function updateFeedFavoritesBadge(activePosts = cachedFeedPosts) {
     const imagesBadge = document.getElementById('feed-images-count');
     const reelsBadge = document.getElementById('feed-reels-count');
     const videosBadge = document.getElementById('feed-videos-count');
+    const adsBadge = document.getElementById('feed-ads-count');
     const savedIds = getSavedPostIds();
     let count = savedIds.length;
     let imagesCount = 0;
     let reelsCount = 0;
     let videosCount = 0;
+    let adsCount = 0;
     if (Array.isArray(activePosts) && activePosts.length > 0) {
         const isAdmin = isUserAdmin(currentUser, currentProfile) || checkIsAdminUser(currentUser, currentProfile);
         const validPosts = activePosts.filter(p => p && !isUserAccountDeleted(p.authorUid) && !p.isDeleted && !p.deleted && !isPostExpired(p) && (!p.hiddenByAi || isAdmin) && canUserViewPost(p));
@@ -37764,24 +37771,28 @@ export function updateFeedFavoritesBadge(activePosts = cachedFeedPosts) {
         imagesCount = validPosts.filter(p => isImageFeedPost(p)).length;
         reelsCount = validPosts.filter(p => isReelFeedPost(p)).length;
         videosCount = validPosts.filter(p => isVideoFeedPost(p)).length;
+        adsCount = validPosts.filter(p => isAdFeedPost(p)).length;
     }
     if (badge) badge.innerText = String(count);
     if (imagesBadge) imagesBadge.innerText = String(imagesCount);
     if (reelsBadge) reelsBadge.innerText = String(reelsCount);
     if (videosBadge) videosBadge.innerText = String(videosCount);
+    if (adsBadge) adsBadge.innerText = String(adsCount);
 }
 
 export function setFeedFilterMode(mode = 'all') {
-    currentFeedFilterMode = (mode === 'favorites' || mode === 'images' || mode === 'reels' || mode === 'videos') ? mode : 'all';
+    currentFeedFilterMode = (mode === 'favorites' || mode === 'images' || mode === 'reels' || mode === 'videos' || mode === 'ads') ? mode : 'all';
     const allBtn = document.getElementById('feed-filter-all-btn');
     const reelsBtn = document.getElementById('feed-filter-reels-btn');
     const videosBtn = document.getElementById('feed-filter-videos-btn');
     const imagesBtn = document.getElementById('feed-filter-images-btn');
+    const adsBtn = document.getElementById('feed-filter-ads-btn');
     const favBtn = document.getElementById('feed-filter-favorites-btn');
     if (allBtn) allBtn.classList.toggle('active', currentFeedFilterMode === 'all');
     if (reelsBtn) reelsBtn.classList.toggle('active', currentFeedFilterMode === 'reels');
     if (videosBtn) videosBtn.classList.toggle('active', currentFeedFilterMode === 'videos');
     if (imagesBtn) imagesBtn.classList.toggle('active', currentFeedFilterMode === 'images');
+    if (adsBtn) adsBtn.classList.toggle('active', currentFeedFilterMode === 'ads');
     if (favBtn) favBtn.classList.toggle('active', currentFeedFilterMode === 'favorites');
     renderPostsFeed(cachedFeedPosts);
     const fList = document.getElementById('feed-list');
@@ -39068,6 +39079,7 @@ export function setupFeedSearchListeners() {
     const filterReelsBtn = document.getElementById('feed-filter-reels-btn');
     const filterVideosBtn = document.getElementById('feed-filter-videos-btn');
     const filterImagesBtn = document.getElementById('feed-filter-images-btn');
+    const filterAdsBtn = document.getElementById('feed-filter-ads-btn');
     const filterFavBtn = document.getElementById('feed-filter-favorites-btn');
 
     if (filterAllBtn && !filterAllBtn.dataset.bound) {
@@ -39102,6 +39114,14 @@ export function setupFeedSearchListeners() {
         });
     }
 
+    if (filterAdsBtn && !filterAdsBtn.dataset.bound) {
+        filterAdsBtn.dataset.bound = 'true';
+        filterAdsBtn.addEventListener('click', () => {
+            playSound(clickSound);
+            setFeedFilterMode('ads');
+        });
+    }
+
     if (filterFavBtn && !filterFavBtn.dataset.bound) {
         filterFavBtn.dataset.bound = 'true';
         filterFavBtn.addEventListener('click', () => {
@@ -39117,6 +39137,7 @@ window.setupFeedSearchListeners = setupFeedSearchListeners;
 window.isImageFeedPost = isImageFeedPost;
 window.isReelFeedPost = isReelFeedPost;
 window.isVideoFeedPost = isVideoFeedPost;
+window.isAdFeedPost = isAdFeedPost;
 window.getPostMediaTypeTagHTML = getPostMediaTypeTagHTML;
 window.setFeedFilterMode = setFeedFilterMode;
 window.getCurrentFeedSearchQuery = () => currentFeedSearchQuery;
@@ -40797,11 +40818,13 @@ function renderPostsFeed(posts = []) {
     const reelsFilterBtn = document.getElementById('feed-filter-reels-btn');
     const videosFilterBtn = document.getElementById('feed-filter-videos-btn');
     const imagesFilterBtn = document.getElementById('feed-filter-images-btn');
+    const adsFilterBtn = document.getElementById('feed-filter-ads-btn');
     const favFilterBtn = document.getElementById('feed-filter-favorites-btn');
     if (allFilterBtn) allFilterBtn.classList.toggle('active', currentFeedFilterMode === 'all');
     if (reelsFilterBtn) reelsFilterBtn.classList.toggle('active', currentFeedFilterMode === 'reels');
     if (videosFilterBtn) videosFilterBtn.classList.toggle('active', currentFeedFilterMode === 'videos');
     if (imagesFilterBtn) imagesFilterBtn.classList.toggle('active', currentFeedFilterMode === 'images');
+    if (adsFilterBtn) adsFilterBtn.classList.toggle('active', currentFeedFilterMode === 'ads');
     if (favFilterBtn) favFilterBtn.classList.toggle('active', currentFeedFilterMode === 'favorites');
 
     syncFeedAuthorsVipStatus(sorted);
@@ -40991,7 +41014,9 @@ function renderPostsFeed(posts = []) {
                 ? sorted.filter(p => isReelFeedPost(p))
                 : (currentFeedFilterMode === 'videos'
                     ? sorted.filter(p => isVideoFeedPost(p))
-                    : sorted)));
+                    : (currentFeedFilterMode === 'ads'
+                        ? sorted.filter(p => isAdFeedPost(p))
+                        : sorted))));
 
     const filtered = filterFeedPosts(basePosts, query);
 
@@ -41014,6 +41039,10 @@ function renderPostsFeed(posts = []) {
     } else if (currentFeedFilterMode === 'videos') {
         if (countLabel) {
             countLabel.innerText = `${basePosts.length} ${basePosts.length === 1 ? 'vídeo' : 'vídeos'}`;
+        }
+    } else if (currentFeedFilterMode === 'ads') {
+        if (countLabel) {
+            countLabel.innerText = `${basePosts.length} ${basePosts.length === 1 ? 'anúncio' : 'anúncios'}`;
         }
     } else {
         if (countLabel) {
@@ -41067,6 +41096,25 @@ function renderPostsFeed(posts = []) {
             </div>
         `;
         document.getElementById('feed-videos-empty-all-btn')?.addEventListener('click', () => {
+            setFeedFilterMode('all');
+        });
+        if (window.lucide) lucide.createIcons();
+        return;
+    }
+
+    if (currentFeedFilterMode === 'ads' && !basePosts.length) {
+        mobileFeedRenderedCount = 0;
+        mobileFeedFilterSig = filterSig;
+        lastRenderedFeedRenderKey = '';
+        feedList.innerHTML = `
+            <div class="post-empty feed-favorites-empty">
+                <i data-lucide="megaphone" class="feed-empty-search-icon"></i>
+                <h4 style="color:#ffffff; font-size:1.05rem; margin:6px 0 2px;">Nenhum anúncio encontrado</h4>
+                <p style="color:var(--text-dim, #888); font-size:0.86rem; margin:0 0 10px;">Nenhuma publicação na categoria <strong>Anúncios</strong> disponível no momento.</p>
+                <button type="button" id="feed-ads-empty-all-btn" class="feed-clear-search-link">Ver todos os posts</button>
+            </div>
+        `;
+        document.getElementById('feed-ads-empty-all-btn')?.addEventListener('click', () => {
             setFeedFilterMode('all');
         });
         if (window.lucide) lucide.createIcons();
@@ -70399,6 +70447,7 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
             videoEl.autoplay = true;
             videoEl.disablePictureInPicture = true;
             if (!isRemote) {
+                videoEl.setAttribute?.('muted', '');
                 videoEl.muted = true;
                 videoEl.classList?.remove('is-remote-viewer');
                 videoEl.classList?.toggle('rear-camera', liveFacingMode === 'environment');
@@ -70409,7 +70458,9 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
                 videoEl.classList?.remove('rear-camera');
                 videoEl.classList?.add('is-remote-viewer');
             }
-            if (stream) {
+            videoEl.style.display = hasActiveVideo ? 'block' : 'none';
+            videoEl.classList?.toggle('is-active-preview', Boolean(hasActiveVideo && !isRemote));
+            if (stream && hasActiveVideo) {
                 videoEl.srcObject = stream;
                 const attemptPlay = () => {
                     try {
@@ -70419,6 +70470,7 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
                     } catch (_) {}
                 };
                 videoEl.onloadedmetadata = attemptPlay;
+                videoEl.oncanplay = attemptPlay;
                 attemptPlay();
             } else {
                 videoEl.srcObject = null;
@@ -70427,6 +70479,14 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
     }
     if (placeholderEl) {
         placeholderEl.style.display = hasActiveVideo ? 'none' : 'flex';
+        const spanEl = placeholderEl.querySelector?.('span');
+        if (spanEl) {
+            if (!liveCameraEnabled) {
+                spanEl.textContent = 'Câmera desligada • Toque em Câmera para se ver';
+            } else if (!hasActiveVideo) {
+                spanEl.textContent = 'Toque em Câmera para ligar sua visualização';
+            }
+        }
     }
 }
 
@@ -70497,6 +70557,70 @@ export async function acquireLiveCameraAndMicStream({ facingMode = liveFacingMod
     }
 
     return acquired;
+}
+
+export async function startLiveCameraPreview({ showFeedbackOnError = false } = {}) {
+    if (activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.isHost === false) {
+        return false;
+    }
+
+    const existingVideoTracks = liveMediaStream?.getVideoTracks?.().filter(t => t && t.readyState !== 'ended') || [];
+    if (existingVideoTracks.length > 0) {
+        existingVideoTracks.forEach(t => { if (t) t.enabled = true; });
+        liveCameraEnabled = true;
+        applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+        updateLiveControlButtonsUI();
+        return true;
+    }
+
+    liveCameraEnabled = true;
+    try {
+        const vidStream = await acquireLiveCameraAndMicStream({
+            facingMode: liveFacingMode,
+            wantVideo: true,
+            wantAudio: false,
+            stopExistingVideo: true
+        });
+        const newVideoTrack = vidStream?.getVideoTracks?.()[0];
+        if (newVideoTrack) {
+            newVideoTrack.enabled = true;
+            const existingAudio = liveMediaStream?.getAudioTracks?.().filter(t => t && t.readyState !== 'ended') || [];
+            if (existingAudio.length > 0 && typeof MediaStream === 'function') {
+                liveMediaStream = new MediaStream([newVideoTrack, ...existingAudio]);
+            } else {
+                liveMediaStream = vidStream;
+            }
+            liveHostPeerConnections.forEach((pc) => {
+                const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
+                else if (typeof pc?.addTrack === 'function') pc.addTrack(newVideoTrack, liveMediaStream);
+            });
+            if (livePkPeerConnection) {
+                const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newVideoTrack).catch(() => {});
+            }
+            liveCameraEnabled = true;
+            applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+            updateLiveControlButtonsUI();
+            if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+                activeLiveSession.cameraEnabled = true;
+                updateDoc(doc(db, 'lives', activeLiveSession.id), {
+                    cameraEnabled: true,
+                    hasVideoTrack: true,
+                    mediaUpdatedAt: Date.now()
+                }).catch(() => {});
+            }
+            return true;
+        }
+    } catch (_) {}
+
+    liveCameraEnabled = false;
+    applyLocalLiveVideoElementBinding(null, { isRemote: false });
+    updateLiveControlButtonsUI();
+    if (showFeedbackOnError) {
+        showToast('Câmera indisponível ⚠️', 'Permita o acesso à câmera no navegador para visualizar sua imagem.', 'orange');
+    }
+    return false;
 }
 
 export function startLiveLocalRecording() {
@@ -70809,9 +70933,19 @@ function updateLiveMediaDbStatusPill() {
     const el = document.getElementById('live-media-db-status');
     if (!el) return;
     const isLive = Boolean(activeLiveSession && activeLiveSession.status === 'live');
+    const hasActivePreview = Boolean(
+        liveCameraEnabled &&
+        liveMediaStream?.getVideoTracks?.().some(t => t && t.enabled !== false && t.readyState !== 'ended')
+    );
     if (!isLive) {
-        el.classList.remove('is-warning');
-        el.textContent = '📷 Câmera & Mic prontos';
+        el.classList.toggle('is-warning', !liveCameraEnabled);
+        if (hasActivePreview) {
+            el.textContent = '📷 Prévia da câmera ativa';
+        } else if (!liveCameraEnabled) {
+            el.textContent = '📷 Câmera desligada';
+        } else {
+            el.textContent = '📷 Câmera & Mic prontos';
+        }
         return;
     }
     const camState = liveCameraEnabled ? 'Cam ON' : 'Cam OFF';
@@ -70823,7 +70957,14 @@ function updateLiveMediaDbStatusPill() {
 function updateLiveControlButtonsUI() {
     const camBtn = document.getElementById('live-toggle-camera-btn');
     const micBtn = document.getElementById('live-toggle-mic-btn');
-    if (camBtn) camBtn.classList.toggle('is-off', !liveCameraEnabled);
+    const hasActivePreview = Boolean(
+        liveCameraEnabled &&
+        liveMediaStream?.getVideoTracks?.().some(t => t && t.enabled !== false && t.readyState !== 'ended')
+    );
+    if (camBtn) {
+        camBtn.classList.toggle('is-off', !liveCameraEnabled);
+        camBtn.classList.toggle('is-camera-live', hasActivePreview);
+    }
     if (micBtn) micBtn.classList.toggle('is-off', !liveMicEnabled);
 
     const startStopBtn = document.getElementById('live-start-stop-btn');
@@ -72618,51 +72759,32 @@ export async function joinVortexLiveRoom(liveId) {
 }
 
 export async function toggleLiveCamera() {
-    liveCameraEnabled = !liveCameraEnabled;
     const hasLiveVideoTrack = Boolean(liveMediaStream?.getVideoTracks?.().some(t => t && t.readyState !== 'ended'));
 
     if (liveCameraEnabled && !hasLiveVideoTrack) {
-        try {
-            const vidStream = await acquireLiveCameraAndMicStream({
-                facingMode: liveFacingMode,
-                wantVideo: true,
-                wantAudio: false,
-                stopExistingVideo: true
-            });
-            const newVideoTrack = vidStream?.getVideoTracks?.()[0];
-            if (newVideoTrack) {
-                newVideoTrack.enabled = true;
-                const existingAudio = liveMediaStream?.getAudioTracks?.().filter(t => t && t.readyState !== 'ended') || [];
-                if (existingAudio.length > 0 && typeof MediaStream === 'function') {
-                    liveMediaStream = new MediaStream([newVideoTrack, ...existingAudio]);
-                } else {
-                    liveMediaStream = vidStream;
-                }
-                liveHostPeerConnections.forEach((pc) => {
-                    const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'video');
-                    if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
-                    else if (typeof pc?.addTrack === 'function') pc.addTrack(newVideoTrack, liveMediaStream);
-                });
-                if (livePkPeerConnection) {
-                    const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'video');
-                    if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newVideoTrack).catch(() => {});
-                }
-            } else {
-                liveCameraEnabled = false;
-                showToast('Câmera indisponível ⚠️', 'Não foi possível reativar a câmera neste dispositivo.', 'orange');
-            }
-        } catch (_) {
-            liveCameraEnabled = false;
-        }
-    } else if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
-        liveMediaStream.getVideoTracks().forEach(t => { if (t) t.enabled = liveCameraEnabled; });
+        await startLiveCameraPreview({ showFeedbackOnError: true });
+        return liveCameraEnabled;
     }
 
-    if (!activeLiveSession || activeLiveSession.isHost !== false) {
-        applyLocalLiveVideoElementBinding(liveCameraEnabled ? liveMediaStream : null, { isRemote: false });
-        if (!liveCameraEnabled && liveMediaStream) {
-            const videoEl = document.getElementById('live-webcam-video');
-            if (videoEl) videoEl.srcObject = liveMediaStream;
+    liveCameraEnabled = !liveCameraEnabled;
+
+    if (liveCameraEnabled) {
+        if (!hasLiveVideoTrack) {
+            await startLiveCameraPreview({ showFeedbackOnError: true });
+            return liveCameraEnabled;
+        }
+        if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
+            liveMediaStream.getVideoTracks().forEach(t => { if (t) t.enabled = true; });
+        }
+        if (!activeLiveSession || activeLiveSession.isHost !== false) {
+            applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+        }
+    } else {
+        if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
+            liveMediaStream.getVideoTracks().forEach(t => { if (t) t.enabled = false; });
+        }
+        if (!activeLiveSession || activeLiveSession.isHost !== false) {
+            applyLocalLiveVideoElementBinding(null, { isRemote: false });
         }
     }
 
@@ -73681,23 +73803,14 @@ export function openVortexLiveScreen(options = {}) {
     listenToActiveLives();
     renderActiveLivesList(cachedActiveLives);
 
-    if ((!activeLiveSession || activeLiveSession.status === 'offline') && !liveMediaStream && typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-        acquireLiveCameraAndMicStream({ facingMode: liveFacingMode, wantVideo: true, wantAudio: false, stopExistingVideo: false })
-            .then((previewStream) => {
-                if (!previewStream) return;
-                if (activeLiveSession && activeLiveSession.status === 'live') {
-                    try { previewStream.getTracks?.().forEach(t => t?.stop?.()); } catch (_) {}
-                    return;
-                }
-                liveMediaStream = previewStream;
-                applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
-            })
-            .catch(() => {});
-    }
-
     overlay.style.display = 'flex';
     overlay.classList.add('active');
     overlay.setAttribute('aria-hidden', 'false');
+
+    if ((!activeLiveSession || activeLiveSession.status === 'offline') && liveCameraEnabled !== false) {
+        startLiveCameraPreview({ showFeedbackOnError: false }).catch(() => {});
+    }
+
     playSound(clickSound);
     if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     return true;
@@ -73729,6 +73842,7 @@ export async function closeVortexLiveScreen({ keepBroadcast = false } = {}) {
                 try { liveMediaStream.getTracks().forEach(t => t?.stop?.()); } catch (_) {}
                 liveMediaStream = null;
             }
+            liveCameraEnabled = true;
             applyLocalLiveVideoElementBinding(null, { isRemote: false });
             const remoteAudioEl = document.getElementById('live-remote-audio');
             if (remoteAudioEl) {
@@ -73817,6 +73931,10 @@ document.getElementById('live-p1-dm-btn')?.addEventListener('click', (e) => {
     openLiveHostDirectMessage();
 });
 document.getElementById('live-player-1')?.addEventListener('click', () => sendLiveLike());
+document.getElementById('live-camera-placeholder')?.addEventListener('click', (e) => {
+    e?.stopPropagation?.();
+    startLiveCameraPreview({ showFeedbackOnError: true });
+});
 document.getElementById('live-toggle-camera-btn')?.addEventListener('click', toggleLiveCamera);
 document.getElementById('live-toggle-mic-btn')?.addEventListener('click', toggleLiveMic);
 document.getElementById('live-flip-camera-btn')?.addEventListener('click', flipLiveCamera);
@@ -73855,6 +73973,7 @@ if (typeof window !== 'undefined') {
     window.updateLiveControlButtonsUI = updateLiveControlButtonsUI;
     window.validateLiveSetupBeforeStart = validateLiveSetupBeforeStart;
     window.acquireLiveCameraAndMicStream = acquireLiveCameraAndMicStream;
+    window.startLiveCameraPreview = startLiveCameraPreview;
     window.startLiveLocalRecording = startLiveLocalRecording;
     window.stopLiveLocalRecording = stopLiveLocalRecording;
     window.speakLiveChatMessage = speakLiveChatMessage;
