@@ -1,6 +1,6 @@
 {
-  "version": "1.0.369",
-  "build": 369,
-  "releaseDate": "2026-12-02",
-  "notes": "Valores ajustados das Moedas de Ouro na Loja via Pix real: 100 por R$ 4,99, 500 por R$ 19,99 e 1.500 por R$ 49,99 v1.0.369"
+  "version": "1.0.377",
+  "build": 377,
+  "releaseDate": "2026-12-06",
+  "notes": "Correcao do checkout Pix e geracao de QR Code/Copia e Cola ao comprar o pacote de 10 Raspadinhas por R$ 5,00 (v1.0.377)"
 }

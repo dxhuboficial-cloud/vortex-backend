@@ -121,6 +121,19 @@ async function activateUserVipInFirestore(uid, paymentId, paymentType = 'pix') {
                 vipExpiresAt: vipExpiresAt
             }, { merge: true });
 
+            await db.collection('vip_requests').doc(uid).set({
+                uid,
+                status: 'approved',
+                sealStatus: 'active',
+                paymentStatus: 'paid',
+                paid: true,
+                paymentId: String(paymentId),
+                paymentType,
+                paidAt: now,
+                approvedAt: now,
+                vipExpiresAt
+            }, { merge: true });
+
             await db.collection('notifications').add({
                 toUid: uid,
                 type: 'vip',
@@ -167,6 +180,10 @@ const LIVE_SUBSCRIPTION_PLANS = {
         extraLiveStorageBytes: 0
     }
 };
+
+const SCRATCHCARD_PACK_QTY = 10;
+const SCRATCHCARD_PACK_PRICE_BRL = 5.00;
+const SCRATCHCARD_PACK_LABEL = 'Pacote 10 Raspadinhas VORTEX VIP Milionária';
 
 function normalizeChannelMemberFeePercent(raw) {
     if (raw === undefined || raw === null || raw === '') return DEFAULT_CHANNEL_MEMBER_FEE_PERCENT;
@@ -514,6 +531,84 @@ async function activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amoun
         };
     } catch (e) {
         console.error('[LIVE COINS PIX] Erro ao creditar moedas no Firestore:', e);
+        return { alreadyCredited: false, error: e.message };
+    }
+}
+
+/**
+ * Credita Pacote de 10 Raspadinhas VORTEX VIP Milionária após pagamento Pix aprovado (idempotente)
+ */
+async function activateScratchcardPackInFirestore(uid, paymentId, qty = SCRATCHCARD_PACK_QTY, amount = SCRATCHCARD_PACK_PRICE_BRL) {
+    if (!uid || !paymentId) return { alreadyCredited: false, skipped: true };
+    const safeUid = String(uid);
+    const safePaymentId = String(paymentId);
+    const resolvedQty = Math.max(1, Math.round(Number(qty || SCRATCHCARD_PACK_QTY)));
+    const resolvedAmount = Number(amount || SCRATCHCARD_PACK_PRICE_BRL);
+    const now = Date.now();
+
+    if (!db) {
+        return {
+            alreadyCredited: false,
+            qty: resolvedQty,
+            amount: resolvedAmount,
+            newBalance: resolvedQty
+        };
+    }
+
+    try {
+        const payRef = db.collection('scratchcard_payments').doc(safePaymentId);
+        const existingSnap = await payRef.get();
+        if (existingSnap.exists && existingSnap.data()?.credited === true) {
+            const existing = existingSnap.data() || {};
+            return {
+                alreadyCredited: true,
+                qty: Number(existing.qty || resolvedQty),
+                amount: Number(existing.amount || resolvedAmount),
+                newBalance: Number(existing.newBalance || resolvedQty)
+            };
+        }
+
+        const userRef = db.collection('users').doc(safeUid);
+        const userSnap = await userRef.get();
+        const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+        const prevBalance = Math.max(0, Math.floor(Number(userData.scratchcardPaidBalance || 0)));
+        const newBalance = prevBalance + resolvedQty;
+
+        await payRef.set({
+            paymentId: safePaymentId,
+            uid: safeUid,
+            qty: resolvedQty,
+            amount: resolvedAmount,
+            newBalance,
+            status: 'approved',
+            credited: true,
+            approvedAt: now
+        }, { merge: true });
+
+        await userRef.set({
+            scratchcardPaidBalance: newBalance,
+            lastScratchcardPurchaseAt: now,
+            lastScratchcardPaymentId: safePaymentId
+        }, { merge: true });
+
+        await db.collection('notifications').add({
+            toUid: safeUid,
+            type: 'scratchcard_purchase',
+            title: `+${resolvedQty} Raspadinhas Milionárias Creditadas! 🎫`,
+            message: `Seu pagamento Pix de R$ ${resolvedAmount.toFixed(2).replace('.', ',')} foi aprovado! Você recebeu ${resolvedQty} Raspadinhas VORTEX VIP Milionária (prêmio de R$ 0,50 por raspadinha premiada).`,
+            read: false,
+            createdAt: now,
+            author: 'VORTEX VIP'
+        }).catch(() => {});
+
+        return {
+            alreadyCredited: false,
+            qty: resolvedQty,
+            amount: resolvedAmount,
+            newBalance
+        };
+    } catch (e) {
+        console.error('[SCRATCHCARD PIX] Erro ao creditar raspadinhas no Firestore:', e);
         return { alreadyCredited: false, error: e.message };
     }
 }
@@ -879,6 +974,13 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
                         const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
                         if (uid && (tier === 'PRO' || tier === 'VIP')) {
                             await activateLivePlanInFirestore(uid, paymentId, tier, amount);
+                        }
+                    } else if (mpData.metadata?.type === 'scratchcard_pack') {
+                        const uid = mpData.metadata?.uid;
+                        const qty = Number(mpData.metadata?.qty || SCRATCHCARD_PACK_QTY);
+                        const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || SCRATCHCARD_PACK_PRICE_BRL);
+                        if (uid && qty > 0) {
+                            await activateScratchcardPackInFirestore(uid, paymentId, qty, amount);
                         }
                     } else {
                         const uid = mpData.metadata?.uid;
@@ -1422,6 +1524,153 @@ app.get('/api/live-coins-payment-status/:id', async (req, res) => {
     } catch (err) {
         console.error('Erro ao verificar status do pagamento de moedas:', err);
         res.status(500).json({ error: 'Erro ao consultar pagamento das Moedas de Ouro.' });
+    }
+});
+
+// 5g-2. Criação de Pagamento Pix Real para Pacote de 10 Raspadinhas VORTEX VIP Milionária (R$ 5,00)
+app.post('/api/create-scratchcard-pix', async (req, res) => {
+    try {
+        const { uid, name, cpf, email } = req.body || {};
+        if (!uid) {
+            return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
+        }
+
+        const cleanCpf = String(cpf || '').replace(/\D/g, '');
+        if (cleanCpf.length !== 11) {
+            return res.status(400).json({ error: 'CPF inválido. Informe os 11 dígitos.' });
+        }
+
+        const payerEmail = (email && String(email).includes('@')) ? String(email).trim() : 'cliente@vortex.vip';
+        const nameParts = String(name || 'Usuário VORTEX').trim().split(/\s+/);
+        const firstName = nameParts[0] || 'Usuário';
+        const lastName = nameParts.slice(1).join(' ') || 'VIP';
+
+        const host = req.get('host') || '';
+        const isPublicDomain = host && !host.includes('localhost') && !host.includes('127.0.0.1');
+
+        const paymentPayload = {
+            transaction_amount: SCRATCHCARD_PACK_PRICE_BRL,
+            description: `${SCRATCHCARD_PACK_LABEL} - VORTEX VIP`,
+            payment_method_id: 'pix',
+            payer: {
+                email: payerEmail,
+                first_name: firstName,
+                last_name: lastName,
+                identification: {
+                    type: 'CPF',
+                    number: cleanCpf
+                }
+            },
+            ...(isPublicDomain ? { notification_url: `${req.protocol}://${host}/api/mercadopago-webhook` } : {}),
+            metadata: {
+                type: 'scratchcard_pack',
+                uid: String(uid),
+                qty: SCRATCHCARD_PACK_QTY,
+                amount: SCRATCHCARD_PACK_PRICE_BRL
+            }
+        };
+
+        const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': `${uid}_scratchcard_${Date.now()}`
+            },
+            body: JSON.stringify(paymentPayload)
+        });
+
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            console.error('Erro Mercado Pago Pix Raspadinha:', mpData);
+            return res.status(mpRes.status).json({
+                error: mpData.message || 'Erro ao gerar Pix das Raspadinhas Milionárias.',
+                details: mpData
+            });
+        }
+
+        const pointOfInteraction = mpData.point_of_interaction || {};
+        const transactionData = pointOfInteraction.transaction_data || {};
+
+        if (db && mpData.id) {
+            db.collection('scratchcard_payments').doc(String(mpData.id)).set({
+                paymentId: String(mpData.id),
+                uid: String(uid),
+                qty: SCRATCHCARD_PACK_QTY,
+                amount: SCRATCHCARD_PACK_PRICE_BRL,
+                status: mpData.status || 'pending',
+                credited: false,
+                createdAt: Date.now()
+            }, { merge: true }).catch(() => {});
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            qty: SCRATCHCARD_PACK_QTY,
+            amount: SCRATCHCARD_PACK_PRICE_BRL,
+            label: SCRATCHCARD_PACK_LABEL,
+            qr_code: transactionData.qr_code || '',
+            qr_code_base64: transactionData.qr_code_base64 || '',
+            ticket_url: transactionData.ticket_url || ''
+        });
+    } catch (err) {
+        console.error('Erro ao gerar Pix da Raspadinha:', err);
+        res.status(500).json({ error: 'Erro interno ao gerar pagamento Pix das Raspadinhas.' });
+    }
+});
+
+// 5g-3. Consulta de Status do Pix do Pacote de 10 Raspadinhas Milionárias
+app.get('/api/scratchcard-payment-status/:id', async (req, res) => {
+    const paymentId = req.params.id;
+    if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
+
+    try {
+        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+            headers: {
+                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+            }
+        });
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            return res.status(mpRes.status).json(mpData);
+        }
+
+        let uid = mpData.metadata?.uid || '';
+        let qty = Number(mpData.metadata?.qty || SCRATCHCARD_PACK_QTY);
+        let amount = Number(mpData.transaction_amount || mpData.metadata?.amount || SCRATCHCARD_PACK_PRICE_BRL);
+
+        if (!uid && db) {
+            try {
+                const paySnap = await db.collection('scratchcard_payments').doc(String(paymentId)).get();
+                if (paySnap.exists) {
+                    const pData = paySnap.data() || {};
+                    uid = uid || pData.uid || '';
+                    qty = Number(pData.qty || qty || SCRATCHCARD_PACK_QTY);
+                    amount = Number(pData.amount || amount || SCRATCHCARD_PACK_PRICE_BRL);
+                }
+            } catch (_) {}
+        }
+
+        const isApproved = mpData.status === 'approved';
+        let actRes = null;
+        if (isApproved && uid && qty > 0) {
+            actRes = await activateScratchcardPackInFirestore(uid, paymentId, qty, amount);
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            status_detail: mpData.status_detail,
+            isApproved,
+            uid: uid || null,
+            qty: actRes?.qty || qty,
+            amount: actRes?.amount || amount,
+            newBalance: actRes?.newBalance ?? null
+        });
+    } catch (err) {
+        console.error('Erro ao verificar status do pagamento da Raspadinha:', err);
+        res.status(500).json({ error: 'Erro ao consultar pagamento das Raspadinhas.' });
     }
 });
 

@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.369">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.369">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.369">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.369">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.377">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.377">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.377">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.377">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.369" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.369" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.369"></noscript>
+    <link rel="preload" href="style.css?v=1.0.377" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.377" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.377"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.369" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.377" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.369">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.369">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.377">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.377">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.369</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.377</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -654,6 +654,7 @@
                     <div class="story-author-tag">
                         <span id="user-display-name">Seu Status</span>
                         <i data-lucide="badge-check" id="user-verified-badge" class="verified-badge story-badge-icon" style="display: none;"></i>
+                        <span id="user-christmas-badge" class="christmas-profile-badge" style="display: none;">🎄 Feliz Natal</span>
                     </div>
                 </div>
                 <div id="dynamic-stories-list"></div>
@@ -709,6 +710,14 @@
                     <button type="button" class="games-subtab-btn" id="tab-btn-roleta" data-game-target="roleta">
                         <span>🎡 Roleta da Sorte</span>
                         <span class="game-tab-free-badge">GRÁTIS</span>
+                    </button>
+                    <button type="button" class="games-subtab-btn" id="tab-btn-natal" data-game-target="natal">
+                        <span>🎄 Roleta de Natal</span>
+                        <span class="game-tab-christmas-badge">NATAL 🎁</span>
+                    </button>
+                    <button type="button" class="games-subtab-btn" id="tab-btn-raspadinha" data-game-target="raspadinha">
+                        <span>🎫 Raspadinha VIP</span>
+                        <span class="game-tab-raspadinha-badge">MILIONÁRIA 💰</span>
                     </button>
                 </div>
 
@@ -1067,6 +1076,151 @@
                         </div>
                     </div>
 
+                    <!-- Card do Jogo 4: Roleta de Natal 🎄🎁 (v1.0.374) -->
+                    <div class="vortex-game-card lucky-wheel-card christmas-wheel-game-card" id="game-card-christmas-wheel" style="display: none;">
+                        <div class="game-card-badge christmas-wheel-badge">
+                            <span class="game-badge-pulse gold-pulse"></span>
+                            <span>🎄 ESPECIAL DE NATAL • CAIXAS DE PRESENTE 🎁</span>
+                        </div>
+
+                        <div class="game-card-header-clean">
+                            <div class="game-card-title-row">
+                                <h4 class="game-card-title">Roleta de Natal 🎄</h4>
+                                <span class="game-card-tag-free">Caixas 🎁 &amp; VIP</span>
+                            </div>
+                            <p class="game-card-desc">
+                                Abra caixas de presente 🎁 com <strong>R$ 1,00 (50%)</strong>, 2× e 3× Giros e o <strong>Presente Misterioso ???</strong> (VIP 1 mês grátis + R$ 10,00 Pix + Distintivo 🎄 Feliz Natal)!
+                            </p>
+                        </div>
+
+                        <div class="lucky-wheel-status-bar christmas-wheel-status-bar">
+                            <div class="lucky-wheel-status-item">
+                                <i data-lucide="gift"></i>
+                                <span id="christmas-wheel-spins-left">Giros disponíveis: <strong>1</strong></span>
+                            </div>
+                            <div class="lucky-wheel-status-item highlight">
+                                <i data-lucide="coins"></i>
+                                <span id="christmas-wheel-balance-display">Saldo: <strong>R$ 0,00</strong></span>
+                            </div>
+                            <span id="christmas-wheel-user-badge-pill" class="christmas-profile-badge" style="display: none;">🎄 Feliz Natal</span>
+                        </div>
+
+                        <div class="lucky-wheel-container christmas-wheel-container">
+                            <div class="lucky-wheel-pointer-wrap">
+                                <div class="lucky-wheel-pointer christmas-wheel-pointer"></div>
+                            </div>
+                            <div class="lucky-wheel-disk-wrap" id="christmas-wheel-disk-wrap">
+                                <canvas id="christmas-wheel-canvas" width="320" height="320" class="lucky-wheel-canvas"></canvas>
+                                <button type="button" id="christmas-wheel-center-btn" class="lucky-wheel-center-btn christmas-wheel-center-btn" title="Girar a Roleta de Natal">
+                                    <span class="center-btn-pulse"></span>
+                                    <span class="center-btn-text"><span>🎁</span><span>GIRAR</span></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="christmas-wheel-result-banner" class="lucky-wheel-result-banner christmas-wheel-result-banner" style="display:none;">
+                            <div class="result-banner-icon" id="christmas-result-icon">🎄</div>
+                            <div class="result-banner-content">
+                                <h4 id="christmas-result-title">Feliz Natal!</h4>
+                                <p id="christmas-result-msg">Confira seu prêmio de Natal!</p>
+                            </div>
+                        </div>
+
+                        <button type="button" id="christmas-wheel-spin-btn" class="btn-play-game christmas-wheel-spin-btn" style="margin-top: 10px;">
+                            <i data-lucide="gift"></i> <span id="christmas-wheel-spin-btn-text">Girar Roleta de Natal 🎁</span>
+                        </button>
+
+                        <div class="lucky-wheel-slices-legend christmas-wheel-legend">
+                            <div class="slice-legend-item"><span class="legend-color-dot" style="background:#dc2626;"></span> 🎁 Caixa R$ 1,00 (50% chance)</div>
+                            <div class="slice-legend-item"><span class="legend-color-dot" style="background:#15803d;"></span> 🎁 Caixa R$ 0,25</div>
+                            <div class="slice-legend-item"><span class="legend-color-dot" style="background:#0284c7;"></span> 🎁 Caixa R$ 0,50</div>
+                            <div class="slice-legend-item"><span class="legend-color-dot" style="background:#eab308;"></span> 🎄 2× Giro Extra</div>
+                            <div class="slice-legend-item"><span class="legend-color-dot" style="background:#f97316;"></span> 🎅 3× Giro Extra</div>
+                            <div class="slice-legend-item"><span class="legend-color-dot" style="background:#334155;"></span> ❄️ 0% Nada</div>
+                            <div class="slice-legend-item christmas-mystery-highlight"><span class="legend-color-dot" style="background:#7c3aed;"></span> 🎁 ??? Presente Misterioso (VIP 1 mês grátis + R$ 10,00 Pix + Distintivo 🎄 Feliz Natal)</div>
+                        </div>
+                    </div>
+
+                    <!-- Card do Jogo 5: Raspadinha VORTEX VIP Milionária 🎫💰 (v1.0.375) -->
+                    <div class="vortex-game-card raspadinha-game-card" id="game-card-raspadinha" style="display:none;">
+                        <div class="game-card-badge raspadinha-badge">
+                            <span class="game-badge-pulse gold-pulse"></span>
+                            <span>💰 VORTEX VIP MILIONÁRIA • RASPADINHA DA SORTE</span>
+                        </div>
+                        <div class="game-card-content">
+                            <div class="game-card-title-row">
+                                <h4 class="game-card-title">🎫 Raspadinha VORTEX VIP Milionária</h4>
+                            </div>
+                            <p class="game-card-desc">Raspe e ache 3 símbolos iguais para ganhar! Você tem <strong>3 raspadinhas grátis</strong> (R$ 0,10 cada) ou compre <strong>10 raspadinhas por R$ 5,00</strong> (R$ 0,50 cada). Tudo depende da sua sorte: sem 3 iguais, não ganha nada!</p>
+                        </div>
+
+                        <div class="raspadinha-stats-row">
+                            <div class="raspadinha-stat-pill">
+                                <span class="raspadinha-stat-label">🎁 Grátis (R$ 0,10)</span>
+                                <span class="raspadinha-stat-val" id="raspadinha-free-left">3/3</span>
+                            </div>
+                            <div class="raspadinha-stat-pill">
+                                <span class="raspadinha-stat-label">💎 Compradas (R$ 0,50)</span>
+                                <span class="raspadinha-stat-val" id="raspadinha-paid-left">0</span>
+                            </div>
+                            <div class="raspadinha-stat-pill">
+                                <span class="raspadinha-stat-label">💰 Saldo Baú</span>
+                                <span class="raspadinha-stat-val" id="raspadinha-balance-display">R$ 0,00</span>
+                            </div>
+                        </div>
+
+                        <div class="raspadinha-mode-selector">
+                            <button type="button" class="raspadinha-mode-pill active" id="raspadinha-mode-free-btn" data-scratch-mode="free">
+                                🎁 Raspadinha Grátis (R$ 0,10)
+                            </button>
+                            <button type="button" class="raspadinha-mode-pill" id="raspadinha-mode-paid-btn" data-scratch-mode="paid">
+                                💎 Raspadinha Comprada (R$ 0,50)
+                            </button>
+                        </div>
+
+                        <div class="raspadinha-board-wrapper">
+                            <div class="raspadinha-card-header-label" id="raspadinha-card-header-label">
+                                Raspadinha Grátis • Prêmio: R$ 0,10 (ache 3 iguais)
+                            </div>
+                            <div class="raspadinha-grid" id="raspadinha-grid">
+                                <button type="button" class="raspadinha-cell" data-cell-index="0"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="1"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="2"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="3"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="4"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="5"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="6"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="7"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                                <button type="button" class="raspadinha-cell" data-cell-index="8"><span class="raspadinha-cell-cover">✨ RASPE</span></button>
+                            </div>
+                        </div>
+
+                        <div class="raspadinha-result-banner" id="raspadinha-result-banner" style="display:none;">
+                            <div class="raspadinha-result-icon" id="raspadinha-result-icon">🎫</div>
+                            <div class="raspadinha-result-text-col">
+                                <div class="raspadinha-result-title" id="raspadinha-result-title">Resultado</div>
+                                <div class="raspadinha-result-msg" id="raspadinha-result-msg"></div>
+                            </div>
+                        </div>
+
+                        <div class="raspadinha-actions-row">
+                            <button type="button" class="btn-raspadinha-primary" id="raspadinha-new-card-btn">
+                                🎫 Nova Raspadinha Grátis
+                            </button>
+                            <button type="button" class="btn-raspadinha-reveal" id="raspadinha-reveal-all-btn" style="display:none;">
+                                ✨ Raspar Tudo
+                            </button>
+                            <button type="button" class="btn-raspadinha-buy" id="raspadinha-buy-pack-btn">
+                                🛒 Comprar 10 Raspadinhas • R$ 5,00 (Pix)
+                            </button>
+                        </div>
+
+                        <div class="raspadinha-rules-box">
+                            <div class="raspadinha-rule-item">🎁 <strong>3 Raspadinhas Grátis:</strong> prêmio de <strong>R$ 0,10</strong> se tiver sorte (3 símbolos iguais) ou <strong>R$ 0,00</strong> se não tiver sorte.</div>
+                            <div class="raspadinha-rule-item">💰 <strong>Pacote R$ 5,00 (Pix):</strong> garante <strong>10 Raspadinhas</strong> no total — prêmio de <strong>R$ 0,50</strong> se tiver sorte ou <strong>R$ 0,00</strong> se não tiver sorte.</div>
+                        </div>
+                    </div>
+
                     <!-- Próximos Jogos Teaser -->
                     <div class="vortex-game-card game-card-coming-soon">
                         <div class="game-card-badge badge-coming-soon">
@@ -1078,19 +1232,6 @@
                                 <span class="game-card-tag-soon">Fase Beta</span>
                             </div>
                             <p class="game-card-desc">Partidas multiplayer contra seus contatos com apostas de moedas do Baú!</p>
-                        </div>
-                    </div>
-
-                    <div class="vortex-game-card game-card-coming-soon">
-                        <div class="game-card-badge badge-coming-soon">
-                            <span>🔒 EM BREVE</span>
-                        </div>
-                        <div class="game-card-content">
-                            <div class="game-card-title-row">
-                                <h4 class="game-card-title">🎯 Raspadinha da Sorte</h4>
-                                <span class="game-card-tag-soon">Prêmios Pix</span>
-                            </div>
-                            <p class="game-card-desc">Raspe com o dedo e ache 3 símbolos iguais para multiplicar moedas!</p>
                         </div>
                     </div>
                 </div>
@@ -3544,6 +3685,44 @@
                     </button>
                 </div>
             </div>
+
+            <!-- Controle Global do Baú Diário e Valor da Moeda (ADM - v1.0.374) -->
+            <div class="admin-daily-chest-banner" id="admin-daily-chest-config-banner">
+                <div class="admin-maint-banner-left">
+                    <div class="admin-maint-header-row">
+                        <div class="admin-maint-icon-badge" id="admin-daily-chest-icon-badge">
+                            <i data-lucide="gift"></i>
+                        </div>
+                        <div class="admin-maint-title-row">
+                            <span class="admin-maint-title">Baú Diário &amp; Moedas</span>
+                            <span class="admin-daily-chest-status-pill live" id="admin-daily-chest-status-pill">
+                                <span class="maint-pulse-dot"></span>
+                                <span id="admin-daily-chest-status-label">Ativo 🎁</span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="admin-maint-text-box">
+                        <p class="admin-maint-description">
+                            Ative ou desative o Baú Diário para os usuários e ajuste o valor diário da moeda coletada no baú.
+                        </p>
+                        <div class="admin-daily-chest-reward-row">
+                            <span class="admin-daily-chest-reward-label">Valor da moeda diária: <strong id="admin-daily-chest-reward-display">R$ 0,10</strong></span>
+                            <div class="admin-daily-chest-reward-controls">
+                                <button type="button" id="admin-daily-chest-decrease-btn" class="admin-daily-chest-step-btn" title="Baixar valor da moeda do baú">− R$ 0,05</button>
+                                <input type="number" id="admin-daily-chest-reward-input" class="admin-daily-chest-reward-input" min="0.01" max="10.00" step="0.05" value="0.10" aria-label="Valor da moeda diária do baú">
+                                <button type="button" id="admin-daily-chest-increase-btn" class="admin-daily-chest-step-btn" title="Aumentar valor da moeda do baú">+ R$ 0,05</button>
+                                <button type="button" id="admin-daily-chest-save-reward-btn" class="admin-daily-chest-save-btn">Aplicar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="admin-maint-banner-right admin-daily-chest-actions">
+                    <button type="button" class="admin-maint-toggle-btn btn-deactivate" id="admin-toggle-daily-chest-btn">
+                        <i data-lucide="gift"></i>
+                        <span id="admin-toggle-daily-chest-label">Desativar Baú</span>
+                    </button>
+                </div>
+            </div>
             </div>
 
             <!-- Abas de Navegação do Painel ADM -->
@@ -3689,6 +3868,7 @@
                             <button type="button" class="admin-vip-pill" data-vip-filter="pending">Em Análise</button>
                             <button type="button" class="admin-vip-pill" data-vip-filter="approved">Aprovadas</button>
                             <button type="button" class="admin-vip-pill" data-vip-filter="rejected">Rejeitadas</button>
+                            <button type="button" class="admin-vip-pill" data-vip-filter="cancelled">Canceladas</button>
                         </div>
                     </div>
                     <div id="admin-vip-requests-list" class="admin-cards-list">
@@ -3778,6 +3958,8 @@
                             <button type="button" class="admin-pill active" data-filter="all">Todos</button>
                             <button type="button" class="admin-pill" data-filter="pending">Pendentes</button>
                             <button type="button" class="admin-pill" data-filter="paid">Pagos</button>
+                            <button type="button" class="admin-pill" data-filter="revoked">Revogados</button>
+                            <button type="button" class="admin-pill" data-filter="rejected">Recusados</button>
                         </div>
                     </div>
                     <div id="admin-withdrawals-list" class="admin-cards-list">
@@ -4986,7 +5168,7 @@
             </div>
         </div>
 
-        <!-- Modal de Expansão de Armazenamento (+15 GB por R$ 20,00 via Pix) (v1.0.369) -->
+        <!-- Modal de Expansão de Armazenamento (+15 GB por R$ 20,00 via Pix) (v1.0.374) -->
         <div id="storage-upgrade-modal" class="settings-panel vip-payment-modal storage-upgrade-modal" style="display: none;">
             <div class="panel-header">
                 <div class="header-icon-btn" id="close-storage-upgrade-modal" title="Voltar" aria-label="Voltar" role="button" tabindex="0">
@@ -6453,7 +6635,7 @@
                     <div class="daily-chest-rules-box">
                         <div class="daily-chest-rule-item">
                             <i data-lucide="sparkles"></i>
-                            <span>Recompensa diária: <strong>R$ 0,10</strong> a cada 24 horas.</span>
+                            <span>Recompensa diária: <strong id="daily-chest-rule-reward-val">R$ 0,10</strong> a cada 24 horas.</span>
                         </div>
                         <div class="daily-chest-rule-item">
                             <i data-lucide="target"></i>
@@ -8368,14 +8550,14 @@
     </div>
 
     <!-- =========================================================
-         VORTEX LIVE & ARENA PK ⚡ (v1.0.369)
+         VORTEX LIVE & ARENA PK ⚡ (v1.0.374)
          Transmissão ao vivo, batalha PK 1v1, chat e presentes
          ========================================================= -->
     <!-- =========================================================
-         TELA DE LIVES AO VIVO 🔴 (v1.0.369)
+         TELA DE LIVES AO VIVO 🔴 (v1.0.374)
          Lista todas as transmissões ao vivo com filtros e acesso rápido
          ========================================================= -->
-    <div id="vortex-lives-directory-overlay" class="vortex-lives-directory-overlay" style="display: none;" aria-hidden="true">
+    <div id="vortex-lives-directory-overlay" class="vortex-lives-directory-overlay vortex-live-protected" data-live-protected="true" style="display: none;" aria-hidden="true">
         <div class="lives-directory-topbar">
             <button type="button" id="close-lives-directory-btn" class="gallery-back-icon" title="Voltar" aria-label="Voltar da tela de Lives">
                 <i data-lucide="arrow-left"></i>
@@ -8407,7 +8589,7 @@
         </div>
     </div>
 
-    <div id="vortex-live-overlay" class="vortex-live-overlay" style="display: none;" aria-hidden="true">
+    <div id="vortex-live-overlay" class="vortex-live-overlay vortex-live-protected" data-live-protected="true" style="display: none;" aria-hidden="true">
         <div class="vortex-live-app-header">
             <div class="vortex-live-header-left">
                 <button type="button" id="close-vortex-live-btn" class="gallery-back-icon" title="Voltar" aria-label="Voltar da Live">
@@ -8471,7 +8653,7 @@
             </nav>
 
             <section class="vortex-live-content">
-                <div id="live-aba-inicio" class="vortex-live-tab-pane active">
+                <div id="live-aba-inicio" class="vortex-live-tab-pane vortex-live-protected active">
                     <div id="live-active-rooms-bar" class="vortex-live-rooms-bar">
                         <span class="vortex-live-rooms-label"><i data-lucide="tv-2"></i> Ao vivo agora:</span>
                         <div id="live-active-rooms-list" class="vortex-live-rooms-list">
@@ -8480,9 +8662,43 @@
                     </div>
 
                     <div id="live-setup-bar" class="vortex-live-setup-bar">
+                        <div class="vortex-live-setup-field vortex-live-cover-field">
+                            <span class="vortex-live-field-label">Capa da Live * <span id="live-cover-status-hint" class="vortex-live-char-counter">Obrigatória</span></span>
+                            <input type="file" id="live-cover-input" accept="image/*" style="display: none;">
+                            <div class="vortex-live-cover-picker-row">
+                                <button type="button" id="live-cover-pick-btn" class="vortex-live-cover-pick-btn">
+                                    <i data-lucide="image-plus"></i>
+                                    <span>Adicionar Capa da Live *</span>
+                                </button>
+                                <div id="live-cover-preview" class="vortex-live-cover-preview" style="display: none;">
+                                    <img id="live-cover-preview-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="Capa da Live">
+                                    <button type="button" id="live-cover-remove-btn" class="vortex-live-cover-remove-btn" aria-label="Remover capa da Live">&times;</button>
+                                </div>
+                            </div>
+                        </div>
                         <div class="vortex-live-setup-field">
-                            <label for="live-title-input">Título da Live</label>
-                            <input type="text" id="live-title-input" maxlength="80" placeholder="Ex: Bate-papo ao vivo na VORTEX VIP ⚡" value="Live na VORTEX VIP ⚡">
+                            <label for="live-title-input">Título da Live * <span id="live-title-counter" class="vortex-live-char-counter">0/59</span></label>
+                            <input type="text" id="live-title-input" maxlength="59" placeholder="Digite o título da sua Live (obrigatório, máx. 59)..." value="" required>
+                        </div>
+                        <div class="vortex-live-setup-field">
+                            <label for="live-description-input">Descrição da Live * <span id="live-description-counter" class="vortex-live-char-counter">0/120</span></label>
+                            <textarea id="live-description-input" maxlength="120" rows="2" placeholder="Descreva sua Live (obrigatório, máx. 120 caracteres)..." required></textarea>
+                        </div>
+                        <div class="vortex-live-setup-field">
+                            <label for="live-category-select">Categoria da Live *</label>
+                            <select id="live-category-select" required>
+                                <option value="">Selecione uma categoria (obrigatório)...</option>
+                                <option value="jogos">🕹️ Jogos</option>
+                                <option value="musicas">🎧 Músicas</option>
+                                <option value="desafios">🙊 Desafios</option>
+                                <option value="pk">💎 PK</option>
+                                <option value="dancinhas">💃 Dancinhas</option>
+                                <option value="naturezas">🌲 Naturezas</option>
+                                <option value="chuvas">⛈️ Chuvas</option>
+                                <option value="animais">🐦‍⬛ Animais</option>
+                                <option value="cotidiano">🏡 Cotidiano</option>
+                                <option value="live_festa">🪩 Live festa</option>
+                            </select>
                         </div>
                     </div>
 
@@ -8492,6 +8708,8 @@
                                 <span id="live-status-pill" class="vortex-live-status-pill">OFFLINE</span>
                                 <span id="live-pk-timer" class="vortex-live-pk-timer" style="display: none;">05:00</span>
                                 <span class="vortex-live-stat-pill"><i data-lucide="eye"></i> <span id="live-viewers-count">1</span></span>
+                                <span id="live-likes-header-pill" class="vortex-live-stat-pill vortex-live-likes-total-pill" title="Total de curtidas em tempo real"><i data-lucide="heart"></i> <span id="live-likes-total-display">0</span></span>
+                                <span id="live-active-category-pill" class="vortex-live-category-pill" style="display: none;"></span>
                                 <span id="live-media-db-status" class="vortex-live-media-db-pill">📷 Câmera &amp; Mic prontos</span>
                             </div>
                             <div class="vortex-live-pk-header-right">
@@ -8504,6 +8722,11 @@
                                     <span>Encerrar PK</span>
                                 </button>
                             </div>
+                        </div>
+
+                        <div id="live-active-meta-bar" class="vortex-live-active-meta-bar" style="display: none;">
+                            <strong id="live-active-title-display"></strong>
+                            <p id="live-active-desc-display"></p>
                         </div>
 
                         <div id="live-pk-targets-panel" class="vortex-live-pk-targets-panel" style="display: none;">
@@ -8521,11 +8744,13 @@
 
                         <div id="live-pk-grid" class="vortex-live-pk-grid is-solo">
                             <div class="vortex-live-pk-card" id="live-player-1">
-                                <video id="live-webcam-video" autoplay playsinline muted></video>
+                                <video id="live-webcam-video" autoplay playsinline webkit-playsinline muted controlsList="nodownload noplaybackrate" disablePictureInPicture></video>
+                                <audio id="live-remote-audio" autoplay playsinline controlsList="nodownload" style="display: none;"></audio>
                                 <div id="live-camera-placeholder" class="vortex-live-camera-placeholder">
                                     <i data-lucide="video"></i>
-                                    <span>Câmera pronta • Toque em "Iniciar Live"</span>
+                                    <span>Câmera pronta • Adicione capa, título, descrição e categoria</span>
                                 </div>
+                                <button type="button" id="live-audio-unlock-btn" class="vortex-live-audio-unlock-btn" style="display: none;">🔊 Toque para ativar o áudio da Live</button>
                                 <div class="vortex-live-card-overlay">
                                     <div class="vortex-live-balloon">VORTEX LIVE! ⚡</div>
                                 </div>
@@ -8552,7 +8777,7 @@
                             <div id="live-vs-badge" class="vortex-live-vs-badge" style="display: none;">VS</div>
 
                             <div class="vortex-live-pk-card p2" id="live-player-2" style="display: none;">
-                                <video id="live-challenger-video" autoplay playsinline></video>
+                                <video id="live-challenger-video" autoplay playsinline webkit-playsinline controlsList="nodownload noplaybackrate" disablePictureInPicture></video>
                                 <div id="live-p2-placeholder" class="vortex-live-p2-placeholder">
                                     <i data-lucide="swords"></i>
                                     <span>Conectando vídeo PK...</span>
@@ -8582,6 +8807,9 @@
                             </button>
                             <button type="button" id="live-flip-camera-btn" class="vortex-live-ctrl-btn" title="Alternar Câmera Frontal/Traseira">
                                 <i data-lucide="refresh-cw"></i> <span>Virar</span>
+                            </button>
+                            <button type="button" id="live-viewer-audio-btn" class="vortex-live-ctrl-btn" style="display: none;" title="Ativar ou silenciar áudio da Live">
+                                <i data-lucide="volume-2"></i> <span>Áudio ON</span>
                             </button>
                             <button type="button" id="live-coin-rain-btn" class="vortex-live-gift-btn is-coming-soon" disabled aria-disabled="true" data-coming-soon="true" title="Chuva de Moedas (Em Breve)">
                                 <span>💰 Chuva de Moedas</span>
@@ -8616,7 +8844,11 @@
                     <div class="vortex-live-chat-panel">
                         <div class="vortex-live-chat-header">
                             <span><i data-lucide="message-circle"></i> Chat da Comunidade</span>
-                            <span id="live-slowmode-badge" class="vortex-live-slowmode-badge" style="display: none;">Modo Lento 🐢</span>
+                            <div class="vortex-live-chat-header-actions">
+                                <button type="button" id="live-reader-mode-btn" class="vortex-live-mod-btn" title="Ativar Modo Leitor para ouvir mensagens do chat em voz alta">🔊 Modo Leitor</button>
+                                <span id="live-reader-mode-badge" class="vortex-live-reader-badge" style="display: none;">🔊 Leitor ON</span>
+                                <span id="live-slowmode-badge" class="vortex-live-slowmode-badge" style="display: none;">Modo Lento 🐢</span>
+                            </div>
                         </div>
                         <div id="live-chat-messages" class="vortex-live-chat-messages">
                             <div class="vortex-live-chat-msg system"><span>Sistema:</span> Bem-vindo à VORTEX Live!</div>
@@ -8637,7 +8869,7 @@
                     </div>
                 </div>
 
-                <div id="live-aba-videos" class="vortex-live-tab-pane" style="display: none;">
+                <div id="live-aba-videos" class="vortex-live-tab-pane vortex-live-protected" style="display: none;">
                     <div class="vortex-live-section-header">
                         <i data-lucide="flame" style="color: #ff4500;"></i>
                         <h2>Vídeos em Alta</h2>
@@ -8652,7 +8884,7 @@
                     </div>
                 </div>
 
-                <div id="live-aba-loja" class="vortex-live-tab-pane" style="display: none;">
+                <div id="live-aba-loja" class="vortex-live-tab-pane vortex-live-protected" style="display: none;">
                     <div class="vortex-live-section-header">
                         <i data-lucide="coins" style="color: #ffd700;"></i>
                         <h2>Loja de Moedas de Ouro</h2>
@@ -8681,7 +8913,7 @@
                     </div>
                 </div>
 
-                <div id="live-aba-planos" class="vortex-live-tab-pane" style="display: none;">
+                <div id="live-aba-planos" class="vortex-live-tab-pane vortex-live-protected" style="display: none;">
                     <div class="vortex-live-section-header">
                         <i data-lucide="crown" style="color: #00d4ff;"></i>
                         <h2>Planos DX Hub Digital</h2>
@@ -8723,74 +8955,6 @@
             </section>
         </div>
 
-        <div id="live-pix-checkout-modal" class="vortex-live-pix-modal" style="display: none;" role="dialog" aria-modal="true">
-            <div class="vortex-live-pix-sheet">
-                <div class="vortex-live-pix-header">
-                    <h3 id="live-pix-modal-title">Pagamento Pix VORTEX</h3>
-                    <button type="button" id="close-live-pix-modal-btn" class="vortex-live-pix-close-btn" aria-label="Fechar pagamento Pix">
-                        <i data-lucide="x"></i>
-                    </button>
-                </div>
-
-                <div class="vortex-live-pix-summary">
-                    <div>
-                        <strong id="live-pix-item-title">100 Moedas de Ouro</strong>
-                        <p id="live-pix-item-desc">Pagamento real via Pix (Mercado Pago).</p>
-                    </div>
-                    <span id="live-pix-item-price" class="vortex-live-pix-price">R$ 4,99</span>
-                </div>
-
-                <div id="live-pix-step-form" class="vortex-live-pix-step">
-                    <div class="vip-form-group">
-                        <label for="live-pix-payer-name">Nome Completo</label>
-                        <input type="text" id="live-pix-payer-name" placeholder="Ex: João da Silva">
-                    </div>
-                    <div class="vip-form-group">
-                        <label for="live-pix-payer-cpf">CPF do Pagador</label>
-                        <input type="text" id="live-pix-payer-cpf" placeholder="000.000.000-00" maxlength="14">
-                    </div>
-                    <div class="vip-form-group">
-                        <label for="live-pix-payer-email">E-mail para Comprovante</label>
-                        <input type="email" id="live-pix-payer-email" placeholder="seu-email@exemplo.com">
-                    </div>
-                    <button type="button" id="generate-live-pix-btn" class="danger-btn vip-pay-action-btn">
-                        <i data-lucide="qr-code"></i> Gerar Pix Real
-                    </button>
-                </div>
-
-                <div id="live-pix-step-qrcode" class="vortex-live-pix-step" style="display: none;">
-                    <div class="pix-qr-container">
-                        <div class="pix-qr-box">
-                            <img id="live-pix-qr-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="QR Code Pix VORTEX Live" class="pix-qr-img" width="220" height="220" loading="lazy" decoding="async">
-                        </div>
-                        <div class="pix-status-badge">
-                            <span class="pix-pulse-dot"></span>
-                            <span id="live-pix-status-text">Aguardando pagamento via Pix...</span>
-                        </div>
-                    </div>
-                    <div class="pix-copy-section">
-                        <label for="live-pix-copy-paste-input">Pix Copia e Cola:</label>
-                        <div class="pix-copy-row">
-                            <input type="text" id="live-pix-copy-paste-input" readonly value="">
-                            <button type="button" id="copy-live-pix-btn" class="danger-btn copy-pix-action-btn" title="Copiar código Pix">
-                                <i data-lucide="copy"></i>
-                                <span>Copiar</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="live-pix-success-view" class="vortex-live-pix-success" style="display: none;">
-                    <div class="vip-success-icon-wrap">
-                        <i data-lucide="badge-check" class="vip-success-icon"></i>
-                    </div>
-                    <h4 id="live-pix-success-title">Pagamento Aprovado!</h4>
-                    <p id="live-pix-success-msg">Seus benefícios foram liberados com sucesso na sua conta.</p>
-                    <button type="button" id="close-live-pix-success-btn" class="danger-btn vip-pay-action-btn">Concluir</button>
-                </div>
-            </div>
-        </div>
-
         <div id="live-luxury-gift-overlay" class="vortex-live-luxury-overlay" style="display: none;" aria-hidden="true">
             <div id="live-luxury-gift-item" class="vortex-live-luxury-item">
                 <div class="vortex-live-luxury-banner">
@@ -8800,6 +8964,74 @@
             </div>
         </div>
         <div id="live-coin-rain-overlay" class="vortex-live-coin-rain" aria-hidden="true"></div>
+    </div>
+
+    <div id="live-pix-checkout-modal" class="vortex-live-pix-modal" style="display: none;" role="dialog" aria-modal="true">
+        <div class="vortex-live-pix-sheet">
+            <div class="vortex-live-pix-header">
+                <h3 id="live-pix-modal-title">Pagamento Pix VORTEX</h3>
+                <button type="button" id="close-live-pix-modal-btn" class="vortex-live-pix-close-btn" aria-label="Fechar pagamento Pix">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <div class="vortex-live-pix-summary">
+                <div>
+                    <strong id="live-pix-item-title">100 Moedas de Ouro</strong>
+                    <p id="live-pix-item-desc">Pagamento real via Pix (Mercado Pago).</p>
+                </div>
+                <span id="live-pix-item-price" class="vortex-live-pix-price">R$ 4,99</span>
+            </div>
+
+            <div id="live-pix-step-form" class="vortex-live-pix-step">
+                <div class="vip-form-group">
+                    <label for="live-pix-payer-name">Nome Completo</label>
+                    <input type="text" id="live-pix-payer-name" placeholder="Ex: João da Silva">
+                </div>
+                <div class="vip-form-group">
+                    <label for="live-pix-payer-cpf">CPF do Pagador</label>
+                    <input type="text" id="live-pix-payer-cpf" placeholder="000.000.000-00" maxlength="14">
+                </div>
+                <div class="vip-form-group">
+                    <label for="live-pix-payer-email">E-mail para Comprovante</label>
+                    <input type="email" id="live-pix-payer-email" placeholder="seu-email@exemplo.com">
+                </div>
+                <button type="button" id="generate-live-pix-btn" class="danger-btn vip-pay-action-btn">
+                    <i data-lucide="qr-code"></i> Gerar Pix Real
+                </button>
+            </div>
+
+            <div id="live-pix-step-qrcode" class="vortex-live-pix-step" style="display: none;">
+                <div class="pix-qr-container">
+                    <div class="pix-qr-box">
+                        <img id="live-pix-qr-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="QR Code Pix VORTEX" class="pix-qr-img" width="220" height="220" decoding="async">
+                    </div>
+                    <div class="pix-status-badge">
+                        <span class="pix-pulse-dot"></span>
+                        <span id="live-pix-status-text">Aguardando pagamento via Pix...</span>
+                    </div>
+                </div>
+                <div class="pix-copy-section">
+                    <label for="live-pix-copy-paste-input">Pix Copia e Cola:</label>
+                    <div class="pix-copy-row">
+                        <input type="text" id="live-pix-copy-paste-input" readonly value="">
+                        <button type="button" id="copy-live-pix-btn" class="danger-btn copy-pix-action-btn" title="Copiar código Pix">
+                            <i data-lucide="copy"></i>
+                            <span>Copiar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="live-pix-success-view" class="vortex-live-pix-success" style="display: none;">
+                <div class="vip-success-icon-wrap">
+                    <i data-lucide="badge-check" class="vip-success-icon"></i>
+                </div>
+                <h4 id="live-pix-success-title">Pagamento Aprovado!</h4>
+                <p id="live-pix-success-msg">Seus benefícios foram liberados com sucesso na sua conta.</p>
+                <button type="button" id="close-live-pix-success-btn" class="danger-btn vip-pay-action-btn">Concluir</button>
+            </div>
+        </div>
     </div>
 
     <!-- =========================================================
@@ -8825,6 +9057,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.369" defer></script>
+    <script type="module" src="script.js?v=1.0.377" defer></script>
 </body>
 </html>

@@ -3476,7 +3476,7 @@ export function renderNotifications() {
 
         if (currentNotifFilter === 'vip') return n.type === 'vip';
         if (currentNotifFilter === 'warning') return !n.type || n.type === 'warning' || n.type === 'group_add' || n.type === 'group_promote' || n.type === 'withdrawal_paid' || n.type === 'channel_membership_payout' || n.type === 'business_approved' || /Saque Pix Pago/i.test(n.title || '') || /Repasse Pix/i.test(n.title || '') || /Conta Empresa Aprovada/i.test(n.title || '');
-        if (currentNotifFilter === 'alert') return n.type === 'alert' || n.type === 'link_risk_warning' || n.type === 'business_blocked' || n.type === 'business_rejected' || /Acesso Bloqueado.*Conta Empresa/i.test(n.title || '') || /Conta Empresa Reprovada/i.test(n.title || '');
+        if (currentNotifFilter === 'alert') return n.type === 'alert' || n.type === 'link_risk_warning' || n.type === 'business_blocked' || n.type === 'business_rejected' || n.type === 'withdrawal_revoked' || n.type === 'withdrawal_rejected' || /Acesso Bloqueado.*Conta Empresa/i.test(n.title || '') || /Conta Empresa Reprovada/i.test(n.title || '');
         return true;
     });
 
@@ -3516,6 +3516,8 @@ export function renderNotifications() {
         const isVip = type === 'vip';
         const isAlert = type === 'alert';
         const isWithdrawalPaid = type === 'withdrawal_paid' || /Saque Pix Pago/i.test(titleRaw) || /saque.*Ba[úu] Di[áa]rio.*pago/i.test(msgRaw);
+        const isWithdrawalRevoked = type === 'withdrawal_revoked' || /Saque Pix Revogado/i.test(titleRaw) || /N[ãa]o foi poss[íi]vel depositar seu Pix/i.test(msgRaw);
+        const isWithdrawalRejected = type === 'withdrawal_rejected' || /Saque Pix Recusado/i.test(titleRaw) || /Seu saque Pix foi recusado/i.test(msgRaw);
         const isPayoutRefunded = /estornado|recusad/i.test(titleRaw) || /recusad.*estorn|voltou ao seu saldo/i.test(msgRaw);
         const isChannelPayoutPaid = !isPayoutRefunded && (
             type === 'channel_membership_payout' ||
@@ -3574,6 +3576,14 @@ export function renderNotifications() {
             iconHTML = `
                 <img src="icons/pix-wallet-paid.png?v=1.0.248" alt="Saque Pix Pago" class="notif-wallet-icon-img" width="28" height="28">
             `;
+        } else if (isWithdrawalRevoked) {
+            typeClass = 'alert';
+            badgeText = 'REVOGADO ↩️';
+            iconHTML = '<i data-lucide="rotate-ccw"></i>';
+        } else if (isWithdrawalRejected) {
+            typeClass = 'alert';
+            badgeText = 'RECUSADO ❌';
+            iconHTML = '<i data-lucide="x-circle"></i>';
         } else if (isChannelPayoutPaid) {
             typeClass = 'payout-sent';
             badgeText = 'REPASSE 💸';
@@ -6817,10 +6827,18 @@ function updateProfileDOM() {
     }
 
     const isVip = checkIsVipUser(currentProfile);
+    if (currentProfile.vipRequestStatus === 'pending' && !isVip && typeof checkUserPendingVipRequestExpiration === 'function') {
+        checkUserPendingVipRequestExpiration();
+    }
     const sub = getVipSubscriptionState(currentProfile);
 
     if (userBadge) {
         updateVerifiedBadgeElement(userBadge, currentProfile);
+    }
+    const christmasBadgeEl = document.getElementById('user-christmas-badge');
+    if (christmasBadgeEl) {
+        christmasBadgeEl.style.display = currentProfile.christmasBadge ? 'inline-flex' : 'none';
+        christmasBadgeEl.textContent = currentProfile.christmasBadgeLabel || '🎄 Feliz Natal';
     }
     if (typeof updateCompanyLinkSectionVisibility === 'function') {
         updateCompanyLinkSectionVisibility(currentProfile);
@@ -23658,20 +23676,206 @@ export function renderAdminGroups() {
     if (window.lucide) lucide.createIcons();
 }
 
+export const VIP_REQUEST_UNPAID_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+export function getVipRequestPaymentState(req = {}, userObj = null, now = Date.now()) {
+    const resolvedUser = userObj || (Array.isArray(adminUsers) ? adminUsers.find(u => u && (u.id === req.uid || u.uid === req.uid)) : null) || null;
+    const isPaid = Boolean(
+        req.paid === true
+        || req.paymentStatus === 'paid'
+        || req.paymentStatus === 'approved'
+        || req.paymentId
+        || req.paidAt
+        || resolvedUser?.vipLastPaymentId
+        || resolvedUser?.vipLastPaymentDate
+    );
+    const isSealActive = Boolean(
+        isPaid && (
+            req.status === 'approved'
+            || req.sealStatus === 'active'
+            || resolvedUser?.vipStatus === 'active'
+            || (resolvedUser?.isVip && resolvedUser?.isVerified)
+        )
+    );
+    const createdMs = Number(req.requestedAt || req.createdAt || 0);
+    const expiresAt = Number(req.expiresAt || (createdMs > 0 ? createdMs + VIP_REQUEST_UNPAID_EXPIRY_MS : 0));
+    const remainingMs = expiresAt > 0 ? Math.max(0, expiresAt - now) : VIP_REQUEST_UNPAID_EXPIRY_MS;
+    const isExpiredUnpaid = Boolean(req.status === 'pending' && !isPaid && expiresAt > 0 && now >= expiresAt);
+
+    return {
+        isPaid,
+        isSealActive,
+        isExpiredUnpaid,
+        paymentLabel: isPaid ? 'Pago' : 'Não Pago',
+        sealLabel: isSealActive ? 'Ativo' : '',
+        createdMs,
+        expiresAt,
+        remainingMs
+    };
+}
+
+export function isVipRequestExpiredUnpaid(req, userObj = null, now = Date.now()) {
+    return getVipRequestPaymentState(req, userObj, now).isExpiredUnpaid;
+}
+
+function updateAdminVipBadge() {
+    const pendingCount = adminVipRequests.filter(r => r.status === 'pending').length;
+    const badge = document.getElementById('admin-vip-badge');
+    if (badge) {
+        badge.innerText = pendingCount;
+        badge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+    }
+    return pendingCount;
+}
+
+export function setAdminVipFilter(filter = 'all') {
+    currentAdminVipFilter = filter || 'all';
+    renderAdminVipRequests();
+    return currentAdminVipFilter;
+}
+
+export async function expireOverdueUnpaidVipRequests(requests = adminVipRequests, options = {}) {
+    const now = Number(options.now ?? Date.now());
+    const list = Array.isArray(requests) ? requests : [];
+    const toExpire = list.filter(req => req && isVipRequestExpiredUnpaid(req, null, now));
+    const cancelledIds = [];
+
+    // Marca sincronamente em memória primeiro para remover de "Em Análise" imediatamente
+    toExpire.forEach((req) => {
+        const targetId = req.id || req.uid;
+        req.status = 'cancelled';
+        req.paymentStatus = 'unpaid';
+        req.paid = false;
+        req.sealStatus = 'inactive';
+        req.cancelledAt = now;
+        req.cancelReason = 'expired_24h_unpaid';
+        if (targetId) cancelledIds.push(targetId);
+
+        const userObj = Array.isArray(adminUsers) ? adminUsers.find(u => u && (u.id === req.uid || u.uid === req.uid)) : null;
+        if (userObj && !checkIsVipUser(userObj)) {
+            userObj.vipRequestStatus = 'cancelled';
+            userObj.vipRequestCancelledAt = now;
+        }
+        if (currentUser && req.uid && currentUser.uid === req.uid && currentProfile && !checkIsVipUser(currentProfile)) {
+            currentProfile.vipRequestStatus = 'cancelled';
+            currentProfile.vipRequestCancelledAt = now;
+            const subscribeBtn = document.getElementById('subscribe-btn');
+            if (subscribeBtn) {
+                subscribeBtn.innerText = 'Assinar';
+                subscribeBtn.className = 'danger-btn vip-action-btn';
+            }
+        }
+    });
+
+    updateAdminVipBadge();
+
+    for (const req of toExpire) {
+        const targetId = req.id || req.uid;
+        if (targetId && typeof doc === 'function' && typeof db !== 'undefined') {
+            const reqPatch = {
+                status: 'cancelled',
+                paymentStatus: 'unpaid',
+                paid: false,
+                sealStatus: 'inactive',
+                cancelledAt: now,
+                cancelReason: 'expired_24h_unpaid'
+            };
+            if (typeof updateDoc === 'function') {
+                await updateDoc(doc(db, 'vip_requests', targetId), reqPatch).catch(async () => {
+                    if (typeof setDoc === 'function') {
+                        await setDoc(doc(db, 'vip_requests', targetId), reqPatch, { merge: true }).catch(() => {});
+                    }
+                });
+            } else if (typeof setDoc === 'function') {
+                await setDoc(doc(db, 'vip_requests', targetId), reqPatch, { merge: true }).catch(() => {});
+            }
+        }
+
+        if (req.uid && typeof doc === 'function' && typeof db !== 'undefined') {
+            const userObj = Array.isArray(adminUsers) ? adminUsers.find(u => u && (u.id === req.uid || u.uid === req.uid)) : null;
+            if (!userObj || !checkIsVipUser(userObj)) {
+                if (typeof updateDoc === 'function') {
+                    await updateDoc(doc(db, 'users', req.uid), {
+                        vipRequestStatus: 'cancelled',
+                        vipRequestCancelledAt: now
+                    }).catch(() => {});
+                }
+            }
+
+            if (typeof addDoc === 'function' && typeof collection === 'function') {
+                await addDoc(collection(db, 'notifications'), {
+                    toUid: req.uid,
+                    type: 'alert',
+                    title: 'Análise VIP Cancelada ⏰',
+                    message: 'Sua solicitação de Selo VIP em análise foi cancelada automaticamente após 24 horas sem confirmação de pagamento.',
+                    read: false,
+                    createdAt: now,
+                    author: 'Administração VORTEX VIP'
+                }).catch(() => {});
+            }
+        }
+    }
+
+    if (cancelledIds.length > 0 && !options.skipRender && currentAdminTab === 'vip-requests') {
+        renderAdminVipRequests({ now, skipExpiryCheck: true });
+    }
+
+    return { cancelledCount: cancelledIds.length, cancelledIds };
+}
+
+export async function checkUserPendingVipRequestExpiration(now = Date.now()) {
+    if (!currentUser || !currentProfile) return false;
+    if (currentProfile.vipRequestStatus !== 'pending') return false;
+    if (checkIsVipUser(currentProfile) || currentProfile.vipLastPaymentId) return false;
+
+    const createdMs = Number(currentProfile.vipRequestCreatedAt || 0);
+    const expiresAt = Number(currentProfile.vipRequestExpiresAt || (createdMs > 0 ? createdMs + VIP_REQUEST_UNPAID_EXPIRY_MS : 0));
+    if (!(expiresAt > 0 && now >= expiresAt)) return false;
+
+    currentProfile.vipRequestStatus = 'cancelled';
+    currentProfile.vipRequestCancelledAt = now;
+
+    const subscribeBtn = document.getElementById('subscribe-btn');
+    if (subscribeBtn) {
+        subscribeBtn.innerText = 'Assinar';
+        subscribeBtn.className = 'danger-btn vip-action-btn';
+    }
+
+    if (typeof doc === 'function' && typeof db !== 'undefined') {
+        const reqPatch = {
+            status: 'cancelled',
+            paymentStatus: 'unpaid',
+            paid: false,
+            sealStatus: 'inactive',
+            cancelledAt: now,
+            cancelReason: 'expired_24h_unpaid'
+        };
+        if (typeof updateDoc === 'function') {
+            await updateDoc(doc(db, 'vip_requests', currentUser.uid), reqPatch).catch(async () => {
+                if (typeof setDoc === 'function') {
+                    await setDoc(doc(db, 'vip_requests', currentUser.uid), reqPatch, { merge: true }).catch(() => {});
+                }
+            });
+            await updateDoc(doc(db, 'users', currentUser.uid), {
+                vipRequestStatus: 'cancelled',
+                vipRequestCancelledAt: now
+            }).catch(() => {});
+        }
+    }
+
+    return true;
+}
+
 export async function loadAdminVipRequests() {
     try {
         const snap = await getDocs(collection(db, 'vip_requests'));
         adminVipRequests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        adminVipRequests.sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
+        adminVipRequests.sort((a, b) => (b.requestedAt || b.createdAt || 0) - (a.requestedAt || a.createdAt || 0));
 
-        const pendingCount = adminVipRequests.filter(r => r.status === 'pending').length;
-        const badge = document.getElementById('admin-vip-badge');
-        if (badge) {
-            badge.innerText = pendingCount;
-            badge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
-        }
+        await expireOverdueUnpaidVipRequests(adminVipRequests, { skipRender: true });
+        updateAdminVipBadge();
 
-        if (currentAdminTab === 'vip-requests') renderAdminVipRequests();
+        if (currentAdminTab === 'vip-requests') renderAdminVipRequests({ skipExpiryCheck: true });
     } catch (e) {
         console.warn('Erro ao carregar solicitações VIP:', e);
     }
@@ -23685,25 +23889,30 @@ export function listenToAdminVipRequests() {
         const vipRef = collection(db, 'vip_requests');
         adminVipRequestsUnsubscribe = onSnapshot(vipRef, (snapshot) => {
             adminVipRequests = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
-            adminVipRequests.sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
+            adminVipRequests.sort((a, b) => (b.requestedAt || b.createdAt || 0) - (a.requestedAt || a.createdAt || 0));
 
-            const pendingCount = adminVipRequests.filter(r => r.status === 'pending').length;
-            const badge = document.getElementById('admin-vip-badge');
-            if (badge) {
-                badge.innerText = pendingCount;
-                badge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
-            }
+            expireOverdueUnpaidVipRequests(adminVipRequests, { skipRender: true }).catch(() => {});
+            updateAdminVipBadge();
 
-            if (currentAdminTab === 'vip-requests') renderAdminVipRequests();
+            if (currentAdminTab === 'vip-requests') renderAdminVipRequests({ skipExpiryCheck: true });
         }, (err) => console.warn('Erro ao escutar solicitações VIP:', err));
     } catch (e) {
         console.warn('Falha no listener de solicitações VIP:', e);
     }
 }
 
-export function renderAdminVipRequests() {
+export function renderAdminVipRequests(options = {}) {
     const container = document.getElementById('admin-vip-requests-list');
     if (!container) return;
+
+    const now = Number(options?.now ?? Date.now());
+    if (!options?.skipExpiryCheck) {
+        const overdue = adminVipRequests.filter(r => r && isVipRequestExpiredUnpaid(r, null, now));
+        if (overdue.length > 0) {
+            expireOverdueUnpaidVipRequests(overdue, { now, skipRender: true }).catch(() => {});
+        }
+    }
+    updateAdminVipBadge();
 
     const searchTerm = (document.getElementById('admin-vip-search-input')?.value || '').toLowerCase().trim();
 
@@ -23737,6 +23946,17 @@ export function renderAdminVipRequests() {
         const isPending = r.status === 'pending';
         const isApproved = r.status === 'approved';
         const isRejected = r.status === 'rejected';
+        const isCancelled = r.status === 'cancelled';
+
+        const payState = getVipRequestPaymentState(r, null, now);
+        let paymentBadgesHtml = '';
+        if (payState.isPaid && payState.isSealActive) {
+            paymentBadgesHtml = `<span class="admin-badge admin-vip-badge-paid">PAGO 💳</span><span class="admin-badge admin-vip-badge-active">ATIVO ⭐</span>`;
+        } else if (payState.isPaid) {
+            paymentBadgesHtml = `<span class="admin-badge admin-vip-badge-paid">PAGO 💳</span>`;
+        } else {
+            paymentBadgesHtml = `<span class="admin-badge admin-vip-badge-unpaid">NÃO PAGO 💸</span>`;
+        }
 
         let badgeHtml = '';
         if (isPending) {
@@ -23745,11 +23965,26 @@ export function renderAdminVipRequests() {
             badgeHtml = `<span class="admin-badge" style="background: rgba(48,209,88,0.2); border: 1px solid #30d158; color: #30d158;">APROVADA ✅</span>`;
         } else if (isRejected) {
             badgeHtml = `<span class="admin-badge" style="background: rgba(255,59,48,0.2); border: 1px solid #ff3b30; color: #ff3b30;">REJEITADA ❌</span>`;
+        } else if (isCancelled) {
+            badgeHtml = `<span class="admin-badge admin-vip-badge-cancelled">CANCELADA ⏰</span>`;
         } else {
             badgeHtml = `<span class="admin-badge admin-badge-active">${escapeHTML(r.status || 'Nova')}</span>`;
         }
 
-        const dateStr = r.requestedAt ? new Date(r.requestedAt).toLocaleString('pt-BR') : 'Recentemente';
+        const reqTs = r.requestedAt || r.createdAt;
+        const dateStr = reqTs ? new Date(reqTs).toLocaleString('pt-BR') : 'Recentemente';
+
+        let expiryNoteHtml = '';
+        if (isPending && !payState.isPaid) {
+            const totalMins = Math.max(1, Math.ceil(payState.remainingMs / 60000));
+            const hrs = Math.floor(totalMins / 60);
+            const mins = totalMins % 60;
+            expiryNoteHtml = `<div class="admin-vip-expiry-note">⏳ Prazo de pagamento (24h): restam <strong>${hrs}h ${mins}min</strong> — sem pagamento a análise é cancelada automaticamente.</div>`;
+        } else if (isCancelled) {
+            expiryNoteHtml = `<div class="admin-vip-expiry-note">⏰ Análise cancelada automaticamente após 24h sem pagamento.</div>`;
+        } else if (payState.isPaid && payState.isSealActive) {
+            expiryNoteHtml = `<div class="admin-vip-expiry-note">✅ Selo VIP pago e Ativo após a compra.</div>`;
+        }
 
         return `
             <div class="admin-card" data-vip-req-id="${r.id}" data-uid="${r.uid}">
@@ -23761,7 +23996,8 @@ export function renderAdminVipRequests() {
                             <span class="admin-card-subtitle">@${escapeHTML(r.username || 'sem_username')}</span>
                         </div>
                     </div>
-                    <div>
+                    <div class="admin-vip-badges-group">
+                        ${paymentBadgesHtml}
                         ${badgeHtml}
                     </div>
                 </div>
@@ -23771,14 +24007,13 @@ export function renderAdminVipRequests() {
                     <div style="font-size: 0.78rem; color: var(--text-dim); margin-top: 4px;">
                         <i data-lucide="clock" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Solicitado em: ${dateStr}
                     </div>
+                    ${expiryNoteHtml}
                 </div>
                 <div class="admin-card-actions">
-                    ${!isApproved ? `
+                    ${isPending ? `
                         <button type="button" class="admin-btn-action btn-success admin-approve-vip-btn" data-uid="${r.uid}" data-reqid="${r.id}">
                             <i data-lucide="check"></i> Aprovar VIP
                         </button>
-                    ` : ''}
-                    ${!isRejected ? `
                         <button type="button" class="admin-btn-action btn-danger admin-reject-vip-btn" data-uid="${r.uid}" data-reqid="${r.id}">
                             <i data-lucide="x"></i> Rejeitar
                         </button>
@@ -23788,7 +24023,7 @@ export function renderAdminVipRequests() {
                             <i data-lucide="x"></i> Revogar VIP
                         </button>
                     ` : ''}
-                    ${isRejected ? `
+                    ${(isRejected || isCancelled) ? `
                         <button type="button" class="admin-btn-action btn-success admin-approve-vip-btn" data-uid="${r.uid}" data-reqid="${r.id}">
                             <i data-lucide="check"></i> Re-aprovar VIP
                         </button>
@@ -23812,9 +24047,15 @@ export async function adminApproveVipRequest(uid, reqId) {
     if (!uid) return;
     const targetId = reqId || uid;
     try {
+        const now = Date.now();
+        const existingReq = adminVipRequests.find(r => r.id === targetId || r.uid === uid);
+        const alreadyPaid = existingReq ? getVipRequestPaymentState(existingReq).isPaid : false;
+
         await updateDoc(doc(db, 'vip_requests', targetId), {
             status: 'approved',
-            approvedAt: Date.now()
+            sealStatus: 'active',
+            ...(alreadyPaid ? { paymentStatus: 'paid', paid: true } : {}),
+            approvedAt: now
         });
 
         await updateDoc(doc(db, 'users', uid), {
@@ -23823,10 +24064,14 @@ export async function adminApproveVipRequest(uid, reqId) {
             vipRequestStatus: 'approved'
         });
 
-        const req = adminVipRequests.find(r => r.id === targetId || r.uid === uid);
-        if (req) {
-            req.status = 'approved';
-            req.approvedAt = Date.now();
+        if (existingReq) {
+            existingReq.status = 'approved';
+            existingReq.sealStatus = 'active';
+            if (alreadyPaid) {
+                existingReq.paymentStatus = 'paid';
+                existingReq.paid = true;
+            }
+            existingReq.approvedAt = now;
         }
 
         const userObj = adminUsers.find(u => u.id === uid);
@@ -23855,11 +24100,12 @@ export async function adminApproveVipRequest(uid, reqId) {
             title: 'Selo VIP Aprovado! ⭐',
             message: 'Parabéns! Sua solicitação do Selo VIP foi aprovada pela moderação da VORTEX VIP. O seu selo verificado oficial já está ativo!',
             read: false,
-            createdAt: Date.now(),
+            createdAt: now,
             author: 'Administração VORTEX VIP'
         }).catch(e => console.warn('Erro ao disparar notificação VIP:', e));
 
-        renderAdminVipRequests();
+        updateAdminVipBadge();
+        renderAdminVipRequests({ skipExpiryCheck: true });
         if (currentAdminTab === 'users') renderAdminUsers();
 
         showToast("Solicitação Aprovada", "Selo VIP aprovado e notificação enviada!", "green");
@@ -23873,9 +24119,11 @@ export async function adminRejectVipRequest(uid, reqId) {
     if (!uid) return;
     const targetId = reqId || uid;
     try {
+        const now = Date.now();
         await updateDoc(doc(db, 'vip_requests', targetId), {
             status: 'rejected',
-            rejectedAt: Date.now()
+            sealStatus: 'inactive',
+            rejectedAt: now
         });
 
         await updateDoc(doc(db, 'users', uid), {
@@ -23887,7 +24135,8 @@ export async function adminRejectVipRequest(uid, reqId) {
         const req = adminVipRequests.find(r => r.id === targetId || r.uid === uid);
         if (req) {
             req.status = 'rejected';
-            req.rejectedAt = Date.now();
+            req.sealStatus = 'inactive';
+            req.rejectedAt = now;
         }
 
         const userObj = adminUsers.find(u => u.id === uid);
@@ -23909,7 +24158,8 @@ export async function adminRejectVipRequest(uid, reqId) {
         const card = document.querySelector(`.chat-card[data-uid="${uid}"]`);
         if (card) card.dataset.isVip = 'false';
 
-        renderAdminVipRequests();
+        updateAdminVipBadge();
+        renderAdminVipRequests({ skipExpiryCheck: true });
         if (currentAdminTab === 'users') renderAdminUsers();
 
         showToast("Solicitação Rejeitada", "A solicitação VIP foi rejeitada.", "red");
@@ -25089,7 +25339,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.369';
+export const CURRENT_APP_VERSION = '1.0.377';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -25636,6 +25886,12 @@ if (typeof window !== 'undefined') {
     window.setAdminNotifications = setAdminNotifications;
     window.getAdminNotifications = getAdminNotifications;
     window.cleanupLegacySecurityBroadcasts = cleanupLegacySecurityBroadcasts;
+    window.VIP_REQUEST_UNPAID_EXPIRY_MS = VIP_REQUEST_UNPAID_EXPIRY_MS;
+    window.getVipRequestPaymentState = getVipRequestPaymentState;
+    window.isVipRequestExpiredUnpaid = isVipRequestExpiredUnpaid;
+    window.expireOverdueUnpaidVipRequests = expireOverdueUnpaidVipRequests;
+    window.checkUserPendingVipRequestExpiration = checkUserPendingVipRequestExpiration;
+    window.setAdminVipFilter = setAdminVipFilter;
     window.requestVipSubscription = requestVipSubscription;
     window.loadAdminVipRequests = loadAdminVipRequests;
     window.listenToAdminVipRequests = listenToAdminVipRequests;
@@ -45034,40 +45290,42 @@ export function switchPaymentTab(tabName) {
 const VORTEX_API_BASE = 'https://vortex-backend-qnl9.onrender.com';
 
 async function fetchApi(endpoint, options = {}) {
-    // Aponta prioritariamente para o servidor na nuvem Render (24h online sem depender do PC)
-    const primaryUrl = `${VORTEX_API_BASE}${endpoint}`;
+    const hostName = (typeof window !== 'undefined' && window.location && window.location.hostname)
+        ? String(window.location.hostname).toLowerCase()
+        : '';
+    const isLocalHost = hostName === 'localhost' || hostName === '127.0.0.1';
+    const rawCandidates = isLocalHost
+        ? [endpoint, `http://localhost:3000${endpoint}`, `${VORTEX_API_BASE}${endpoint}`]
+        : [`${VORTEX_API_BASE}${endpoint}`, `http://localhost:3000${endpoint}`, endpoint];
 
-    try {
-        const res = await fetch(primaryUrl, options);
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json') || res.ok) {
-            return res;
+    const seen = new Set();
+    const candidates = rawCandidates.filter(u => {
+        if (!u || seen.has(u)) return false;
+        seen.add(u);
+        return true;
+    });
+
+    let lastNotFoundRes = null;
+    for (const url of candidates) {
+        try {
+            const res = await fetch(url, options);
+            if (res.status === 404) {
+                lastNotFoundRes = res;
+                continue;
+            }
+            const contentType = res.headers?.get?.('content-type') || '';
+            if (contentType.includes('application/json') || res.ok) {
+                return res;
+            }
+        } catch (err) {
+            if (!url.startsWith('http://localhost:3000')) {
+                console.warn(`[VORTEX API] Falha ao conectar em ${url}:`, err);
+            }
         }
-    } catch (err) {
-        console.warn(`[VORTEX API] Falha ao conectar em ${primaryUrl}:`, err);
     }
 
-    // Fallback secundário: tenta localhost se o desenvolvedor estiver testando localmente
-    try {
-        const localUrl = `http://localhost:3000${endpoint}`;
-        const res = await fetch(localUrl, options);
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json') || res.ok) {
-            return res;
-        }
-    } catch (errLocal) {
-        // Silencia erro do localhost
-    }
-
-    // Fallback relativo se o site estiver sendo servido pelo próprio Node
-    try {
-        const res = await fetch(endpoint, options);
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json') && res.ok) {
-            return res;
-        }
-    } catch (fallbackErr) {
-        console.warn(`[VORTEX API] Falha no fallback relativo:`, fallbackErr);
+    if (lastNotFoundRes) {
+        return lastNotFoundRes;
     }
 
     throw new Error('Servidor de pagamento temporariamente indisponível. Tente novamente em instantes.');
@@ -45360,6 +45618,8 @@ export function handleSuccessfulVipPayment(paymentId, type = 'pix') {
     currentProfile.isVerified = true;
     currentProfile.vipStatus = 'active';
     currentProfile.vipExpiresAt = vipExpiresAt;
+    currentProfile.vipLastPaymentId = String(paymentId);
+    currentProfile.vipLastPaymentDate = now;
     currentProfile.vipRequestStatus = 'approved';
 
     // Salva no Firestore
@@ -45373,6 +45633,34 @@ export function handleSuccessfulVipPayment(paymentId, type = 'pix') {
             vipLastPaymentDate: now,
             vipRequestStatus: 'approved'
         }).catch(() => {});
+
+        const paidReqPayload = {
+            uid: currentUser.uid,
+            name: `${currentProfile.name || ''} ${currentProfile.surname || ''}`.trim() || 'Usuário',
+            username: currentProfile.username || '',
+            email: currentUser.email || currentProfile.email || '',
+            avatar: currentProfile.avatar || '',
+            status: 'approved',
+            sealStatus: 'active',
+            paymentStatus: 'paid',
+            paid: true,
+            paymentId: String(paymentId),
+            paymentType: type,
+            paidAt: now,
+            approvedAt: now,
+            vipExpiresAt
+        };
+        if (typeof setDoc === 'function') {
+            setDoc(doc(db, 'vip_requests', currentUser.uid), paidReqPayload, { merge: true }).catch(() => {});
+        }
+        const existingMemReq = Array.isArray(adminVipRequests)
+            ? adminVipRequests.find(r => r && (r.id === currentUser.uid || r.uid === currentUser.uid))
+            : null;
+        if (existingMemReq) {
+            Object.assign(existingMemReq, paidReqPayload);
+            updateAdminVipBadge();
+            if (currentAdminTab === 'vip-requests') renderAdminVipRequests({ skipExpiryCheck: true });
+        }
     }
 
     const userBadge = document.getElementById('user-verified-badge');
@@ -45406,6 +45694,8 @@ export async function requestVipSubscription() {
 
     try {
         const uid = currentUser.uid;
+        const now = Date.now();
+        const expiresAt = now + VIP_REQUEST_UNPAID_EXPIRY_MS;
         const reqData = {
             uid: uid,
             name: `${currentProfile.name || ''} ${currentProfile.surname || ''}`.trim() || 'Usuário',
@@ -45413,15 +45703,24 @@ export async function requestVipSubscription() {
             email: currentUser.email || currentProfile.email || '',
             avatar: currentProfile.avatar || '',
             status: 'pending',
-            createdAt: Date.now()
+            paymentStatus: 'unpaid',
+            paid: false,
+            sealStatus: 'inactive',
+            requestedAt: now,
+            createdAt: now,
+            expiresAt
         };
 
         await setDoc(doc(db, 'vip_requests', uid), reqData);
         await updateDoc(doc(db, 'users', uid), {
-            vipRequestStatus: 'pending'
+            vipRequestStatus: 'pending',
+            vipRequestCreatedAt: now,
+            vipRequestExpiresAt: expiresAt
         });
 
         currentProfile.vipRequestStatus = 'pending';
+        currentProfile.vipRequestCreatedAt = now;
+        currentProfile.vipRequestExpiresAt = expiresAt;
         const subscribeBtn = document.getElementById('subscribe-btn');
         if (subscribeBtn) {
             subscribeBtn.innerText = 'Em análise ⏳';
@@ -48599,6 +48898,38 @@ export const LUCKY_WHEEL_SLICES = [
     { label: '+R$ 0,05', type: 'money', value: 0.05, bg: '#2979ff', text: '#fff', icon: '🪙', weight: 16 }
 ];
 
+export let christmasWheelCurrentAngle = 0;
+export let isChristmasWheelSpinning = false;
+
+export const CHRISTMAS_WHEEL_SLICES = [
+    { id: 'cash_1', label: '🎁 R$ 1,00', type: 'money', value: 1.00, bg: '#dc2626', text: '#ffffff', icon: '🎁', weight: 50 },
+    { id: 'gift_25', label: '🎁 R$ 0,25', type: 'money', value: 0.25, bg: '#15803d', text: '#ffffff', icon: '🎁', weight: 12 },
+    { id: 'spin_2x', label: '🎄 2× Giro', type: 'extra_spin', value: 2, bg: '#eab308', text: '#000000', icon: '🎄', weight: 10 },
+    { id: 'nothing_0', label: '❄️ 0% Nada', type: 'nothing', value: 0, bg: '#334155', text: '#e2e8f0', icon: '❄️', weight: 13.5 },
+    { id: 'gift_50', label: '🎁 R$ 0,50', type: 'money', value: 0.50, bg: '#0284c7', text: '#ffffff', icon: '🎁', weight: 8 },
+    { id: 'spin_3x', label: '🎅 3× Giro', type: 'extra_spin', value: 3, bg: '#f97316', text: '#ffffff', icon: '🎅', weight: 6 },
+    { id: 'mystery_gift', label: '🎁 ???', type: 'mystery_christmas_jackpot', value: 10.00, bg: '#7c3aed', text: '#fde047', icon: '❓', weight: 0.5 }
+];
+
+export const SCRATCHCARD_FREE_DAILY_LIMIT = 3;
+export const SCRATCHCARD_FREE_PRIZE = 0.10;
+export const SCRATCHCARD_PAID_PACK_QTY = 10;
+export const SCRATCHCARD_PAID_PACK_PRICE = 5.00;
+export const SCRATCHCARD_PAID_PRIZE = 0.50;
+export const SCRATCHCARD_FREE_WIN_CHANCE = 0.40;
+export const SCRATCHCARD_PAID_WIN_CHANCE = 0.45;
+export const SCRATCHCARD_SYMBOLS = [
+    { id: 'cash', icon: '💵', label: 'Notas' },
+    { id: 'diamond', icon: '💎', label: 'Diamante' },
+    { id: 'crown', icon: '👑', label: 'Coroa VIP' },
+    { id: 'coin', icon: '🪙', label: 'Moeda' },
+    { id: 'trophy', icon: '🏆', label: 'Troféu' },
+    { id: 'bag', icon: '💰', label: 'Malote' },
+    { id: 'star', icon: '⭐', label: 'Estrela' }
+];
+export let scratchcardSelectedMode = 'free';
+export let scratchcardActiveRound = null;
+
 export const TIGRINHO_SYMBOLS = [
     { id: 'tiger', name: 'Tigre Dourado', icon: '🐯', multiplier: 10, weight: 10, isWild: true },
     { id: 'gold_pot', name: 'Pote de Ouro', icon: '💰', multiplier: 5, weight: 15 },
@@ -48640,6 +48971,16 @@ export const GAMES_CATALOG = [
         cardId: 'game-card-lucky-wheel'
     },
     {
+        id: 'natal',
+        name: 'Roleta de Natal 🎄',
+        shortName: '🎄 Roleta de Natal',
+        icon: '🎄',
+        badge: 'Especial de Natal • Caixas 🎁',
+        desc: 'Caixas de presente 🎁 com R$ 1,00 (50%), 2× e 3× Giro, 0% Nada e o Presente Misterioso ??? (VIP 1 mês grátis + R$ 10,00 Pix + Distintivo 🎄 Feliz Natal).',
+        tabBtnId: 'tab-btn-natal',
+        cardId: 'game-card-christmas-wheel'
+    },
+    {
         id: 'diamante',
         name: 'Caça Diamantes VIP',
         shortName: '💎 Caça Diamantes',
@@ -48648,13 +48989,25 @@ export const GAMES_CATALOG = [
         desc: 'Encontre diamantes e acumule moedas. Cuidado com a bombinha: se achar, perde tudo! Resgate quando quiser.',
         tabBtnId: 'tab-btn-diamante',
         cardId: 'game-card-diamante'
+    },
+    {
+        id: 'raspadinha',
+        name: 'Raspadinha VORTEX VIP Milionária 🎫',
+        shortName: '🎫 Raspadinha VIP',
+        icon: '🎫',
+        badge: '3 Grátis (R$ 0,10) • 10 por R$ 5,00 (R$ 0,50)',
+        desc: 'Raspe e ache 3 símbolos iguais! 3 raspadinhas grátis valendo R$ 0,10 ou compre 10 por R$ 5,00 valendo R$ 0,50 cada. Vale a sorte!',
+        tabBtnId: 'tab-btn-raspadinha',
+        cardId: 'game-card-raspadinha'
     }
 ];
 
 export let gamesConfig = {
     tigrinho: true,
     diamante: true,
-    roleta: true
+    roleta: true,
+    natal: true,
+    raspadinha: true
 };
 
 export const PLATFORM_EVENT_CONFETTI_SYMBOLS = ['✨', '⚡', '🌟', '💥', '🎊', '🎉', '💫', '🍀', '🌲'];
@@ -49575,8 +49928,11 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.canClaimDailyChest = canClaimDailyChest;
     window.canWithdrawDailyChest = canWithdrawDailyChest;
     window.adminMarkWithdrawalPaid = adminMarkWithdrawalPaid;
+    window.adminRevokeWithdrawal = adminRevokeWithdrawal;
+    window.adminRejectWithdrawal = adminRejectWithdrawal;
     window.showWithdrawalUnderReviewScreen = showWithdrawalUnderReviewScreen;
     window.hideWithdrawalUnderReviewScreen = hideWithdrawalUnderReviewScreen;
+    window.handleWithdrawalCancelledRealtime = handleWithdrawalCancelledRealtime;
     try {
         Object.defineProperty(window, 'userDismissedWithdrawalReview', {
             get: () => userDismissedWithdrawalReview,
@@ -49589,6 +49945,7 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.getUserDismissedWithdrawalReview = () => userDismissedWithdrawalReview;
     window.setUserDismissedWithdrawalReview = (v) => { userDismissedWithdrawalReview = Boolean(v); };
     window.checkUserPendingWithdrawal = checkUserPendingWithdrawal;
+    window.checkUserPendingWithdrawalFromProfile = checkUserPendingWithdrawalFromProfile;
     window.handleWithdrawalPaidRealtime = handleWithdrawalPaidRealtime;
     window.listenToPendingWithdrawal = listenToPendingWithdrawal;
     window.loadAdminWithdrawals = loadAdminWithdrawals;
@@ -49620,6 +49977,34 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.closeLuckyWheelModal = closeLuckyWheelModal;
     window.spinLuckyWheel = spinLuckyWheel;
     window.handleLuckyWheelWin = handleLuckyWheelWin;
+    window.CHRISTMAS_WHEEL_SLICES = CHRISTMAS_WHEEL_SLICES;
+    window.drawChristmasWheel = drawChristmasWheel;
+    window.getChristmasWheelSpinsLeft = getChristmasWheelSpinsLeft;
+    window.pickChristmasWheelSlice = pickChristmasWheelSlice;
+    window.updateChristmasWheelUI = updateChristmasWheelUI;
+    window.spinChristmasWheel = spinChristmasWheel;
+    window.handleChristmasWheelWin = handleChristmasWheelWin;
+    window.initChristmasWheelControls = initChristmasWheelControls;
+    window.SCRATCHCARD_FREE_DAILY_LIMIT = SCRATCHCARD_FREE_DAILY_LIMIT;
+    window.SCRATCHCARD_FREE_PRIZE = SCRATCHCARD_FREE_PRIZE;
+    window.SCRATCHCARD_PAID_PACK_QTY = SCRATCHCARD_PAID_PACK_QTY;
+    window.SCRATCHCARD_PAID_PACK_PRICE = SCRATCHCARD_PAID_PACK_PRICE;
+    window.SCRATCHCARD_PAID_PRIZE = SCRATCHCARD_PAID_PRIZE;
+    window.SCRATCHCARD_FREE_WIN_CHANCE = SCRATCHCARD_FREE_WIN_CHANCE;
+    window.SCRATCHCARD_PAID_WIN_CHANCE = SCRATCHCARD_PAID_WIN_CHANCE;
+    window.SCRATCHCARD_SYMBOLS = SCRATCHCARD_SYMBOLS;
+    window.getScratchcardFreeRemaining = getScratchcardFreeRemaining;
+    window.getScratchcardPaidRemaining = getScratchcardPaidRemaining;
+    window.getScratchcardActiveRound = getScratchcardActiveRound;
+    window.setScratchcardMode = setScratchcardMode;
+    window.generateScratchcardBoard = generateScratchcardBoard;
+    window.startNewScratchcard = startNewScratchcard;
+    window.scratchCardCell = scratchCardCell;
+    window.revealAllScratchcardCells = revealAllScratchcardCells;
+    window.finalizeScratchcardRound = finalizeScratchcardRound;
+    window.buyScratchcardPack = buyScratchcardPack;
+    window.updateScratchcardUI = updateScratchcardUI;
+    window.initScratchcardControls = initScratchcardControls;
     window.initGamesControls = initGamesControls;
     // Tigrinho VIP (v1.0.254)
     window.TIGRINHO_SYMBOLS = TIGRINHO_SYMBOLS;
@@ -50232,6 +50617,20 @@ export function initPermissionsManager() {
 }
 
 
+export const DEFAULT_DAILY_CHEST_REWARD = 0.10;
+export const DAILY_CHEST_REWARD_MIN = 0.01;
+export const DAILY_CHEST_REWARD_MAX = 10.00;
+export const DAILY_CHEST_REWARD_STEP = 0.05;
+
+let dailyChestConfig = {
+    enabled: true,
+    rewardAmount: DEFAULT_DAILY_CHEST_REWARD,
+    updatedAt: 0,
+    updatedBy: ''
+};
+let dailyChestConfigListenerAttached = false;
+let dailyChestAdminControlsBound = false;
+
 if (typeof window !== 'undefined') {
     window.APP_PERMISSIONS_CONFIG = APP_PERMISSIONS_CONFIG;
     window.getAppPermissionsState = getAppPermissionsState;
@@ -50268,6 +50667,8 @@ if (typeof window !== 'undefined') {
     initMediaProtection();
     initVortexVideoPlayers();
     initDailyChestControls();
+    loadDailyChestAdminConfig();
+    initDailyChestAdminControls();
     initCompanyChatbotControls();
     initPermissionsManager();
     initGlobalSecurityUI();
@@ -50379,8 +50780,223 @@ export function playCoinRewardSound() {
     } catch (_) {}
 }
 
+export function normalizeDailyChestRewardAmount(val) {
+    if (typeof val === 'string') {
+        val = val.replace(',', '.').trim();
+    }
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) {
+        return DEFAULT_DAILY_CHEST_REWARD;
+    }
+    const clamped = Math.min(DAILY_CHEST_REWARD_MAX, Math.max(DAILY_CHEST_REWARD_MIN, num));
+    return Math.round(clamped * 100) / 100;
+}
+
+export function getDailyChestConfig() {
+    return { ...dailyChestConfig };
+}
+
+export function isDailyChestEnabled() {
+    return dailyChestConfig.enabled !== false;
+}
+
+export function getDailyChestRewardAmount() {
+    return normalizeDailyChestRewardAmount(dailyChestConfig.rewardAmount);
+}
+
+export function applyDailyChestAdminConfig(cfg = dailyChestConfig) {
+    const enabled = cfg?.enabled !== false;
+    const rewardAmount = normalizeDailyChestRewardAmount(cfg?.rewardAmount ?? DEFAULT_DAILY_CHEST_REWARD);
+    dailyChestConfig = {
+        enabled,
+        rewardAmount,
+        updatedAt: Number(cfg?.updatedAt || 0),
+        updatedBy: String(cfg?.updatedBy || '')
+    };
+
+    if (typeof document !== 'undefined') {
+        const banner = document.getElementById('admin-daily-chest-config-banner');
+        const statusPill = document.getElementById('admin-daily-chest-status-pill');
+        const statusLabel = document.getElementById('admin-daily-chest-status-label');
+        const toggleBtn = document.getElementById('admin-toggle-daily-chest-btn');
+        const toggleLabel = document.getElementById('admin-toggle-daily-chest-label');
+        const rewardDisplay = document.getElementById('admin-daily-chest-reward-display');
+        const rewardInput = document.getElementById('admin-daily-chest-reward-input');
+
+        if (banner) banner.classList?.toggle('is-disabled', !enabled);
+        if (statusPill) {
+            statusPill.classList?.toggle('live', enabled);
+            statusPill.classList?.toggle('off', !enabled);
+        }
+        if (statusLabel) statusLabel.innerText = enabled ? 'Ativo 🎁' : 'Desativado ⛔';
+        if (toggleBtn) {
+            toggleBtn.classList?.toggle('btn-deactivate', enabled);
+            toggleBtn.classList?.toggle('btn-activate', !enabled);
+        }
+        if (toggleLabel) toggleLabel.innerText = enabled ? 'Desativar Baú' : 'Ativar Baú';
+        if (rewardDisplay) rewardDisplay.textContent = formatBRLCurrency(rewardAmount);
+        if (rewardInput) rewardInput.value = rewardAmount.toFixed(2);
+
+        const headerBtn = document.getElementById('daily-chest-header-btn');
+        const readyDot = document.getElementById('daily-chest-ready-dot');
+        if (!enabled) {
+            if (headerBtn) headerBtn.style.display = 'none';
+            if (readyDot) readyDot.style.display = 'none';
+            const modal = document.getElementById('daily-chest-modal');
+            if (modal && modal.style.display && modal.style.display !== 'none') {
+                closeDailyChestModal();
+            }
+        } else {
+            if (headerBtn) headerBtn.style.display = '';
+        }
+
+        if (typeof updateDailyChestUI === 'function') {
+            updateDailyChestUI();
+        }
+    }
+
+    return getDailyChestConfig();
+}
+
+export function loadDailyChestAdminConfig() {
+    if (dailyChestConfigListenerAttached) return;
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof onSnapshot === 'function') {
+            dailyChestConfigListenerAttached = true;
+            const cfgRef = doc(db, 'settings', 'daily_chest');
+            onSnapshot(cfgRef, (snap) => {
+                if (snap && snap.exists && snap.exists()) {
+                    const data = snap.data() || {};
+                    applyDailyChestAdminConfig({ ...dailyChestConfig, ...data });
+                }
+            }, (err) => {
+                console.warn('[VORTEX] Aviso listener Baú Diário Firestore:', err);
+            });
+        }
+    } catch (err) {
+        console.warn('[VORTEX] Falha ao iniciar listener Baú Diário:', err);
+    }
+}
+
+export async function adminSetDailyChestEnabled(enabled) {
+    if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+        showToast('Acesso Restrito', 'Apenas administradores podem ativar ou desativar o Baú Diário.', 'red');
+        return { ok: false, reason: 'not_admin' };
+    }
+    const nextEnabled = Boolean(enabled);
+    const now = Date.now();
+    const payload = {
+        enabled: nextEnabled,
+        rewardAmount: getDailyChestRewardAmount(),
+        updatedAt: now,
+        updatedBy: currentUser?.email || currentUser?.uid || 'admin'
+    };
+
+    applyDailyChestAdminConfig(payload);
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+        await setDoc(doc(db, 'settings', 'daily_chest'), payload, { merge: true }).catch(e => {
+            console.warn('[VORTEX] Erro ao salvar status do Baú Diário:', e);
+        });
+    }
+
+    showToast(
+        nextEnabled ? 'Baú Diário Ativado! 🎁' : 'Baú Diário Desativado ⛔',
+        nextEnabled
+            ? 'O Baú Diário foi ativado novamente para todos os usuários.'
+            : 'O Baú Diário foi desativado pelo administrador.',
+        nextEnabled ? 'green' : 'orange'
+    );
+
+    return { ok: true, ...getDailyChestConfig() };
+}
+
+export async function adminToggleDailyChestEnabled() {
+    return await adminSetDailyChestEnabled(!isDailyChestEnabled());
+}
+
+export async function adminSetDailyChestRewardAmount(newAmount) {
+    if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+        showToast('Acesso Restrito', 'Apenas administradores podem alterar o valor das moedas do Baú Diário.', 'red');
+        return { ok: false, reason: 'not_admin' };
+    }
+    const normalized = normalizeDailyChestRewardAmount(newAmount);
+    const now = Date.now();
+    const payload = {
+        enabled: isDailyChestEnabled(),
+        rewardAmount: normalized,
+        updatedAt: now,
+        updatedBy: currentUser?.email || currentUser?.uid || 'admin'
+    };
+
+    applyDailyChestAdminConfig(payload);
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+        await setDoc(doc(db, 'settings', 'daily_chest'), payload, { merge: true }).catch(e => {
+            console.warn('[VORTEX] Erro ao salvar valor da moeda do Baú Diário:', e);
+        });
+    }
+
+    showToast(
+        'Valor do Baú Atualizado! 🪙',
+        `Cada coleta diária do Baú agora concede ${formatBRLCurrency(normalized)}.`,
+        'green'
+    );
+
+    return { ok: true, ...getDailyChestConfig() };
+}
+
+export async function adminAdjustDailyChestReward(delta = DAILY_CHEST_REWARD_STEP) {
+    const next = Math.round((getDailyChestRewardAmount() + Number(delta || 0)) * 100) / 100;
+    return await adminSetDailyChestRewardAmount(next);
+}
+
+export function initDailyChestAdminControls() {
+    if (!dailyChestAdminControlsBound && typeof document !== 'undefined') {
+        dailyChestAdminControlsBound = true;
+        document.getElementById('admin-toggle-daily-chest-btn')?.addEventListener('click', () => {
+            adminToggleDailyChestEnabled();
+        });
+        document.getElementById('admin-daily-chest-decrease-btn')?.addEventListener('click', () => {
+            adminAdjustDailyChestReward(-DAILY_CHEST_REWARD_STEP);
+        });
+        document.getElementById('admin-daily-chest-increase-btn')?.addEventListener('click', () => {
+            adminAdjustDailyChestReward(DAILY_CHEST_REWARD_STEP);
+        });
+        document.getElementById('admin-daily-chest-save-reward-btn')?.addEventListener('click', () => {
+            const val = document.getElementById('admin-daily-chest-reward-input')?.value;
+            adminSetDailyChestRewardAmount(val);
+        });
+        document.getElementById('admin-daily-chest-reward-input')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                adminSetDailyChestRewardAmount(e.target.value);
+            }
+        });
+    }
+    applyDailyChestAdminConfig(dailyChestConfig);
+}
+
+if (typeof window !== 'undefined') {
+    window.DEFAULT_DAILY_CHEST_REWARD = DEFAULT_DAILY_CHEST_REWARD;
+    window.DAILY_CHEST_REWARD_MIN = DAILY_CHEST_REWARD_MIN;
+    window.DAILY_CHEST_REWARD_MAX = DAILY_CHEST_REWARD_MAX;
+    window.DAILY_CHEST_REWARD_STEP = DAILY_CHEST_REWARD_STEP;
+    window.normalizeDailyChestRewardAmount = normalizeDailyChestRewardAmount;
+    window.getDailyChestConfig = getDailyChestConfig;
+    window.isDailyChestEnabled = isDailyChestEnabled;
+    window.getDailyChestRewardAmount = getDailyChestRewardAmount;
+    window.applyDailyChestAdminConfig = applyDailyChestAdminConfig;
+    window.loadDailyChestAdminConfig = loadDailyChestAdminConfig;
+    window.adminSetDailyChestEnabled = adminSetDailyChestEnabled;
+    window.adminToggleDailyChestEnabled = adminToggleDailyChestEnabled;
+    window.adminSetDailyChestRewardAmount = adminSetDailyChestRewardAmount;
+    window.adminAdjustDailyChestReward = adminAdjustDailyChestReward;
+    window.initDailyChestAdminControls = initDailyChestAdminControls;
+}
+
 export function canClaimDailyChest() {
     if (!currentUser || !currentProfile) return false;
+    if (!isDailyChestEnabled()) return false;
     const today = getTodayDateString();
     return currentProfile.lastChestClaimDate !== today;
 }
@@ -50394,31 +51010,54 @@ export function canWithdrawDailyChest() {
 
 export function updateDailyChestUI() {
     if (!currentProfile) return;
+    const enabled = isDailyChestEnabled();
+    const rewardAmount = getDailyChestRewardAmount();
+    const rewardLabel = formatBRLCurrency(rewardAmount);
     const balance = Math.round((Number(currentProfile.rewardCoinsBalance) || 0) * 100) / 100;
     const today = getTodayDateString();
     const isClaimedToday = currentProfile.lastChestClaimDate === today;
     const isWithdrawnToday = currentProfile.lastWithdrawalDate === today;
 
-    // 1. Ponto indicador no cabeçalho
+    // 1. Ponto indicador e botão no cabeçalho
+    const headerBtn = document.getElementById('daily-chest-header-btn');
+    if (headerBtn) {
+        headerBtn.style.display = enabled ? '' : 'none';
+    }
     const readyDot = document.getElementById('daily-chest-ready-dot');
     if (readyDot) {
-        readyDot.style.display = (!isClaimedToday || balance >= 1.00) ? 'block' : 'none';
+        readyDot.style.display = (enabled && (!isClaimedToday || balance >= 1.00)) ? 'block' : 'none';
     }
 
     // 2. Card de Configurações
+    const settingDesc = document.getElementById('daily-chest-setting-desc');
+    if (settingDesc) {
+        settingDesc.textContent = enabled
+            ? `Colete ${rewardLabel} todo dia abrindo o baú • Saque Pix disponível na meta de R$ 1,00!`
+            : 'O Baú Diário está temporariamente desativado pela administração. Seu saldo acumulado continua seguro.';
+    }
     const balanceValEl = document.getElementById('daily-chest-balance-val');
     if (balanceValEl) {
         balanceValEl.textContent = formatBRLCurrency(balance);
     }
     const statusPill = document.getElementById('daily-chest-status-pill');
     if (statusPill) {
-        if (isClaimedToday) {
+        if (!enabled) {
+            statusPill.className = 'daily-chest-status-pill claimed';
+            statusPill.textContent = 'Baú Desativado ⛔';
+        } else if (isClaimedToday) {
             statusPill.className = 'daily-chest-status-pill claimed';
             statusPill.textContent = 'Coletado Hoje ⏳';
         } else {
             statusPill.className = 'daily-chest-status-pill ready';
             statusPill.textContent = 'Disponível Hoje ⚡';
         }
+    }
+    const openChestSettingBtn = document.getElementById('open-daily-chest-btn');
+    if (openChestSettingBtn) {
+        openChestSettingBtn.disabled = !enabled;
+        openChestSettingBtn.innerHTML = enabled
+            ? '<i data-lucide="gift"></i> <span>Abrir Baú</span>'
+            : '<i data-lucide="lock"></i> <span>Baú Desativado</span>';
     }
     const settingWithdrawBtn = document.getElementById('open-chest-withdraw-btn');
     if (settingWithdrawBtn) {
@@ -50448,11 +51087,15 @@ export function updateDailyChestUI() {
     const claimBtnText = document.getElementById('daily-chest-claim-btn-text');
     const rewardTitle = document.getElementById('daily-chest-reward-title');
     const rewardVal = document.getElementById('daily-chest-reward-val');
+    const ruleRewardVal = document.getElementById('daily-chest-rule-reward-val');
     const goalCounter = document.getElementById('daily-chest-goal-counter');
     const progressFill = document.getElementById('daily-chest-progress-fill');
     const goalHint = document.getElementById('daily-chest-goal-hint');
     const modalWithdrawBtn = document.getElementById('daily-chest-to-withdraw-btn');
 
+    if (ruleRewardVal) {
+        ruleRewardVal.textContent = rewardLabel;
+    }
     if (goalCounter) {
         goalCounter.textContent = `${formatBRLCurrency(balance)} / R$ 1,00`;
     }
@@ -50462,7 +51105,7 @@ export function updateDailyChestUI() {
     }
 
     if (chestBox) {
-        if (isClaimedToday) {
+        if (!enabled || isClaimedToday) {
             chestBox.classList.remove('ready');
             chestBox.classList.add('opened', 'claimed');
         } else {
@@ -50472,16 +51115,21 @@ export function updateDailyChestUI() {
     }
 
     if (claimBtn) {
-        if (isClaimedToday) {
+        if (!enabled) {
+            claimBtn.disabled = true;
+            if (claimBtnText) claimBtnText.textContent = 'Baú Desativado pelo ADM ⛔';
+            if (rewardTitle) rewardTitle.textContent = 'Baú temporariamente desativado';
+            if (rewardVal) rewardVal.textContent = 'Aguarde a administração reativar ⏳';
+        } else if (isClaimedToday) {
             claimBtn.disabled = true;
             if (claimBtnText) claimBtnText.textContent = 'Coletado Hoje! Volte amanhã ⏳';
             if (rewardTitle) rewardTitle.textContent = 'Recompensa de hoje já coletada!';
             if (rewardVal) rewardVal.textContent = 'Próximo baú disponível amanhã ⚡';
         } else {
             claimBtn.disabled = false;
-            if (claimBtnText) claimBtnText.textContent = 'Coletar R$ 0,10 Hoje 🎁';
+            if (claimBtnText) claimBtnText.textContent = `Coletar ${rewardLabel} Hoje 🎁`;
             if (rewardTitle) rewardTitle.textContent = 'Toque no baú para coletar!';
-            if (rewardVal) rewardVal.textContent = '+R$ 0,10 por dia';
+            if (rewardVal) rewardVal.textContent = `+${rewardLabel} por dia`;
         }
     }
 
@@ -50504,7 +51152,7 @@ export function updateDailyChestUI() {
             }
         }
     } else {
-        const remainingDays = Math.ceil((1.00 - balance) / 0.10);
+        const remainingDays = Math.ceil((1.00 - balance) / rewardAmount);
         if (goalHint) {
             goalHint.textContent = `Faltam ${formatBRLCurrency(1.00 - balance)} (${remainingDays} dia(s) de baú) para liberar o saque Pix de R$ 1,00!`;
         }
@@ -50530,6 +51178,10 @@ export function updateDailyChestUI() {
 }
 
 export function openDailyChestModal() {
+    if (!isDailyChestEnabled()) {
+        showToast('Baú Desativado ⛔', 'O Baú Diário está temporariamente desativado pela administração.', 'orange');
+        return false;
+    }
     updateDailyChestUI();
     preloadDailyChestCoinSound();
     const modal = document.getElementById('daily-chest-modal');
@@ -50540,6 +51192,7 @@ export function openDailyChestModal() {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
     }
+    return true;
 }
 
 export function closeDailyChestModal() {
@@ -50730,11 +51383,15 @@ export function closeDailyChestWithdrawModal() {
 export async function claimDailyChestReward() {
     if (!currentUser || !currentProfile) {
         showToast('Aviso', 'Faça login para coletar a recompensa.', 'orange');
-        return;
+        return false;
+    }
+    if (!isDailyChestEnabled()) {
+        showToast('Baú Desativado ⛔', 'O Baú Diário está temporariamente desativado pela administração.', 'orange');
+        return false;
     }
     if (!canClaimDailyChest()) {
         showToast('Já Coletado', 'Você já coletou a recompensa diária hoje. Volte amanhã!', 'orange');
-        return;
+        return false;
     }
 
     playCoinRewardSound();
@@ -50743,12 +51400,14 @@ export async function claimDailyChestReward() {
     if (chestBox) chestBox.classList.add('opened');
     if (burst) {
         burst.style.display = 'block';
-        setTimeout(() => { if (burst) burst.style.display = 'none'; }, 1000);
+        const burstTimer = setTimeout(() => { if (burst) burst.style.display = 'none'; }, 1000);
+        if (burstTimer && typeof burstTimer.unref === 'function') burstTimer.unref();
     }
 
     const today = getTodayDateString();
+    const rewardAmount = getDailyChestRewardAmount();
     const oldBalance = Number(currentProfile.rewardCoinsBalance) || 0;
-    const newBalance = Math.round((oldBalance + 0.10) * 100) / 100;
+    const newBalance = Math.round((oldBalance + rewardAmount) * 100) / 100;
 
     currentProfile.rewardCoinsBalance = newBalance;
     currentProfile.lastChestClaimDate = today;
@@ -50766,7 +51425,8 @@ export async function claimDailyChestReward() {
         console.warn('[VORTEX] Erro ao sincronizar recompensa diária no Firestore:', err);
     }
 
-    showToast('Recompensa Coletada! 🎁', '+R$ 0,10 adicionado ao seu saldo!', 'green');
+    showToast('Recompensa Coletada! 🎁', `+${formatBRLCurrency(rewardAmount)} adicionado ao seu saldo!`, 'green');
+    return true;
 }
 
 export async function submitChestWithdrawal() {
@@ -50888,6 +51548,12 @@ export async function submitChestWithdrawal() {
 // --------------------------------------------------------------------------
 // ADMIN: Gestão de Saques do Baú Diário
 // --------------------------------------------------------------------------
+export const WITHDRAWAL_REVOKED_USER_MESSAGE = 'Não foi possível depositar seu Pix de R$1,00 😵‍💫';
+export const WITHDRAWAL_REJECTED_USER_MESSAGE = 'Seu saque Pix foi recusado por favor verifique se suas informações estão certas e tente novamente...';
+if (typeof window !== 'undefined') {
+    window.WITHDRAWAL_REVOKED_USER_MESSAGE = WITHDRAWAL_REVOKED_USER_MESSAGE;
+    window.WITHDRAWAL_REJECTED_USER_MESSAGE = WITHDRAWAL_REJECTED_USER_MESSAGE;
+}
 export let adminWithdrawalsList = [];
 
 export async function loadAdminWithdrawals() {
@@ -50923,6 +51589,8 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
     let list = [...adminWithdrawalsList];
     if (filter === 'pending') list = list.filter(w => w.status === 'pendente');
     if (filter === 'paid') list = list.filter(w => w.status === 'concluido');
+    if (filter === 'revoked') list = list.filter(w => w.status === 'revogado');
+    if (filter === 'rejected') list = list.filter(w => w.status === 'recusado');
 
     if (searchQuery) {
         const q = searchQuery.toLowerCase();
@@ -50947,13 +51615,47 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
 
     container.innerHTML = list.map(item => {
         const isPaid = item.status === 'concluido';
+        const isRevoked = item.status === 'revogado';
+        const isRejected = item.status === 'recusado';
+        const isPending = !isPaid && !isRevoked && !isRejected;
+        const itemAmount = Math.round((Number(item.amount) || 1.00) * 100) / 100;
         const statusBadge = isPaid
             ? '<span class="admin-badge-resolved">Pago ✅</span>'
-            : '<span class="admin-badge-pending">Pendente ⏳</span>';
+            : isRevoked
+                ? '<span class="admin-badge-revoked">Revogado ↩️</span>'
+                : isRejected
+                    ? '<span class="admin-badge-rejected">Recusado ❌</span>'
+                    : '<span class="admin-badge-pending">Pendente ⏳</span>';
         const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('pt-BR') : '';
+        const statusNoteText = item.statusMessage || (isRejected ? WITHDRAWAL_REJECTED_USER_MESSAGE : (isRevoked ? WITHDRAWAL_REVOKED_USER_MESSAGE : ''));
+
+        let actionsHTML = '';
+        if (isPending) {
+            actionsHTML = `
+                <div class="admin-withdrawal-actions">
+                    <button type="button" class="admin-reject-withdrawal-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${itemAmount}">
+                        <i data-lucide="x"></i> Recusar
+                    </button>
+                    <button type="button" class="admin-revoke-withdrawal-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${itemAmount}">
+                        <i data-lucide="rotate-ccw"></i> Revogar Saque
+                    </button>
+                    <button type="button" class="admin-mark-paid-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}">
+                        <i data-lucide="check"></i> Marcar como Pago (R$ 1,00)
+                    </button>
+                </div>
+            `;
+        } else if (isPaid) {
+            actionsHTML = `
+                <div class="admin-withdrawal-actions">
+                    <button type="button" class="admin-revoke-withdrawal-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${itemAmount}">
+                        <i data-lucide="rotate-ccw"></i> Revogar Saque
+                    </button>
+                </div>
+            `;
+        }
 
         return `
-            <div class="admin-withdrawal-card" data-id="${item.id}">
+            <div class="admin-withdrawal-card" data-id="${escapeHTML(item.id)}">
                 <div class="admin-withdrawal-header">
                     <div class="admin-withdrawal-user-info">
                         <div>
@@ -50962,7 +51664,7 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span class="admin-withdrawal-amount-badge">R$ 1,00</span>
+                        <span class="admin-withdrawal-amount-badge">${formatBRLCurrency(itemAmount)}</span>
                         ${statusBadge}
                     </div>
                 </div>
@@ -50974,13 +51676,11 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
                     </button>
                 </div>
 
-                ${!isPaid ? `
-                    <div class="admin-withdrawal-actions">
-                        <button type="button" class="admin-mark-paid-btn" data-id="${item.id}" data-uid="${item.uid || ''}">
-                            <i data-lucide="check"></i> Marcar como Pago (R$ 1,00)
-                        </button>
-                    </div>
+                ${(isRevoked || isRejected) && statusNoteText ? `
+                    <div class="admin-withdrawal-status-note">${escapeHTML(statusNoteText)}</div>
                 ` : ''}
+
+                ${actionsHTML}
             </div>
         `;
     }).join('');
@@ -51006,16 +51706,233 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
         });
     });
 
+    container.querySelectorAll('.admin-revoke-withdrawal-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            const uid = btn.dataset.uid;
+            const amount = Number(btn.dataset.amount) || 1.00;
+            await adminRevokeWithdrawal(id, uid, amount);
+        });
+    });
+
+    container.querySelectorAll('.admin-reject-withdrawal-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            const uid = btn.dataset.uid;
+            const amount = Number(btn.dataset.amount) || 1.00;
+            await adminRejectWithdrawal(id, uid, amount);
+        });
+    });
+
     if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+}
+
+async function processChestWithdrawalReversal(withdrawalId, userUid, {
+    amount = null,
+    newStatus = 'revogado',
+    notifType = 'withdrawal_revoked',
+    title = 'Saque Pix Revogado 😵‍💫',
+    message = WITHDRAWAL_REVOKED_USER_MESSAGE,
+    adminToastTitle = 'Saque Revogado ↩️',
+    adminToastDesc = 'Valor devolvido ao Baú Diário do usuário com sucesso.'
+} = {}) {
+    if (!withdrawalId) return { ok: false, reason: 'missing_id' };
+    try {
+        const localWd = adminWithdrawalsList.find(w => w.id === withdrawalId) || null;
+        let remoteWd = null;
+
+        if (typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            try {
+                const wdSnap = await getDoc(doc(db, 'withdrawals', withdrawalId));
+                if (wdSnap && wdSnap.exists()) {
+                    remoteWd = wdSnap.data() || null;
+                }
+            } catch (_) {}
+        }
+
+        const currentStatus = remoteWd?.status || localWd?.status || null;
+        if (['revogado', 'recusado'].includes(currentStatus) || Boolean(remoteWd?.refundedToChest || localWd?.refundedToChest)) {
+            showToast('Ação já realizada', 'Este saque já foi estornado para o Baú Diário.', 'orange');
+            return { ok: false, alreadyProcessed: true };
+        }
+
+        const resolvedUid = userUid || remoteWd?.uid || localWd?.uid || '';
+        const refundAmount = Math.round((Number(amount || remoteWd?.amount || localWd?.amount || 1.00) || 1.00) * 100) / 100;
+        const now = Date.now();
+        const today = getTodayDateString();
+        const wdCreatedDate = remoteWd?.createdDate || localWd?.createdDate || null;
+
+        let restoredBalance = null;
+        const isCurrentSessionBeneficiary = Boolean(
+            (currentUser && resolvedUid && currentUser.uid === resolvedUid) ||
+            (currentProfile && currentProfile.pendingWithdrawal && currentProfile.pendingWithdrawal.id === withdrawalId)
+        );
+
+        if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            const wdPatch = {
+                status: newStatus,
+                refundedToChest: true,
+                refundedAmount: refundAmount,
+                statusMessage: message
+            };
+            if (newStatus === 'revogado') wdPatch.revokedAt = now;
+            if (newStatus === 'recusado') wdPatch.rejectedAt = now;
+
+            await updateDoc(doc(db, 'withdrawals', withdrawalId), wdPatch).catch(e => {
+                console.warn('Erro ao atualizar status do saque:', e);
+            });
+
+            if (resolvedUid) {
+                let userData = null;
+                if (typeof getDoc === 'function') {
+                    try {
+                        const userSnap = await getDoc(doc(db, 'users', resolvedUid));
+                        if (userSnap && userSnap.exists()) {
+                            userData = userSnap.data() || null;
+                        }
+                    } catch (_) {}
+                }
+
+                const baseBalance = (userData && userData.rewardCoinsBalance !== undefined)
+                    ? (Number(userData.rewardCoinsBalance) || 0)
+                    : (isCurrentSessionBeneficiary && currentProfile ? (Number(currentProfile.rewardCoinsBalance) || 0) : 0);
+                restoredBalance = Math.round((baseBalance + refundAmount) * 100) / 100;
+
+                const userLastWdDate = userData?.lastWithdrawalDate
+                    || (isCurrentSessionBeneficiary ? currentProfile?.lastWithdrawalDate : null)
+                    || null;
+
+                const userPatch = {
+                    rewardCoinsBalance: restoredBalance,
+                    pendingWithdrawal: null,
+                    hasPendingWithdrawal: false,
+                    lastWithdrawalOutcome: {
+                        id: withdrawalId,
+                        status: newStatus,
+                        amount: refundAmount,
+                        message,
+                        at: now
+                    }
+                };
+                if (userLastWdDate && (userLastWdDate === wdCreatedDate || userLastWdDate === today)) {
+                    userPatch.lastWithdrawalDate = null;
+                }
+
+                await updateDoc(doc(db, 'users', resolvedUid), userPatch).catch(e => {
+                    console.warn('Erro ao estornar saldo do saque para o baú:', e);
+                });
+
+                if (typeof addDoc === 'function' && typeof collection === 'function') {
+                    await addDoc(collection(db, 'notifications'), {
+                        toUid: resolvedUid,
+                        type: notifType,
+                        title,
+                        message,
+                        withdrawalId,
+                        amount: refundAmount,
+                        read: false,
+                        createdAt: now,
+                        author: 'Administração VORTEX VIP'
+                    }).catch(e => console.warn('Erro ao notificar estorno/recusa de saque:', e));
+                }
+            }
+        }
+
+        if (isCurrentSessionBeneficiary && currentProfile) {
+            if (restoredBalance === null) {
+                const baseLocal = Number(currentProfile.rewardCoinsBalance) || 0;
+                restoredBalance = Math.round((baseLocal + refundAmount) * 100) / 100;
+            }
+            currentProfile.rewardCoinsBalance = restoredBalance;
+            currentProfile.pendingWithdrawal = null;
+            currentProfile.hasPendingWithdrawal = false;
+            if (currentProfile.lastWithdrawalDate && (currentProfile.lastWithdrawalDate === wdCreatedDate || currentProfile.lastWithdrawalDate === today)) {
+                currentProfile.lastWithdrawalDate = null;
+            }
+            currentProfile.lastWithdrawalOutcome = {
+                id: withdrawalId,
+                status: newStatus,
+                amount: refundAmount,
+                message,
+                at: now
+            };
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.removeItem('vortex_pending_withdrawal');
+                }
+            } catch (_) {}
+            handleWithdrawalCancelledRealtime({
+                id: withdrawalId,
+                status: newStatus,
+                amount: refundAmount,
+                message
+            });
+        }
+
+        if (localWd) {
+            localWd.status = newStatus;
+            localWd.refundedToChest = true;
+            localWd.refundedAmount = refundAmount;
+            localWd.statusMessage = message;
+            if (newStatus === 'revogado') localWd.revokedAt = now;
+            if (newStatus === 'recusado') localWd.rejectedAt = now;
+        }
+
+        updateAdminWithdrawalsBadge();
+        const searchVal = document.getElementById('admin-withdrawals-search-input')?.value || '';
+        renderAdminWithdrawals(currentAdminWithdrawalsFilter, searchVal);
+        showToast(adminToastTitle, adminToastDesc, newStatus === 'recusado' ? 'orange' : 'blue');
+
+        return {
+            ok: true,
+            id: withdrawalId,
+            status: newStatus,
+            refundedAmount: refundAmount,
+            restoredBalance,
+            message
+        };
+    } catch (err) {
+        console.error('Erro ao estornar saque:', err);
+        showToast('Erro', 'Não foi possível estornar o saque para o Baú Diário.', 'red');
+        return { ok: false, error: err?.message || 'erro' };
+    }
+}
+
+export async function adminRevokeWithdrawal(withdrawalId, userUid, amount = null) {
+    return await processChestWithdrawalReversal(withdrawalId, userUid, {
+        amount,
+        newStatus: 'revogado',
+        notifType: 'withdrawal_revoked',
+        title: 'Saque Pix Revogado 😵‍💫',
+        message: WITHDRAWAL_REVOKED_USER_MESSAGE,
+        adminToastTitle: 'Saque Revogado ↩️',
+        adminToastDesc: 'O valor voltou para o Baú Diário e o usuário foi avisado.'
+    });
+}
+
+export async function adminRejectWithdrawal(withdrawalId, userUid, amount = null) {
+    return await processChestWithdrawalReversal(withdrawalId, userUid, {
+        amount,
+        newStatus: 'recusado',
+        notifType: 'withdrawal_rejected',
+        title: 'Saque Pix Recusado ❌',
+        message: WITHDRAWAL_REJECTED_USER_MESSAGE,
+        adminToastTitle: 'Saque Recusado ❌',
+        adminToastDesc: 'Saque recusado, valor devolvido ao baú e usuário notificado.'
+    });
 }
 
 export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
     if (!withdrawalId) return;
     try {
+        const paidAt = Date.now();
+        const paidMessage = 'Seu saque de R$ 1,00 do Baú Diário foi pago com sucesso pela administração da VORTEX VIP!';
         if (typeof updateDoc === 'function' && typeof db !== 'undefined') {
             await updateDoc(doc(db, 'withdrawals', withdrawalId), {
                 status: 'concluido',
-                paidAt: Date.now()
+                paidAt
             });
 
             if (userUid) {
@@ -51023,16 +51940,23 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
                     pendingWithdrawal: null,
                     hasPendingWithdrawal: false,
                     lastPaidWithdrawalId: withdrawalId,
-                    lastPaidWithdrawalAt: Date.now()
+                    lastPaidWithdrawalAt: paidAt,
+                    lastWithdrawalOutcome: {
+                        id: withdrawalId,
+                        status: 'concluido',
+                        amount: 1.00,
+                        message: paidMessage,
+                        at: paidAt
+                    }
                 }).catch(e => console.warn('Erro ao atualizar user pendingWithdrawal:', e));
 
                 await addDoc(collection(db, 'notifications'), {
                     toUid: userUid,
                     type: 'withdrawal_paid',
                     title: 'Saque Pix Pago! 💸',
-                    message: 'Seu saque de R$ 1,00 do Baú Diário foi pago com sucesso pela administração da VORTEX VIP!',
+                    message: paidMessage,
                     read: false,
-                    createdAt: Date.now(),
+                    createdAt: paidAt,
                     author: 'Administração VORTEX VIP'
                 }).catch(e => console.warn('Erro ao notificar saque pago:', e));
             }
@@ -51043,6 +51967,13 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
             if (currentProfile) {
                 currentProfile.pendingWithdrawal = null;
                 currentProfile.hasPendingWithdrawal = false;
+                currentProfile.lastWithdrawalOutcome = {
+                    id: withdrawalId,
+                    status: 'concluido',
+                    amount: 1.00,
+                    message: paidMessage,
+                    at: paidAt
+                };
             }
             try {
                 if (typeof localStorage !== 'undefined') {
@@ -51055,10 +51986,11 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
         const found = adminWithdrawalsList.find(w => w.id === withdrawalId);
         if (found) {
             found.status = 'concluido';
-            found.paidAt = Date.now();
+            found.paidAt = paidAt;
         }
         updateAdminWithdrawalsBadge();
-        renderAdminWithdrawals();
+        const searchVal = document.getElementById('admin-withdrawals-search-input')?.value || '';
+        renderAdminWithdrawals(currentAdminWithdrawalsFilter, searchVal);
         showToast('Saque Pago! ✅', 'Saque marcado como concluído e notificação enviada ao membro!', 'green');
     } catch (err) {
         console.error('Erro ao pagar saque:', err);
@@ -51086,7 +52018,7 @@ export function showWithdrawalUnderReviewScreen(data = {}, force = false) {
     const adminActions = document.getElementById('withdrawal-review-admin-actions');
     const cardEl = screen.querySelector('.withdrawal-review-card');
 
-    if (cardEl) cardEl.classList.remove('paid');
+    if (cardEl) cardEl.classList.remove('paid', 'revoked', 'rejected');
 
     const amount = Number(data.amount) || 1.00;
     if (valEl) valEl.textContent = formatBRLCurrency(amount);
@@ -51141,6 +52073,12 @@ export function listenToPendingWithdrawal(withdrawalId) {
                     pendingWithdrawalUnsubscribe();
                     pendingWithdrawalUnsubscribe = null;
                 }
+            } else if (data && (data.status === 'revogado' || data.status === 'recusado')) {
+                handleWithdrawalCancelledRealtime({ id: snap.id, ...data });
+                if (typeof pendingWithdrawalUnsubscribe === 'function') {
+                    pendingWithdrawalUnsubscribe();
+                    pendingWithdrawalUnsubscribe = null;
+                }
             }
         }, (err) => {
             console.warn('[VORTEX] Erro ao monitorar saque pendente:', err);
@@ -51173,7 +52111,10 @@ export function handleWithdrawalPaidRealtime(withdrawalData = {}) {
     }
 
     const cardEl = screen.querySelector('.withdrawal-review-card');
-    if (cardEl) cardEl.classList.add('paid');
+    if (cardEl) {
+        cardEl.classList.remove('revoked', 'rejected');
+        cardEl.classList.add('paid');
+    }
 
     const badgeTextEl = document.getElementById('withdrawal-review-status-badge-text');
     const titleEl = document.getElementById('withdrawal-review-title');
@@ -51189,7 +52130,7 @@ export function handleWithdrawalPaidRealtime(withdrawalData = {}) {
         window.lucide.createIcons();
     }
 
-    setTimeout(() => {
+    const hideTimer = setTimeout(() => {
         hideWithdrawalUnderReviewScreen();
         if (typeof updateDailyChestUI === 'function') {
             updateDailyChestUI();
@@ -51198,6 +52139,65 @@ export function handleWithdrawalPaidRealtime(withdrawalData = {}) {
             showToast('Saque Pix Pago! 💸', 'O valor de R$ 1,00 foi transferido com sucesso!', 'green');
         }
     }, 2500);
+    if (hideTimer && typeof hideTimer.unref === 'function') hideTimer.unref();
+}
+
+export function handleWithdrawalCancelledRealtime(withdrawalData = {}) {
+    userDismissedWithdrawalReview = false;
+    const status = withdrawalData?.status === 'recusado' ? 'recusado' : 'revogado';
+    const isRejected = status === 'recusado';
+    const userMsg = withdrawalData?.statusMessage
+        || withdrawalData?.message
+        || (isRejected ? WITHDRAWAL_REJECTED_USER_MESSAGE : WITHDRAWAL_REVOKED_USER_MESSAGE);
+
+    if (currentProfile) {
+        currentProfile.pendingWithdrawal = null;
+        currentProfile.hasPendingWithdrawal = false;
+    }
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('vortex_pending_withdrawal');
+        }
+    } catch (_) {}
+
+    const screen = document.getElementById('withdrawal-under-review-screen');
+    if (screen) {
+        const cardEl = screen.querySelector('.withdrawal-review-card');
+        if (cardEl) {
+            cardEl.classList.remove('paid', 'revoked', 'rejected');
+            cardEl.classList.add(isRejected ? 'rejected' : 'revoked');
+        }
+
+        const badgeTextEl = document.getElementById('withdrawal-review-status-badge-text');
+        const titleEl = document.getElementById('withdrawal-review-title');
+        const subtitleEl = document.getElementById('withdrawal-review-subtitle');
+        const subBadge = document.getElementById('withdrawal-review-sub-badge');
+
+        if (badgeTextEl) badgeTextEl.textContent = isRejected ? 'SAQUE RECUSADO ❌' : 'SAQUE REVOGADO ↩️';
+        if (titleEl) titleEl.textContent = isRejected ? '❌ Saque Pix Recusado' : '😵‍💫 Saque Pix Revogado';
+        if (subtitleEl) subtitleEl.textContent = userMsg;
+        if (subBadge) subBadge.innerHTML = isRejected ? '<i data-lucide="x"></i>' : '<i data-lucide="rotate-ccw"></i>';
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+
+        const hideTimer = setTimeout(() => {
+            hideWithdrawalUnderReviewScreen();
+        }, 4000);
+        if (hideTimer && typeof hideTimer.unref === 'function') hideTimer.unref();
+    }
+
+    if (typeof updateDailyChestUI === 'function') {
+        updateDailyChestUI();
+    }
+    if (typeof showToast === 'function') {
+        showToast(
+            isRejected ? 'Saque Pix Recusado ❌' : 'Saque Pix Revogado 😵‍💫',
+            userMsg,
+            isRejected ? 'red' : 'orange'
+        );
+    }
 }
 
 export async function checkUserPendingWithdrawal() {
@@ -51274,8 +52274,14 @@ export function checkUserPendingWithdrawalFromProfile() {
         }
     } else if (!currentProfile.hasPendingWithdrawal && !currentProfile.pendingWithdrawal) {
         const screen = document.getElementById('withdrawal-under-review-screen');
-        if (screen && screen.style.display !== 'none' && !screen.querySelector('.withdrawal-review-card')?.classList.contains('paid')) {
-            handleWithdrawalPaidRealtime();
+        const card = screen?.querySelector('.withdrawal-review-card');
+        if (screen && screen.style.display !== 'none' && !card?.classList.contains('paid') && !card?.classList.contains('revoked') && !card?.classList.contains('rejected')) {
+            const outcome = currentProfile.lastWithdrawalOutcome;
+            if (outcome && (outcome.status === 'revogado' || outcome.status === 'recusado')) {
+                handleWithdrawalCancelledRealtime(outcome);
+            } else {
+                handleWithdrawalPaidRealtime();
+            }
         }
     }
 }
@@ -51918,6 +52924,9 @@ export function renderGamesCategory() {
     if (window.lucide && typeof window.lucide.createIcons === "function") {
         window.lucide.createIcons();
     }
+    if (typeof updateScratchcardUI === 'function') {
+        updateScratchcardUI();
+    }
 }
 
 export function updateLuckyWheelUI() {
@@ -52130,6 +53139,764 @@ export async function handleLuckyWheelWin(prize) {
     updateLuckyWheelUI();
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - ROLETA DE NATAL (CAIXAS 🎁 & PRESENTE MISTERIOSO ???) (v1.0.374)
+   ========================================================================== */
+
+export function drawChristmasWheel(canvas, angle = christmasWheelCurrentAngle) {
+    const targetCanvas = canvas || document.getElementById('christmas-wheel-canvas');
+    if (!targetCanvas || typeof targetCanvas.getContext !== 'function') return;
+    const ctx = targetCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = targetCanvas.width || 320;
+    const h = targetCanvas.height || 320;
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = (w / 2) - 8;
+    const numSlices = CHRISTMAS_WHEEL_SLICES.length;
+    const sliceAngle = (2 * Math.PI) / numSlices;
+
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 4, 0, 2 * Math.PI);
+    ctx.fillStyle = '#1b0b12';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#fde047';
+    ctx.shadowColor = '#dc2626';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+    ctx.restore();
+
+    for (let i = 0; i < numSlices; i++) {
+        const startA = angle + (i * sliceAngle);
+        const endA = startA + sliceAngle;
+        const slice = CHRISTMAS_WHEEL_SLICES[i];
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = slice.bg;
+        ctx.fill();
+
+        ctx.lineWidth = slice.id === 'mystery_gift' ? 2.5 : 1.5;
+        ctx.strokeStyle = slice.id === 'mystery_gift' ? '#fde047' : 'rgba(255, 255, 255, 0.25)';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startA + (sliceAngle / 2));
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = slice.text;
+        ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(slice.label, radius - 16, 0);
+        ctx.restore();
+
+        ctx.restore();
+    }
+
+    const dotCount = 18;
+    for (let d = 0; d < dotCount; d++) {
+        const dotAngle = d * ((2 * Math.PI) / dotCount);
+        const dx = cx + (radius - 2) * Math.cos(dotAngle);
+        const dy = cy + (radius - 2) * Math.sin(dotAngle);
+        ctx.beginPath();
+        ctx.arc(dx, dy, 3, 0, 2 * Math.PI);
+        ctx.fillStyle = d % 3 === 0 ? '#ef4444' : (d % 3 === 1 ? '#22c55e' : '#fde047');
+        ctx.fill();
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 40, 0, 2 * Math.PI);
+    ctx.fillStyle = '#140c14';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#fde047';
+    ctx.stroke();
+    ctx.restore();
+}
+
+export function getChristmasWheelSpinsLeft() {
+    if (!currentUser || !currentProfile) return 1;
+    const today = getTodayDateString();
+    const hasSpunToday = currentProfile.lastChristmasWheelSpinDate === today;
+    const extraSpins = Number(currentProfile.christmasWheelExtraSpins) || 0;
+    if (!hasSpunToday) {
+        return 1 + extraSpins;
+    }
+    return extraSpins;
+}
+
+export function pickChristmasWheelSlice(rng = Math.random) {
+    const totalWeight = CHRISTMAS_WHEEL_SLICES.reduce((sum, s) => sum + Number(s.weight || 0), 0);
+    let rand = (typeof rng === 'function' ? rng() : Math.random()) * totalWeight;
+    for (let i = 0; i < CHRISTMAS_WHEEL_SLICES.length; i++) {
+        if (rand < CHRISTMAS_WHEEL_SLICES[i].weight) {
+            return { slice: CHRISTMAS_WHEEL_SLICES[i], index: i };
+        }
+        rand -= CHRISTMAS_WHEEL_SLICES[i].weight;
+    }
+    return { slice: CHRISTMAS_WHEEL_SLICES[0], index: 0 };
+}
+
+export function updateChristmasWheelUI() {
+    const balance = Number(currentProfile?.rewardCoinsBalance) || 0;
+    const spinsLeft = getChristmasWheelSpinsLeft();
+    const isSpinning = isChristmasWheelSpinning;
+
+    const balEl = document.getElementById('christmas-wheel-balance-display');
+    if (balEl) balEl.innerHTML = 'Saldo: <strong>' + formatBRLCurrency(balance) + '</strong>';
+
+    const spinsEl = document.getElementById('christmas-wheel-spins-left');
+    if (spinsEl) spinsEl.innerHTML = 'Giros disponíveis: <strong>' + spinsLeft + '</strong>';
+
+    const spinBtn = document.getElementById('christmas-wheel-spin-btn');
+    if (spinBtn) spinBtn.disabled = isSpinning || spinsLeft <= 0;
+
+    const spinBtnText = document.getElementById('christmas-wheel-spin-btn-text');
+    if (spinBtnText) {
+        if (isSpinning) {
+            spinBtnText.textContent = 'Girando Roleta de Natal... 🎄';
+        } else if (spinsLeft <= 0) {
+            spinBtnText.textContent = 'Giro Diário Utilizado (Volte Amanhã) ⏳';
+        } else {
+            spinBtnText.textContent = 'Girar Roleta de Natal 🎁';
+        }
+    }
+
+    const centerBtn = document.getElementById('christmas-wheel-center-btn');
+    if (centerBtn) centerBtn.disabled = isSpinning || spinsLeft <= 0;
+
+    const hasBadge = Boolean(currentProfile?.christmasBadge);
+    const badgeLabel = currentProfile?.christmasBadgeLabel || '🎄 Feliz Natal';
+    const cardBadgePill = document.getElementById('christmas-wheel-user-badge-pill');
+    if (cardBadgePill) {
+        cardBadgePill.style.display = hasBadge ? 'inline-flex' : 'none';
+        cardBadgePill.textContent = badgeLabel;
+    }
+    const profileBadgeEl = document.getElementById('user-christmas-badge');
+    if (profileBadgeEl) {
+        profileBadgeEl.style.display = hasBadge ? 'inline-flex' : 'none';
+        profileBadgeEl.textContent = badgeLabel;
+    }
+
+    renderGamesCategory();
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
+}
+
+export async function handleChristmasWheelWin(prize) {
+    isChristmasWheelSpinning = false;
+    if (!currentProfile) {
+        return { ok: false, reason: 'no_profile' };
+    }
+    const today = getTodayDateString();
+    const now = Date.now();
+    const hasSpunToday = currentProfile.lastChristmasWheelSpinDate === today;
+
+    if (!hasSpunToday) {
+        currentProfile.lastChristmasWheelSpinDate = today;
+    } else if ((currentProfile.christmasWheelExtraSpins || 0) > 0) {
+        currentProfile.christmasWheelExtraSpins = Math.max(0, (currentProfile.christmasWheelExtraSpins || 0) - 1);
+    }
+    currentProfile.christmasWheelSpinsCount = (currentProfile.christmasWheelSpinsCount || 0) + 1;
+
+    let resTitle = 'Feliz Natal! 🎄';
+    let resMsg = '';
+    let resIcon = prize?.icon || '🎁';
+    let isJackpot = false;
+
+    if (prize?.type === 'mystery_christmas_jackpot') {
+        isJackpot = true;
+        const baseExp = Math.max(Number(currentProfile.vipExpiresAt || 0), now);
+        const oneMonthMs = 30 * 24 * 60 * 60 * 1000;
+        const newVipExpiresAt = baseExp + oneMonthMs;
+        const currentBal = Number(currentProfile.rewardCoinsBalance) || 0;
+        const newBal = Math.round((currentBal + 10.00) * 100) / 100;
+        const prevBadges = Array.isArray(currentProfile.badges) ? [...currentProfile.badges] : [];
+        if (!prevBadges.includes('christmas_merry')) prevBadges.push('christmas_merry');
+
+        currentProfile.rewardCoinsBalance = newBal;
+        currentProfile.isVip = true;
+        currentProfile.isVerified = true;
+        currentProfile.vipStatus = 'active';
+        currentProfile.vipExpiresAt = newVipExpiresAt;
+        currentProfile.vipRequestStatus = 'approved';
+        currentProfile.vipGrantSource = 'christmas_wheel_mystery';
+        currentProfile.christmasBadge = true;
+        currentProfile.christmasBadgeLabel = '🎄 Feliz Natal';
+        currentProfile.christmasBadgeEarnedAt = now;
+        currentProfile.badges = prevBadges;
+
+        resIcon = '🎁';
+        resTitle = '🎁 PRESENTE MISTERIOSO ??? DESBLOQUEADO!';
+        resMsg = 'Incrível! Você ganhou Verificado VIP grátis por 1 mês (30 dias), +R$ 10,00 no Pix e o Distintivo 🎄 Feliz Natal!';
+
+        if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            try { navigator.vibrate([120, 60, 120, 60, 250]); } catch (_) {}
+        }
+        showToast('🎁 Presente Misterioso ???', 'VIP grátis por 1 mês + R$ 10,00 Pix + Distintivo 🎄 Feliz Natal!', 'green');
+
+        if (typeof addDoc === 'function' && typeof collection === 'function' && typeof db !== 'undefined' && currentUser?.uid) {
+            addDoc(collection(db, 'notifications'), {
+                toUid: currentUser.uid,
+                type: 'vip',
+                title: '🎁 Presente Misterioso de Natal! 🎄',
+                message: 'Parabéns! Você tirou o Presente Misterioso ??? na Roleta de Natal e ganhou Verificado VIP grátis por 1 mês + R$ 10,00 no Pix + Distintivo Feliz Natal!',
+                read: false,
+                createdAt: now,
+                author: 'Roleta de Natal VORTEX VIP'
+            }).catch(() => {});
+        }
+        updateProfileDOM();
+    } else if (prize?.type === 'money') {
+        const prizeVal = Number(prize.value) || 0;
+        const currentBal = Number(currentProfile.rewardCoinsBalance) || 0;
+        currentProfile.rewardCoinsBalance = Math.round((currentBal + prizeVal) * 100) / 100;
+
+        resIcon = '🎁';
+        resTitle = '🎁 Caixa de Presente Aberta!';
+        resMsg = `Você ganhou +${formatBRLCurrency(prizeVal)} no Baú Pix de Natal!`;
+        if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
+        showToast('Roleta de Natal 🎄', `Parabéns! Você ganhou +${formatBRLCurrency(prizeVal)}!`, 'green');
+    } else if (prize?.type === 'extra_spin') {
+        const extraQty = Math.max(1, Number(prize.value) || 1);
+        currentProfile.christmasWheelExtraSpins = (currentProfile.christmasWheelExtraSpins || 0) + extraQty;
+
+        resIcon = prize.icon || '🎄';
+        resTitle = `🎉 +${extraQty}× GIRO EXTRA DE NATAL!`;
+        resMsg = `Você ganhou ${extraQty} giros grátis extras para continuar abrindo caixas de presente!`;
+        if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
+        showToast(`+${extraQty}× Giros Extras 🎄`, `Você ganhou ${extraQty} novos giros na Roleta de Natal!`, 'green');
+    } else {
+        resIcon = '❄️';
+        resTitle = '❄️ 0% — Não ganhou nada!';
+        resMsg = 'Caiu na fatia 0% desta vez! Aproveite seus giros extras ou volte amanhã.';
+        showToast('Roleta de Natal ❄️', 'Caiu em 0% Nada desta vez!', 'orange');
+    }
+
+    const resultBanner = document.getElementById('christmas-wheel-result-banner');
+    if (resultBanner) {
+        const iconEl = document.getElementById('christmas-result-icon');
+        const titleEl = document.getElementById('christmas-result-title');
+        const msgEl = document.getElementById('christmas-result-msg');
+        if (iconEl) iconEl.textContent = resIcon;
+        if (titleEl) titleEl.textContent = resTitle;
+        if (msgEl) msgEl.textContent = resMsg;
+        resultBanner.classList?.toggle('is-jackpot', isJackpot);
+        resultBanner.style.display = 'flex';
+    }
+
+    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && currentUser?.uid) {
+        const userPatch = {
+            rewardCoinsBalance: currentProfile.rewardCoinsBalance || 0,
+            lastChristmasWheelSpinDate: currentProfile.lastChristmasWheelSpinDate || today,
+            christmasWheelExtraSpins: currentProfile.christmasWheelExtraSpins || 0,
+            christmasWheelSpinsCount: currentProfile.christmasWheelSpinsCount || 0
+        };
+        if (isJackpot) {
+            userPatch.isVip = true;
+            userPatch.isVerified = true;
+            userPatch.vipStatus = 'active';
+            userPatch.vipExpiresAt = currentProfile.vipExpiresAt;
+            userPatch.vipRequestStatus = 'approved';
+            userPatch.vipGrantSource = 'christmas_wheel_mystery';
+            userPatch.christmasBadge = true;
+            userPatch.christmasBadgeLabel = '🎄 Feliz Natal';
+            userPatch.christmasBadgeEarnedAt = now;
+            userPatch.badges = currentProfile.badges;
+        }
+        await updateDoc(doc(db, 'users', currentUser.uid), userPatch).catch(err => {
+            console.warn('[VORTEX] Erro ao sincronizar Roleta de Natal no Firestore:', err);
+        });
+    }
+
+    updateDailyChestUI();
+    updateChristmasWheelUI();
+
+    return {
+        ok: true,
+        prize,
+        balance: Number(currentProfile.rewardCoinsBalance) || 0,
+        extraSpins: Number(currentProfile.christmasWheelExtraSpins) || 0,
+        christmasBadge: Boolean(currentProfile.christmasBadge),
+        isVip: Boolean(currentProfile.isVip),
+        isVerified: Boolean(currentProfile.isVerified)
+    };
+}
+
+export async function spinChristmasWheel(options = {}) {
+    if (isChristmasWheelSpinning) return { ok: false, reason: 'already_spinning' };
+
+    if (!currentUser || !currentProfile) {
+        showToast('Aviso', 'Faça login para girar a Roleta de Natal.', 'orange');
+        return { ok: false, reason: 'not_logged_in' };
+    }
+
+    const spinsLeft = getChristmasWheelSpinsLeft();
+    const isCurrentAdmin = (typeof isAdmin !== 'undefined' && isAdmin) || currentUser.email === 'dxhub.oficial@gmail.com';
+    if (spinsLeft <= 0 && !isCurrentAdmin) {
+        showToast('Limite Atingido', 'Você já utilizou seus giros de Natal hoje. Volte amanhã!', 'orange');
+        return { ok: false, reason: 'no_spins_left' };
+    }
+
+    isChristmasWheelSpinning = true;
+    updateChristmasWheelUI();
+
+    const banner = document.getElementById('christmas-wheel-result-banner');
+    if (banner) {
+        banner.style.display = 'none';
+        banner.classList?.remove('is-jackpot');
+    }
+
+    let winningIndex = -1;
+    let winningSlice = null;
+    if (options.forcedSliceId) {
+        winningIndex = CHRISTMAS_WHEEL_SLICES.findIndex(s => s.id === options.forcedSliceId);
+        if (winningIndex >= 0) winningSlice = CHRISTMAS_WHEEL_SLICES[winningIndex];
+    }
+    if (!winningSlice) {
+        const picked = pickChristmasWheelSlice();
+        winningSlice = picked.slice;
+        winningIndex = picked.index;
+    }
+
+    const numSlices = CHRISTMAS_WHEEL_SLICES.length;
+    const sliceAngle = (2 * Math.PI) / numSlices;
+    const targetSliceAngle = (winningIndex * sliceAngle) + (sliceAngle / 2);
+    const targetOffset = (3 * Math.PI / 2) - targetSliceAngle;
+    const fullSpins = 6 * 2 * Math.PI;
+    const startAngle = christmasWheelCurrentAngle;
+    const totalDelta = fullSpins + ((targetOffset - (startAngle % (2 * Math.PI)) + 4 * Math.PI) % (2 * Math.PI));
+    const finalAngle = startAngle + totalDelta;
+
+    if (options.instant === true) {
+        christmasWheelCurrentAngle = finalAngle;
+        drawChristmasWheel(null, christmasWheelCurrentAngle);
+        return await handleChristmasWheelWin(winningSlice);
+    }
+
+    const spinDuration = 4000;
+    const startTime = Date.now();
+    const animateChristmasSpin = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(1, elapsed / spinDuration);
+        const ease = 1 - Math.pow(1 - progress, 3.5);
+        christmasWheelCurrentAngle = startAngle + (totalDelta * ease);
+        drawChristmasWheel(null, christmasWheelCurrentAngle);
+
+        if (progress < 1) {
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(animateChristmasSpin);
+            } else {
+                const t = setTimeout(animateChristmasSpin, 16);
+                if (t && typeof t.unref === 'function') t.unref();
+            }
+        } else {
+            christmasWheelCurrentAngle = finalAngle;
+            drawChristmasWheel(null, christmasWheelCurrentAngle);
+            handleChristmasWheelWin(winningSlice);
+        }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(animateChristmasSpin);
+    } else {
+        animateChristmasSpin();
+    }
+    return { ok: true, spinning: true, slice: winningSlice };
+}
+
+export function initChristmasWheelControls() {
+    document.getElementById('tab-btn-natal')?.addEventListener('click', () => switchActiveGame('natal'));
+    document.getElementById('christmas-wheel-spin-btn')?.addEventListener('click', () => spinChristmasWheel());
+    document.getElementById('christmas-wheel-center-btn')?.addEventListener('click', () => spinChristmasWheel());
+    drawChristmasWheel();
+    updateChristmasWheelUI();
+}
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - RASPADINHA DA VORTEX VIP MILIONÁRIA (v1.0.375)
+   ========================================================================== */
+
+export function getScratchcardTodayKey() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+export function getScratchcardFreeRemaining() {
+    if (!currentProfile) return SCRATCHCARD_FREE_DAILY_LIMIT;
+    const today = getScratchcardTodayKey();
+    if (currentProfile.scratchcardFreeLastDate !== today) {
+        return SCRATCHCARD_FREE_DAILY_LIMIT;
+    }
+    const used = Math.max(0, Math.floor(Number(currentProfile.scratchcardFreeUsedToday || 0)));
+    return Math.max(0, SCRATCHCARD_FREE_DAILY_LIMIT - used);
+}
+
+export function getScratchcardPaidRemaining() {
+    if (!currentProfile) return 0;
+    return Math.max(0, Math.floor(Number(currentProfile.scratchcardPaidBalance || 0)));
+}
+
+export function getScratchcardActiveRound() {
+    return scratchcardActiveRound;
+}
+
+export function setScratchcardMode(mode = 'free') {
+    scratchcardSelectedMode = mode === 'paid' ? 'paid' : 'free';
+    updateScratchcardUI();
+    return scratchcardSelectedMode;
+}
+
+export function generateScratchcardBoard({ mode = 'free', forceWin = null } = {}) {
+    const resolvedMode = mode === 'paid' ? 'paid' : 'free';
+    const potentialPrize = resolvedMode === 'paid' ? SCRATCHCARD_PAID_PRIZE : SCRATCHCARD_FREE_PRIZE;
+    const winChance = resolvedMode === 'paid' ? SCRATCHCARD_PAID_WIN_CHANCE : SCRATCHCARD_FREE_WIN_CHANCE;
+    const isWinner = (typeof forceWin === 'boolean') ? forceWin : (Math.random() < winChance);
+
+    const shuffleArray = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    };
+
+    const cells = [];
+    if (isWinner) {
+        const winIdx = Math.floor(Math.random() * SCRATCHCARD_SYMBOLS.length);
+        const winSym = SCRATCHCARD_SYMBOLS[winIdx];
+        const others = shuffleArray(SCRATCHCARD_SYMBOLS.filter(s => s.id !== winSym.id));
+        const pool = [winSym, winSym, winSym];
+        for (let i = 0; i < 6; i++) {
+            pool.push(others[Math.floor(i / 2) % others.length]);
+        }
+        const shuffled = shuffleArray(pool);
+        shuffled.forEach((sym) => {
+            cells.push({
+                symbol: sym.id,
+                icon: sym.icon,
+                label: sym.label,
+                scratched: false,
+                isWinCell: sym.id === winSym.id
+            });
+        });
+        return {
+            mode: resolvedMode,
+            isWinner: true,
+            prizeAmount: potentialPrize,
+            potentialPrize,
+            winSymbol: winSym,
+            cells,
+            finalized: false
+        };
+    }
+
+    // Sem sorte: garante estritamente que nenhum símbolo apareça 3 vezes (máx 2 de cada)
+    const shuffledSyms = shuffleArray(SCRATCHCARD_SYMBOLS);
+    const pool = [
+        shuffledSyms[0], shuffledSyms[0],
+        shuffledSyms[1], shuffledSyms[1],
+        shuffledSyms[2], shuffledSyms[2],
+        shuffledSyms[3], shuffledSyms[3],
+        shuffledSyms[4]
+    ];
+    shuffleArray(pool).forEach((sym) => {
+        cells.push({
+            symbol: sym.id,
+            icon: sym.icon,
+            label: sym.label,
+            scratched: false,
+            isWinCell: false
+        });
+    });
+
+    return {
+        mode: resolvedMode,
+        isWinner: false,
+        prizeAmount: 0,
+        potentialPrize,
+        winSymbol: null,
+        cells,
+        finalized: false
+    };
+}
+
+export async function startNewScratchcard(options = {}) {
+    if (!currentUser || !currentProfile) {
+        showToast('Login necessário', 'Entre na sua conta para jogar a Raspadinha Milionária.', 'orange');
+        return { ok: false, reason: 'auth_required' };
+    }
+
+    if (scratchcardActiveRound && !scratchcardActiveRound.finalized) {
+        showToast('Raspadinha em andamento', 'Raspe toda a cartela atual antes de iniciar uma nova.', 'orange');
+        return { ok: false, reason: 'round_in_progress' };
+    }
+
+    const resolvedMode = (options.mode || scratchcardSelectedMode) === 'paid' ? 'paid' : 'free';
+    scratchcardSelectedMode = resolvedMode;
+    const today = getScratchcardTodayKey();
+    const userPatch = { updatedAt: Date.now() };
+
+    if (resolvedMode === 'free') {
+        const freeLeft = getScratchcardFreeRemaining();
+        if (freeLeft <= 0) {
+            showToast('Raspadinhas grátis esgotadas', 'Você já usou suas 3 raspadinhas grátis! Compre 10 raspadinhas por R$ 5,00 (prêmio de R$ 0,50 cada).', 'orange');
+            updateScratchcardUI();
+            return { ok: false, reason: 'no_free_cards' };
+        }
+        const prevUsedToday = currentProfile.scratchcardFreeLastDate === today
+            ? Math.max(0, Math.floor(Number(currentProfile.scratchcardFreeUsedToday || 0)))
+            : 0;
+        const nextUsedToday = prevUsedToday + 1;
+        currentProfile.scratchcardFreeLastDate = today;
+        currentProfile.scratchcardFreeUsedToday = nextUsedToday;
+        userPatch.scratchcardFreeLastDate = today;
+        userPatch.scratchcardFreeUsedToday = nextUsedToday;
+    } else {
+        const paidLeft = getScratchcardPaidRemaining();
+        if (paidLeft <= 0) {
+            showToast('Sem raspadinhas compradas', 'Compre 10 raspadinhas por R$ 5,00 para concorrer a R$ 0,50 por raspadinha!', 'orange');
+            buyScratchcardPack();
+            return { ok: false, reason: 'no_paid_cards' };
+        }
+        const nextPaid = paidLeft - 1;
+        currentProfile.scratchcardPaidBalance = nextPaid;
+        userPatch.scratchcardPaidBalance = nextPaid;
+    }
+
+    if (typeof db !== 'undefined' && currentUser?.uid) {
+        if (typeof setDoc === 'function' && typeof doc === 'function') {
+            await setDoc(doc(db, 'users', currentUser.uid), userPatch, { merge: true }).catch(() => {});
+        } else if (typeof updateDoc === 'function' && typeof doc === 'function') {
+            await updateDoc(doc(db, 'users', currentUser.uid), userPatch).catch(() => {});
+        }
+    }
+
+    scratchcardActiveRound = generateScratchcardBoard({
+        mode: resolvedMode,
+        forceWin: typeof options.forceWin === 'boolean' ? options.forceWin : null
+    });
+
+    const banner = document.getElementById('raspadinha-result-banner');
+    if (banner) {
+        banner.style.display = 'none';
+        banner.classList?.remove('win', 'loss');
+    }
+
+    updateScratchcardUI();
+    return {
+        ok: true,
+        round: scratchcardActiveRound,
+        freeRemaining: getScratchcardFreeRemaining(),
+        paidRemaining: getScratchcardPaidRemaining()
+    };
+}
+
+export async function finalizeScratchcardRound() {
+    if (!scratchcardActiveRound) return { ok: false, reason: 'no_active_round' };
+    if (scratchcardActiveRound.finalized) return { ok: false, alreadyFinalized: true };
+
+    scratchcardActiveRound.finalized = true;
+    const isWin = Boolean(scratchcardActiveRound.isWinner);
+    const wonAmount = isWin ? Number(scratchcardActiveRound.prizeAmount || 0) : 0;
+
+    if (!currentProfile) currentProfile = {};
+    let newBalance = Math.round((Number(currentProfile.rewardCoinsBalance) || 0) * 100) / 100;
+
+    if (wonAmount > 0) {
+        newBalance = Math.round((newBalance + wonAmount) * 100) / 100;
+        currentProfile.rewardCoinsBalance = newBalance;
+
+        if (typeof db !== 'undefined' && currentUser?.uid) {
+            const winPatch = { rewardCoinsBalance: newBalance, updatedAt: Date.now() };
+            if (typeof setDoc === 'function' && typeof doc === 'function') {
+                await setDoc(doc(db, 'users', currentUser.uid), winPatch, { merge: true }).catch(() => {});
+            } else if (typeof updateDoc === 'function' && typeof doc === 'function') {
+                await updateDoc(doc(db, 'users', currentUser.uid), winPatch).catch(() => {});
+            }
+        }
+
+        if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
+        showToast('🎫 Raspadinha Premiada!', `Parabéns! Você achou 3 iguais (${scratchcardActiveRound.winSymbol?.icon || '💰'}) e ganhou +${formatBRLCurrency(wonAmount)}!`, 'green');
+    } else {
+        showToast('🎫 Sem sorte desta vez!', 'Não deu 3 símbolos iguais nesta raspadinha — ganhou R$ 0,00.', 'orange');
+    }
+
+    const banner = document.getElementById('raspadinha-result-banner');
+    if (banner) {
+        const iconEl = document.getElementById('raspadinha-result-icon');
+        const titleEl = document.getElementById('raspadinha-result-title');
+        const msgEl = document.getElementById('raspadinha-result-msg');
+        banner.classList?.toggle('win', isWin);
+        banner.classList?.toggle('loss', !isWin);
+        if (iconEl) iconEl.textContent = isWin ? (scratchcardActiveRound.winSymbol?.icon || '🎉') : '😅';
+        if (titleEl) titleEl.textContent = isWin
+            ? `🎉 PARABÉNS! Você ganhou ${formatBRLCurrency(wonAmount)}!`
+            : '😅 Sem sorte nesta raspadinha (R$ 0,00)';
+        if (msgEl) msgEl.textContent = isWin
+            ? `Você encontrou 3× ${scratchcardActiveRound.winSymbol?.label || 'Símbolo Premiado'} e +${formatBRLCurrency(wonAmount)} foram adicionados ao seu Baú!`
+            : 'Você não encontrou 3 símbolos iguais e não ganhou nada desta vez. Tente outra raspadinha!';
+        banner.style.display = 'flex';
+    }
+
+    if (typeof updateDailyChestUI === 'function') updateDailyChestUI();
+    updateScratchcardUI();
+
+    return {
+        ok: true,
+        isWinner: isWin,
+        mode: scratchcardActiveRound.mode,
+        prizeAmount: wonAmount,
+        balance: newBalance,
+        freeRemaining: getScratchcardFreeRemaining(),
+        paidRemaining: getScratchcardPaidRemaining()
+    };
+}
+
+export async function scratchCardCell(index) {
+    if (!scratchcardActiveRound || scratchcardActiveRound.finalized) {
+        return { ok: false, reason: 'no_active_round' };
+    }
+    const idx = Number(index);
+    const cell = scratchcardActiveRound.cells?.[idx];
+    if (!cell) return { ok: false, reason: 'invalid_cell' };
+    if (cell.scratched) return { ok: true, alreadyScratched: true, finalized: scratchcardActiveRound.finalized };
+
+    cell.scratched = true;
+    const allScratched = scratchcardActiveRound.cells.every(c => c.scratched);
+    if (allScratched) {
+        return await finalizeScratchcardRound();
+    }
+
+    updateScratchcardUI();
+    return {
+        ok: true,
+        scratchedCount: scratchcardActiveRound.cells.filter(c => c.scratched).length,
+        finalized: false
+    };
+}
+
+export async function revealAllScratchcardCells() {
+    if (!scratchcardActiveRound || scratchcardActiveRound.finalized) {
+        return { ok: false, reason: 'no_active_round' };
+    }
+    scratchcardActiveRound.cells.forEach(c => { c.scratched = true; });
+    return await finalizeScratchcardRound();
+}
+
+export function buyScratchcardPack() {
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para comprar 10 Raspadinhas por R$ 5,00.', 'red');
+        return null;
+    }
+    const packInfo = {
+        kind: 'scratchcard',
+        qty: SCRATCHCARD_PAID_PACK_QTY,
+        amount: SCRATCHCARD_PAID_PACK_PRICE,
+        title: '10 Raspadinhas VORTEX VIP Milionária',
+        priceLabel: 'R$ 5,00',
+        description: 'Pacote com 10 Raspadinhas Milionárias no total (prêmio de R$ 0,50 quando tiver sorte, ou R$ 0,00 se não tiver sorte). Pagamento real via Pix.'
+    };
+    openLivePixCheckoutModal(packInfo);
+    return packInfo;
+}
+
+export function updateScratchcardUI() {
+    const freeLeft = getScratchcardFreeRemaining();
+    const paidLeft = getScratchcardPaidRemaining();
+    const balance = Number(currentProfile?.rewardCoinsBalance) || 0;
+
+    const freeEl = document.getElementById('raspadinha-free-left');
+    const paidEl = document.getElementById('raspadinha-paid-left');
+    const balEl = document.getElementById('raspadinha-balance-display');
+    const headerLabelEl = document.getElementById('raspadinha-card-header-label');
+    const modeFreeBtn = document.getElementById('raspadinha-mode-free-btn');
+    const modePaidBtn = document.getElementById('raspadinha-mode-paid-btn');
+    const newBtn = document.getElementById('raspadinha-new-card-btn');
+    const revealBtn = document.getElementById('raspadinha-reveal-all-btn');
+    const gridEl = document.getElementById('raspadinha-grid');
+
+    if (freeEl) freeEl.textContent = `${freeLeft}/${SCRATCHCARD_FREE_DAILY_LIMIT}`;
+    if (paidEl) paidEl.textContent = String(paidLeft);
+    if (balEl) balEl.textContent = formatBRLCurrency(balance);
+
+    if (modeFreeBtn) modeFreeBtn.classList?.toggle('active', scratchcardSelectedMode !== 'paid');
+    if (modePaidBtn) modePaidBtn.classList?.toggle('active', scratchcardSelectedMode === 'paid');
+
+    const activeMode = (scratchcardActiveRound && !scratchcardActiveRound.finalized)
+        ? scratchcardActiveRound.mode
+        : scratchcardSelectedMode;
+
+    if (headerLabelEl) {
+        headerLabelEl.textContent = activeMode === 'paid'
+            ? 'Raspadinha Comprada • Prêmio: R$ 0,50 (ache 3 iguais)'
+            : 'Raspadinha Grátis • Prêmio: R$ 0,10 (ache 3 iguais)';
+    }
+
+    const roundOpen = Boolean(scratchcardActiveRound && !scratchcardActiveRound.finalized);
+    if (newBtn) {
+        newBtn.disabled = roundOpen;
+        newBtn.textContent = roundOpen
+            ? '⏳ Raspe a cartela atual...'
+            : (scratchcardSelectedMode === 'paid'
+                ? `💎 Nova Raspadinha Comprada (${paidLeft} disp.)`
+                : `🎁 Nova Raspadinha Grátis (${freeLeft}/${SCRATCHCARD_FREE_DAILY_LIMIT})`);
+    }
+    if (revealBtn) {
+        revealBtn.style.display = roundOpen ? 'inline-flex' : 'none';
+    }
+
+    if (gridEl) {
+        const cellBtns = gridEl.querySelectorAll('.raspadinha-cell');
+        cellBtns.forEach((btn, idx) => {
+            const cell = scratchcardActiveRound?.cells?.[idx];
+            if (!cell || !cell.scratched) {
+                btn.classList?.remove('scratched', 'is-winner');
+                btn.disabled = !roundOpen;
+                btn.innerHTML = '<span class="raspadinha-cell-cover">✨ RASPE</span>';
+            } else {
+                btn.classList?.add('scratched');
+                const showWinGlow = Boolean(scratchcardActiveRound?.finalized && scratchcardActiveRound?.isWinner && cell.isWinCell);
+                btn.classList?.toggle('is-winner', showWinGlow);
+                btn.disabled = true;
+                btn.innerHTML = `<span class="raspadinha-symbol-icon">${cell.icon}</span><span class="raspadinha-symbol-label">${cell.label}</span>`;
+            }
+        });
+    }
+}
+
+export function initScratchcardControls() {
+    document.getElementById('tab-btn-raspadinha')?.addEventListener('click', () => switchActiveGame('raspadinha'));
+    document.getElementById('raspadinha-mode-free-btn')?.addEventListener('click', () => setScratchcardMode('free'));
+    document.getElementById('raspadinha-mode-paid-btn')?.addEventListener('click', () => setScratchcardMode('paid'));
+    document.getElementById('raspadinha-new-card-btn')?.addEventListener('click', () => startNewScratchcard());
+    document.getElementById('raspadinha-reveal-all-btn')?.addEventListener('click', () => revealAllScratchcardCells());
+    document.getElementById('raspadinha-buy-pack-btn')?.addEventListener('click', () => buyScratchcardPack());
+
+    const gridEl = document.getElementById('raspadinha-grid');
+    if (gridEl) {
+        gridEl.querySelectorAll('.raspadinha-cell').forEach((cellBtn, idx) => {
+            cellBtn.addEventListener('click', () => scratchCardCell(Number(cellBtn.dataset.cellIndex ?? idx)));
+        });
+    }
+    updateScratchcardUI();
+}
+
 export function initGamesControls() {
     if (typeof loadGamesConfig === 'function') {
         loadGamesConfig();
@@ -52142,6 +53909,12 @@ export function initGamesControls() {
     }
     if (typeof initMinesControls === 'function') {
         initMinesControls();
+    }
+    if (typeof initChristmasWheelControls === 'function') {
+        initChristmasWheelControls();
+    }
+    if (typeof initScratchcardControls === 'function') {
+        initScratchcardControls();
     }
     if (typeof initAdminGamesControls === 'function') {
         initAdminGamesControls();
@@ -52254,27 +54027,42 @@ export function switchActiveGame(gameId) {
     const cardTigrinho = document.getElementById('game-card-tigrinho');
     const cardRoleta = document.getElementById('game-card-lucky-wheel');
     const cardDiamante = document.getElementById('game-card-diamante');
+    const cardNatal = document.getElementById('game-card-christmas-wheel');
+    const cardRaspadinha = document.getElementById('game-card-raspadinha');
     const btnTigrinho = document.getElementById('tab-btn-tigrinho');
     const btnRoleta = document.getElementById('tab-btn-roleta');
     const btnDiamante = document.getElementById('tab-btn-diamante');
+    const btnNatal = document.getElementById('tab-btn-natal');
+    const btnRaspadinha = document.getElementById('tab-btn-raspadinha');
 
     const isTigrinhoActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.tigrinho !== false : true;
     const isRoletaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.roleta !== false : true;
     const isDiamanteActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.diamante !== false : true;
+    const isNatalActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.natal !== false : true;
+    const isRaspadinhaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.raspadinha !== false : true;
 
     if (btnTigrinho) btnTigrinho.classList.toggle('active', gameId === 'tigrinho');
     if (btnRoleta) btnRoleta.classList.toggle('active', gameId === 'roleta');
     if (btnDiamante) btnDiamante.classList.toggle('active', gameId === 'diamante');
+    if (btnNatal) btnNatal.classList.toggle('active', gameId === 'natal');
+    if (btnRaspadinha) btnRaspadinha.classList.toggle('active', gameId === 'raspadinha');
 
     if (cardTigrinho) cardTigrinho.style.display = (gameId === 'tigrinho' && isTigrinhoActive) ? 'flex' : 'none';
     if (cardRoleta) cardRoleta.style.display = (gameId === 'roleta' && isRoletaActive) ? 'flex' : 'none';
     if (cardDiamante) cardDiamante.style.display = (gameId === 'diamante' && isDiamanteActive) ? 'flex' : 'none';
+    if (cardNatal) cardNatal.style.display = (gameId === 'natal' && isNatalActive) ? 'flex' : 'none';
+    if (cardRaspadinha) cardRaspadinha.style.display = (gameId === 'raspadinha' && isRaspadinhaActive) ? 'flex' : 'none';
 
     if (gameId === 'roleta' && isRoletaActive) {
         const canvas = document.getElementById('lucky-wheel-canvas');
         if (canvas && typeof drawLuckyWheel === 'function') {
             drawLuckyWheel(canvas);
         }
+    } else if (gameId === 'natal' && isNatalActive) {
+        drawChristmasWheel();
+        updateChristmasWheelUI();
+    } else if (gameId === 'raspadinha' && isRaspadinhaActive) {
+        updateScratchcardUI();
     } else if (gameId === 'tigrinho' && isTigrinhoActive) {
         updateTigrinhoUI();
     } else if (gameId === 'diamante' && isDiamanteActive) {
@@ -53206,23 +54994,33 @@ export function applyGamesConfig() {
     const isTigrinhoActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.tigrinho !== false : true;
     const isRoletaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.roleta !== false : true;
     const isDiamanteActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.diamante !== false : true;
+    const isNatalActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.natal !== false : true;
+    const isRaspadinhaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.raspadinha !== false : true;
 
     const btnTigrinho = document.getElementById('tab-btn-tigrinho');
     const btnRoleta = document.getElementById('tab-btn-roleta');
     const btnDiamante = document.getElementById('tab-btn-diamante');
+    const btnNatal = document.getElementById('tab-btn-natal');
+    const btnRaspadinha = document.getElementById('tab-btn-raspadinha');
     const cardTigrinho = document.getElementById('game-card-tigrinho');
     const cardRoleta = document.getElementById('game-card-lucky-wheel');
     const cardDiamante = document.getElementById('game-card-diamante');
+    const cardNatal = document.getElementById('game-card-christmas-wheel');
+    const cardRaspadinha = document.getElementById('game-card-raspadinha');
 
     if (btnTigrinho) btnTigrinho.style.display = isTigrinhoActive ? 'inline-flex' : 'none';
     if (btnRoleta) btnRoleta.style.display = isRoletaActive ? 'inline-flex' : 'none';
     if (btnDiamante) btnDiamante.style.display = isDiamanteActive ? 'inline-flex' : 'none';
+    if (btnNatal) btnNatal.style.display = isNatalActive ? 'inline-flex' : 'none';
+    if (btnRaspadinha) btnRaspadinha.style.display = isRaspadinhaActive ? 'inline-flex' : 'none';
 
     if (cardTigrinho && !isTigrinhoActive) cardTigrinho.style.display = 'none';
     if (cardRoleta && !isRoletaActive) cardRoleta.style.display = 'none';
     if (cardDiamante && !isDiamanteActive) cardDiamante.style.display = 'none';
+    if (cardNatal && !isNatalActive) cardNatal.style.display = 'none';
+    if (cardRaspadinha && !isRaspadinhaActive) cardRaspadinha.style.display = 'none';
 
-    const hasAnyActiveGame = isTigrinhoActive || isRoletaActive || isDiamanteActive;
+    const hasAnyActiveGame = isTigrinhoActive || isRoletaActive || isDiamanteActive || isNatalActive || isRaspadinhaActive;
 
     if (!hasAnyActiveGame) {
         if (emptyStateEl) emptyStateEl.style.display = 'flex';
@@ -53237,8 +55035,10 @@ export function applyGamesConfig() {
         if (!currentActiveGame || 
             (currentActiveGame === 'tigrinho' && !isTigrinhoActive) || 
             (currentActiveGame === 'roleta' && !isRoletaActive) || 
-            (currentActiveGame === 'diamante' && !isDiamanteActive)) {
-            const nextGame = isTigrinhoActive ? 'tigrinho' : (isRoletaActive ? 'roleta' : (isDiamanteActive ? 'diamante' : null));
+            (currentActiveGame === 'diamante' && !isDiamanteActive) ||
+            (currentActiveGame === 'natal' && !isNatalActive) ||
+            (currentActiveGame === 'raspadinha' && !isRaspadinhaActive)) {
+            const nextGame = isTigrinhoActive ? 'tigrinho' : (isRoletaActive ? 'roleta' : (isNatalActive ? 'natal' : (isRaspadinhaActive ? 'raspadinha' : (isDiamanteActive ? 'diamante' : null))));
             if (nextGame) {
                 switchActiveGame(nextGame);
             }
@@ -67270,6 +69070,20 @@ if (typeof window !== 'undefined') {
 export const VORTEX_LIVE_PK_DEFAULT_SECONDS = 300;
 export const LIVE_PRO_STORAGE_EXTRA_BYTES = 10 * 1024 * 1024 * 1024;
 export const LIVE_FEED_PROMOTION_WINDOW_MS = 2 * 60 * 1000;
+export const LIVE_TITLE_MAX_LENGTH = 59;
+export const LIVE_DESCRIPTION_MAX_LENGTH = 120;
+export const LIVE_CATEGORIES = [
+    { id: 'jogos', label: '🕹️ Jogos' },
+    { id: 'musicas', label: '🎧 Músicas' },
+    { id: 'desafios', label: '🙊 Desafios' },
+    { id: 'pk', label: '💎 PK' },
+    { id: 'dancinhas', label: '💃 Dancinhas' },
+    { id: 'naturezas', label: '🌲 Naturezas' },
+    { id: 'chuvas', label: '⛈️ Chuvas' },
+    { id: 'animais', label: '🐦‍⬛ Animais' },
+    { id: 'cotidiano', label: '🏡 Cotidiano' },
+    { id: 'live_festa', label: '🪩 Live festa' }
+];
 const LIVE_PREMIUM_EMOJIS = ['💎', '💰', '👑'];
 
 export const LIVE_GOLD_COIN_PACKS = {
@@ -67334,6 +69148,16 @@ let liveChallengerStream = null;
 let liveCameraEnabled = true;
 let liveMicEnabled = true;
 let liveFacingMode = 'user';
+let selectedLiveCoverDataUrl = '';
+let liveMediaRecorder = null;
+let liveRecordedChunks = [];
+let liveRecordedBytes = 0;
+let liveViewerAudioMuted = false;
+let liveViewerRemoteStream = null;
+let liveReaderModeEnabled = false;
+const spokenLiveMessageIds = new Set();
+let liveChatHistoryHydrated = false;
+let liveProtectionListenersAttached = false;
 let livePkTimerInterval = null;
 let livePkSecondsLeft = VORTEX_LIVE_PK_DEFAULT_SECONDS;
 let liveRoomsUnsubscribe = null;
@@ -67371,6 +69195,501 @@ function formatLiveTimerClock(totalSeconds) {
     const mins = Math.floor(safe / 60);
     const secs = safe % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function formatLiveLikesCount(rawCount) {
+    const n = Math.max(0, Math.floor(Number(rawCount || 0)));
+    if (n < 1000) return String(n);
+    if (n < 1000000) {
+        const tenths = Math.floor(n / 100) / 10;
+        const formatted = Number.isInteger(tenths)
+            ? String(tenths)
+            : tenths.toFixed(1).replace('.', ',');
+        return `${formatted}K`;
+    }
+    const tenthsMi = Math.floor(n / 100000) / 10;
+    const formattedMi = Number.isInteger(tenthsMi)
+        ? String(tenthsMi)
+        : tenthsMi.toFixed(1).replace('.', ',');
+    return `${formattedMi}mi`;
+}
+
+export function setLiveCoverDataUrl(dataUrl = '') {
+    const cleaned = typeof dataUrl === 'string' && dataUrl.trim().startsWith('data:image/') ? dataUrl.trim() : '';
+    selectedLiveCoverDataUrl = cleaned;
+    const previewWrap = document.getElementById('live-cover-preview');
+    const previewImg = document.getElementById('live-cover-preview-img');
+    const pickBtn = document.getElementById('live-cover-pick-btn');
+    const statusHint = document.getElementById('live-cover-status-hint');
+
+    if (!cleaned) {
+        const coverInput = document.getElementById('live-cover-input');
+        if (coverInput) coverInput.value = '';
+    }
+    if (previewImg) {
+        previewImg.src = cleaned || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+    }
+    if (previewWrap) {
+        previewWrap.style.display = cleaned ? 'block' : 'none';
+    }
+    if (pickBtn) {
+        pickBtn.innerHTML = cleaned
+            ? '<i data-lucide="image-plus"></i><span>Trocar Capa da Live</span>'
+            : '<i data-lucide="image-plus"></i><span>Adicionar Capa da Live *</span>';
+    }
+    if (statusHint) {
+        statusHint.textContent = cleaned ? 'Capa pronta ✓' : 'Obrigatória';
+        statusHint.classList?.toggle('limit-reached', false);
+    }
+    return cleaned;
+}
+
+export async function handleLiveCoverSelection(inputOrFileOrDataUrl) {
+    if (!inputOrFileOrDataUrl) return '';
+    if (typeof inputOrFileOrDataUrl === 'string') {
+        return setLiveCoverDataUrl(inputOrFileOrDataUrl);
+    }
+    const file = inputOrFileOrDataUrl?.target?.files?.[0]
+        || inputOrFileOrDataUrl?.files?.[0]
+        || inputOrFileOrDataUrl;
+    if (!file || typeof file === 'string') {
+        return typeof file === 'string' ? setLiveCoverDataUrl(file) : '';
+    }
+    if (file.type && !String(file.type).startsWith('image/')) {
+        showToast('Formato inválido', 'Selecione uma imagem válida para a capa da Live.', 'red');
+        return '';
+    }
+    if (typeof FileReader === 'function') {
+        const rawDataUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(file);
+        });
+        if (!rawDataUrl) return '';
+        let finalDataUrl = rawDataUrl;
+        if (rawDataUrl.length > 220000 && typeof Image === 'function' && typeof document !== 'undefined') {
+            try {
+                finalDataUrl = await new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const maxDim = 640;
+                            const w = Number(img.width || 640);
+                            const h = Number(img.height || 360);
+                            const scale = Math.min(1, maxDim / Math.max(w, h, 1));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.max(1, Math.round(w * scale));
+                            canvas.height = Math.max(1, Math.round(h * scale));
+                            const ctx = canvas.getContext?.('2d');
+                            if (!ctx || typeof canvas.toDataURL !== 'function') {
+                                resolve(rawDataUrl);
+                                return;
+                            }
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            resolve(canvas.toDataURL('image/jpeg', 0.72) || rawDataUrl);
+                        } catch (_) {
+                            resolve(rawDataUrl);
+                        }
+                    };
+                    img.onerror = () => resolve(rawDataUrl);
+                    img.src = rawDataUrl;
+                });
+            } catch (_) {
+                finalDataUrl = rawDataUrl;
+            }
+        }
+        return setLiveCoverDataUrl(finalDataUrl);
+    }
+    return '';
+}
+
+export function updateLiveSetupCountersUI() {
+    const titleInp = document.getElementById('live-title-input');
+    const titleCounter = document.getElementById('live-title-counter');
+    const descInp = document.getElementById('live-description-input');
+    const descCounter = document.getElementById('live-description-counter');
+
+    if (titleInp) {
+        const rawT = String(titleInp.value || '');
+        if (rawT.length > LIVE_TITLE_MAX_LENGTH) {
+            titleInp.value = rawT.slice(0, LIVE_TITLE_MAX_LENGTH);
+        }
+        if (titleCounter) {
+            const len = titleInp.value.length;
+            titleCounter.textContent = `${len}/${LIVE_TITLE_MAX_LENGTH}`;
+            titleCounter.classList?.toggle('limit-reached', len >= LIVE_TITLE_MAX_LENGTH);
+        }
+    }
+
+    if (descInp) {
+        const rawD = String(descInp.value || '');
+        if (rawD.length > LIVE_DESCRIPTION_MAX_LENGTH) {
+            descInp.value = rawD.slice(0, LIVE_DESCRIPTION_MAX_LENGTH);
+        }
+        if (descCounter) {
+            const len = descInp.value.length;
+            descCounter.textContent = `${len}/${LIVE_DESCRIPTION_MAX_LENGTH}`;
+            descCounter.classList?.toggle('limit-reached', len >= LIVE_DESCRIPTION_MAX_LENGTH);
+        }
+    }
+}
+
+export function validateLiveSetupBeforeStart(options = {}) {
+    const titleInp = document.getElementById('live-title-input');
+    const descInp = document.getElementById('live-description-input');
+    const catSelect = document.getElementById('live-category-select');
+
+    const coverUrl = String(options.coverUrl ?? selectedLiveCoverDataUrl ?? '').trim();
+    const rawTitle = String(options.title !== undefined ? options.title : (titleInp?.value || '')).trim();
+    const rawDesc = String(options.description !== undefined ? options.description : (descInp?.value || '')).trim();
+    const rawCat = String(options.category !== undefined ? options.category : (catSelect?.value || '')).trim();
+
+    if (!coverUrl) {
+        return { valid: false, field: 'cover', error: 'Adicione uma capa obrigatória antes de iniciar a Live.' };
+    }
+    if (!rawTitle) {
+        return { valid: false, field: 'title', error: 'Digite um título obrigatório para iniciar a Live (máx. 59 caracteres).' };
+    }
+    if (rawTitle.length > LIVE_TITLE_MAX_LENGTH) {
+        return { valid: false, field: 'title', error: `O título da Live deve ter no máximo ${LIVE_TITLE_MAX_LENGTH} caracteres.` };
+    }
+    if (!rawDesc) {
+        return { valid: false, field: 'description', error: 'Adicione uma descrição obrigatória para a Live (máx. 120 caracteres).' };
+    }
+    if (rawDesc.length > LIVE_DESCRIPTION_MAX_LENGTH) {
+        return { valid: false, field: 'description', error: `A descrição da Live deve ter no máximo ${LIVE_DESCRIPTION_MAX_LENGTH} caracteres.` };
+    }
+
+    const catObj = LIVE_CATEGORIES.find(c => c.id === rawCat || c.label === rawCat);
+    if (!catObj) {
+        return { valid: false, field: 'category', error: 'Escolha uma categoria obrigatória para iniciar a Live.' };
+    }
+
+    return {
+        valid: true,
+        coverUrl,
+        title: rawTitle.slice(0, LIVE_TITLE_MAX_LENGTH),
+        description: rawDesc.slice(0, LIVE_DESCRIPTION_MAX_LENGTH),
+        category: catObj.id,
+        categoryLabel: catObj.label
+    };
+}
+
+function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
+    const videoEl = document.getElementById('live-webcam-video');
+    const placeholderEl = document.getElementById('live-camera-placeholder');
+    const hasActiveVideo = Boolean(stream && typeof stream.getVideoTracks === 'function' && stream.getVideoTracks().some(t => t && t.enabled !== false && t.readyState !== 'ended'));
+
+    if (videoEl) {
+        try {
+            videoEl.playsInline = true;
+            videoEl.setAttribute?.('playsinline', '');
+            videoEl.setAttribute?.('webkit-playsinline', '');
+            videoEl.setAttribute?.('controlsList', 'nodownload noplaybackrate');
+            videoEl.autoplay = true;
+            videoEl.disablePictureInPicture = true;
+            if (!isRemote) {
+                videoEl.muted = true;
+                videoEl.classList?.remove('is-remote-viewer');
+                videoEl.classList?.toggle('rear-camera', liveFacingMode === 'environment');
+            } else {
+                videoEl.removeAttribute?.('muted');
+                videoEl.muted = Boolean(liveViewerAudioMuted);
+                videoEl.volume = 1;
+                videoEl.classList?.remove('rear-camera');
+                videoEl.classList?.add('is-remote-viewer');
+            }
+            if (stream) {
+                videoEl.srcObject = stream;
+                const attemptPlay = () => {
+                    try {
+                        if (typeof videoEl.play === 'function') {
+                            Promise.resolve(videoEl.play()).catch(() => {});
+                        }
+                    } catch (_) {}
+                };
+                videoEl.onloadedmetadata = attemptPlay;
+                attemptPlay();
+            } else {
+                videoEl.srcObject = null;
+            }
+        } catch (_) {}
+    }
+    if (placeholderEl) {
+        placeholderEl.style.display = hasActiveVideo ? 'none' : 'flex';
+    }
+}
+
+export async function acquireLiveCameraAndMicStream({ facingMode = liveFacingMode, wantVideo = true, wantAudio = true, stopExistingVideo = false } = {}) {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        return null;
+    }
+
+    if (stopExistingVideo && liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
+        try {
+            liveMediaStream.getVideoTracks().forEach(t => { try { t?.stop?.(); } catch (_) {} });
+        } catch (_) {}
+    }
+
+    const candidates = [];
+    if (wantVideo && wantAudio) {
+        candidates.push({
+            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        candidates.push({ video: { facingMode }, audio: true });
+        candidates.push({ video: true, audio: true });
+    } else if (wantVideo) {
+        candidates.push({ video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        candidates.push({ video: { facingMode }, audio: false });
+        candidates.push({ video: true, audio: false });
+    } else if (wantAudio) {
+        candidates.push({ video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        candidates.push({ video: false, audio: true });
+    }
+
+    let acquired = null;
+    for (const c of candidates) {
+        try {
+            acquired = await navigator.mediaDevices.getUserMedia(c);
+            if (acquired) break;
+        } catch (_) {}
+    }
+
+    // Fallback combinado: se video+audio falhar juntos, tenta adquirir separadamente e juntar
+    if (!acquired && wantVideo && wantAudio) {
+        let vidStream = null;
+        let audStream = null;
+        try { vidStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } }); } catch (_) {
+            try { vidStream = await navigator.mediaDevices.getUserMedia({ video: true }); } catch (__) {}
+        }
+        try { audStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) {}
+        if (vidStream || audStream) {
+            if (typeof MediaStream === 'function') {
+                const tracks = [
+                    ...(vidStream?.getVideoTracks?.() || []),
+                    ...(audStream?.getAudioTracks?.() || [])
+                ];
+                acquired = new MediaStream(tracks);
+            } else {
+                acquired = vidStream || audStream;
+            }
+        }
+    }
+
+    if (acquired) {
+        if (typeof acquired.getVideoTracks === 'function') {
+            acquired.getVideoTracks().forEach(t => { if (t) t.enabled = liveCameraEnabled; });
+        }
+        if (typeof acquired.getAudioTracks === 'function') {
+            acquired.getAudioTracks().forEach(t => { if (t) t.enabled = liveMicEnabled; });
+        }
+    }
+
+    return acquired;
+}
+
+export function startLiveLocalRecording() {
+    stopLiveLocalRecording();
+    liveRecordedChunks = [];
+    if (!liveMediaStream || typeof MediaRecorder !== 'function') return null;
+    try {
+        const preferredTypes = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+        let mimeType = '';
+        if (typeof MediaRecorder.isTypeSupported === 'function') {
+            mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+        }
+        liveMediaRecorder = mimeType ? new MediaRecorder(liveMediaStream, { mimeType }) : new MediaRecorder(liveMediaStream);
+        liveMediaRecorder.ondataavailable = (ev) => {
+            if (ev?.data && ev.data.size > 0) {
+                liveRecordedChunks.push(ev.data);
+                liveRecordedBytes += Number(ev.data.size || 0);
+                if (currentProfile) {
+                    currentProfile.liveStorageUsedBytes = liveRecordedBytes;
+                }
+                updateLiveControlButtonsUI();
+            }
+        };
+        liveMediaRecorder.start(2000);
+        return liveMediaRecorder;
+    } catch (_) {
+        liveMediaRecorder = null;
+        return null;
+    }
+}
+
+export function stopLiveLocalRecording() {
+    if (liveMediaRecorder) {
+        try {
+            if (liveMediaRecorder.state && liveMediaRecorder.state !== 'inactive' && typeof liveMediaRecorder.stop === 'function') {
+                liveMediaRecorder.stop();
+            }
+        } catch (_) {}
+        liveMediaRecorder = null;
+    }
+    liveRecordedChunks = [];
+    return liveRecordedBytes;
+}
+
+export function speakLiveChatMessage(sender = '', text = '') {
+    if (!liveReaderModeEnabled) return false;
+    const rawText = String(text || '').replace(/https?:\/\/\S+/gi, 'link').trim();
+    if (!rawText) return false;
+    const cleanSender = String(sender || '').replace(/^@+/, '').trim();
+    const speechText = cleanSender ? `${cleanSender} disse: ${rawText}` : rawText;
+    try {
+        const synth = typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null;
+        const Utter = typeof window !== 'undefined' && typeof window.SpeechSynthesisUtterance === 'function'
+            ? window.SpeechSynthesisUtterance
+            : (typeof SpeechSynthesisUtterance === 'function' ? SpeechSynthesisUtterance : null);
+        if (!synth || typeof synth.speak !== 'function') return false;
+        const utter = Utter ? new Utter(speechText) : { text: speechText, lang: 'pt-BR', rate: 1.0, volume: 1.0 };
+        utter.lang = 'pt-BR';
+        utter.rate = 1.0;
+        utter.volume = 1.0;
+        synth.speak(utter);
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+export function toggleLiveReaderMode(forceState = null) {
+    liveReaderModeEnabled = forceState !== null ? Boolean(forceState) : !liveReaderModeEnabled;
+    const btn = document.getElementById('live-reader-mode-btn');
+    const badge = document.getElementById('live-reader-mode-badge');
+    if (btn) {
+        btn.classList?.toggle('is-active', liveReaderModeEnabled);
+        btn.textContent = liveReaderModeEnabled ? '🔊 Modo Leitor: ON' : '🔊 Modo Leitor';
+    }
+    if (badge) {
+        badge.style.display = liveReaderModeEnabled ? 'inline-flex' : 'none';
+    }
+    try {
+        const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+        synth?.cancel?.();
+    } catch (_) {}
+    if (liveReaderModeEnabled) {
+        speakLiveChatMessage('Sistema', 'Modo leitor ativado');
+        showToast('Modo Leitor Ativado 🔊', 'Novas mensagens do chat serão lidas em voz alta.', 'green');
+    } else {
+        showToast('Modo Leitor Desativado', 'Leitura de mensagens encerrada.', 'blue');
+    }
+    return liveReaderModeEnabled;
+}
+
+export function unlockLiveViewerAudio() {
+    liveViewerAudioMuted = false;
+    const videoEl = document.getElementById('live-webcam-video');
+    const audioEl = document.getElementById('live-remote-audio');
+    const unlockBtn = document.getElementById('live-audio-unlock-btn');
+
+    if (audioEl) {
+        if (videoEl) {
+            try {
+                videoEl.muted = true;
+                if (typeof videoEl.play === 'function') Promise.resolve(videoEl.play()).catch(() => {});
+            } catch (_) {}
+        }
+        try {
+            audioEl.removeAttribute?.('muted');
+            audioEl.muted = false;
+            audioEl.volume = 1;
+            if (liveViewerRemoteStream && audioEl.srcObject !== liveViewerRemoteStream) {
+                audioEl.srcObject = liveViewerRemoteStream;
+            }
+            if (typeof audioEl.play === 'function') Promise.resolve(audioEl.play()).catch(() => {});
+        } catch (_) {}
+    } else if (videoEl) {
+        try {
+            videoEl.removeAttribute?.('muted');
+            videoEl.muted = false;
+            videoEl.volume = 1;
+            if (typeof videoEl.play === 'function') Promise.resolve(videoEl.play()).catch(() => {});
+        } catch (_) {}
+    }
+    if (unlockBtn) unlockBtn.style.display = 'none';
+    updateLiveControlButtonsUI();
+    return true;
+}
+
+export function toggleLiveViewerAudio() {
+    liveViewerAudioMuted = !liveViewerAudioMuted;
+    if (!liveViewerAudioMuted) {
+        return unlockLiveViewerAudio();
+    }
+    const videoEl = document.getElementById('live-webcam-video');
+    const audioEl = document.getElementById('live-remote-audio');
+    if (videoEl) videoEl.muted = true;
+    if (audioEl) audioEl.muted = true;
+    updateLiveControlButtonsUI();
+    return false;
+}
+
+function isLiveEditableOrPixTarget(target) {
+    if (!target) return false;
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (target.isContentEditable) return true;
+    return false;
+}
+
+function isLiveProtectionAreaOpen() {
+    const liveOverlay = document.getElementById('vortex-live-overlay');
+    const dirOverlay = document.getElementById('vortex-lives-directory-overlay');
+    const liveOpen = Boolean(liveOverlay && (liveOverlay.classList?.contains('active') || liveOverlay.style?.display === 'flex'));
+    const dirOpen = Boolean(dirOverlay && (dirOverlay.classList?.contains('active') || dirOverlay.style?.display === 'flex'));
+    return liveOpen || dirOpen;
+}
+
+export function handleLiveProtectedEvent(e) {
+    if (!e) return { blocked: false };
+    const target = e.target || null;
+    const type = String(e.type || '').toLowerCase();
+
+    if (type === 'keydown') {
+        if (!isLiveProtectionAreaOpen()) return { blocked: false };
+        const key = String(e.key || '').toLowerCase();
+        const mod = Boolean(e.ctrlKey || e.metaKey);
+        const isPrintOrSave = key === 'printscreen' || (mod && (key === 's' || key === 'p' || key === 'u'));
+        const isCopyShortcut = mod && (key === 'c' || key === 'x' || key === 'a') && !isLiveEditableOrPixTarget(target);
+        if (isPrintOrSave || isCopyShortcut) {
+            e.preventDefault?.();
+            e.stopPropagation?.();
+            return { blocked: true, reason: 'live_anti_copy_keydown' };
+        }
+        return { blocked: false };
+    }
+
+    if (type === 'copy' || type === 'cut' || type === 'selectstart' || type === 'dragstart' || type === 'contextmenu') {
+        if ((type === 'copy' || type === 'cut' || type === 'selectstart') && isLiveEditableOrPixTarget(target)) {
+            return { blocked: false };
+        }
+        e.preventDefault?.();
+        e.stopPropagation?.();
+        return { blocked: true, reason: `live_anti_copy_${type}` };
+    }
+    return { blocked: false };
+}
+
+export function setupLiveAntiCopyAndDownloadProtection() {
+    if (liveProtectionListenersAttached) return true;
+    liveProtectionListenersAttached = true;
+    const protectedIds = ['vortex-live-overlay', 'vortex-lives-directory-overlay'];
+    const events = ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'];
+
+    for (const id of protectedIds) {
+        const el = document.getElementById(id);
+        if (!el || typeof el.addEventListener !== 'function') continue;
+        for (const evName of events) {
+            el.addEventListener(evName, handleLiveProtectedEvent);
+        }
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', handleLiveProtectedEvent);
+    }
+    return true;
 }
 
 function appendLiveChatItemToDOM({ sender = 'Sistema', text = '', isSystem = false, isGift = false, isPremium = false, isVerified = false } = {}) {
@@ -67502,11 +69821,20 @@ function updateLiveControlButtonsUI() {
     const statusPill = document.getElementById('live-status-pill');
     const modBar = document.getElementById('live-host-mod-bar');
     const slowBadge = document.getElementById('live-slowmode-badge');
+    const slowBtn = document.getElementById('live-mod-slowmode-btn');
     const viewersEl = document.getElementById('live-viewers-count');
     const likeEl = document.getElementById('live-like-count');
+    const totalLikeEl = document.getElementById('live-likes-total-display');
+    const likesHeaderPill = document.getElementById('live-likes-header-pill');
     const timerEl = document.getElementById('live-pk-timer');
     const coinsPill = document.getElementById('live-coins-balance-pill');
     const liveStoragePill = document.getElementById('live-storage-quota-pill');
+    const setupBar = document.getElementById('live-setup-bar');
+    const categoryPill = document.getElementById('live-active-category-pill');
+    const metaBar = document.getElementById('live-active-meta-bar');
+    const metaTitle = document.getElementById('live-active-title-display');
+    const metaDesc = document.getElementById('live-active-desc-display');
+    const viewerAudioBtn = document.getElementById('live-viewer-audio-btn');
 
     const isLive = Boolean(activeLiveSession && activeLiveSession.status === 'live');
     const isHost = Boolean(activeLiveSession && currentUser?.uid && activeLiveSession.hostUid === currentUser.uid);
@@ -67524,17 +69852,53 @@ function updateLiveControlButtonsUI() {
             ? '<i data-lucide="square"></i> <span>Encerrar Live</span>'
             : '<i data-lucide="video"></i> <span>Iniciar Live</span>';
     }
+    if (setupBar) {
+        setupBar.style.display = isLive ? 'none' : 'grid';
+    }
     if (modBar) {
         modBar.style.display = (isLive && (isHost || isUserAdmin(currentUser, currentProfile))) ? 'flex' : 'none';
     }
     if (slowBadge) {
         slowBadge.style.display = activeLiveSession?.slowMode ? 'inline-flex' : 'none';
     }
+    if (slowBtn) {
+        const isSlow = Boolean(activeLiveSession?.slowMode);
+        slowBtn.classList?.toggle('is-active', isSlow);
+        slowBtn.textContent = isSlow ? 'Modo Lento: ON (5s)' : 'Modo Lento';
+    }
     if (viewersEl) {
         viewersEl.textContent = String(Math.max(1, Number(activeLiveSession?.viewersCount || 1)));
     }
+    const rawLikes = Math.max(0, Number(activeLiveSession?.likesCount || 0));
+    const formattedLikes = formatLiveLikesCount(rawLikes);
     if (likeEl) {
-        likeEl.textContent = String(Math.max(0, Number(activeLiveSession?.likesCount || 0)));
+        likeEl.textContent = formattedLikes;
+        if (likeEl.setAttribute) likeEl.setAttribute('data-raw-likes', String(rawLikes));
+    }
+    if (totalLikeEl) {
+        totalLikeEl.textContent = formattedLikes;
+    }
+    if (likesHeaderPill) {
+        likesHeaderPill.title = `${rawLikes.toLocaleString('pt-BR')} curtidas em tempo real`;
+    }
+    if (categoryPill) {
+        const catLabel = activeLiveSession?.categoryLabel || (LIVE_CATEGORIES.find(c => c.id === activeLiveSession?.category)?.label) || '';
+        categoryPill.style.display = (isLive && catLabel) ? 'inline-flex' : 'none';
+        categoryPill.textContent = catLabel;
+    }
+    if (metaBar) {
+        const showMeta = Boolean(isLive && (activeLiveSession?.title || activeLiveSession?.description));
+        metaBar.style.display = showMeta ? 'flex' : 'none';
+        if (metaTitle) metaTitle.textContent = String(activeLiveSession?.title || '');
+        if (metaDesc) metaDesc.textContent = String(activeLiveSession?.description || '');
+    }
+    if (viewerAudioBtn) {
+        const showViewerAudio = Boolean(isLive && !isHost);
+        viewerAudioBtn.style.display = showViewerAudio ? 'inline-flex' : 'none';
+        viewerAudioBtn.classList?.toggle('is-off', liveViewerAudioMuted);
+        viewerAudioBtn.innerHTML = liveViewerAudioMuted
+            ? '<i data-lucide="volume-x"></i> <span>Áudio OFF</span>'
+            : '<i data-lucide="volume-2"></i> <span>Áudio ON</span>';
     }
     if (timerEl) {
         timerEl.textContent = formatLiveTimerClock(livePkSecondsLeft);
@@ -67747,9 +70111,17 @@ function attachLiveEventsListener(liveId) {
                 if (!d || processedLiveEventIds.has(d.id)) return;
                 processedLiveEventIds.add(d.id);
                 const ev = d.data() || {};
-                if (ev.senderUid && currentUser?.uid && ev.senderUid === currentUser.uid) return;
                 if (ev.type === 'like') {
-                    spawnLiveFloatingSticker('❤️');
+                    if (ev.likesCount !== undefined && activeLiveSession && activeLiveSession.id === liveId) {
+                        const incomingLikes = Math.max(0, Number(ev.likesCount || 0));
+                        if (incomingLikes > Number(activeLiveSession.likesCount || 0)) {
+                            activeLiveSession.likesCount = incomingLikes;
+                            updateLiveControlButtonsUI();
+                        }
+                    }
+                    if (!ev.senderUid || !currentUser?.uid || ev.senderUid !== currentUser.uid) {
+                        spawnLiveFloatingSticker('❤️');
+                    }
                 }
             });
         });
@@ -67769,6 +70141,12 @@ export function startLiveHostWebRTCBroadcast(liveId) {
                 const viewerUid = vDoc.id;
                 const vData = vDoc.data() || {};
                 if (!viewerUid || viewerUid === currentUser?.uid) return;
+
+                if (vData.status === 'requesting' && liveHostPeerConnections.has(viewerUid)) {
+                    const stalePc = liveHostPeerConnections.get(viewerUid);
+                    try { stalePc?.close?.(); } catch (_) {}
+                    liveHostPeerConnections.delete(viewerUid);
+                }
 
                 if (!liveHostPeerConnections.has(viewerUid) && (vData.status === 'requesting' || !vData.offer)) {
                     if (typeof RTCPeerConnection !== 'function') return;
@@ -67793,12 +70171,15 @@ export function startLiveHostWebRTCBroadcast(liveId) {
                         if (typeof setDoc === 'function' && typeof doc === 'function') {
                             await setDoc(doc(db, 'lives', liveId, 'viewers', viewerUid), {
                                 offer: { type: offer.type, sdp: offer.sdp },
+                                answer: null,
                                 status: 'offering',
                                 hostUid: currentUser?.uid || ''
                             }, { merge: true });
                         }
                     } catch (_) {}
 
+                    const oldCandUnsub = liveHostViewerUnsubs.get(viewerUid);
+                    if (typeof oldCandUnsub === 'function') { try { oldCandUnsub(); } catch (_) {} }
                     const candUnsub = onSnapshot(collection(db, 'lives', liveId, 'viewers', viewerUid, 'viewerCandidates'), (cSnap) => {
                         cSnap?.docs?.forEach(cDoc => {
                             const cData = cDoc.data();
@@ -67808,6 +70189,7 @@ export function startLiveHostWebRTCBroadcast(liveId) {
                         });
                     });
                     liveHostViewerUnsubs.set(viewerUid, candUnsub);
+                    return;
                 }
 
                 const existingPc = liveHostPeerConnections.get(viewerUid);
@@ -67834,6 +70216,8 @@ export async function connectViewerToLiveWebRTC(liveId) {
         await setDoc(viewerDocPath, {
             viewerUid,
             viewerName: currentProfile?.username || currentProfile?.name || 'Espectador',
+            offer: null,
+            answer: null,
             status: 'requesting',
             joinedAt: Date.now()
         }, { merge: true }).catch(() => {});
@@ -67848,20 +70232,54 @@ export async function connectViewerToLiveWebRTC(liveId) {
     }
     const pc = new RTCPeerConnection(rtcServers);
     liveViewerPeerConnection = pc;
+    liveViewerRemoteStream = typeof MediaStream === 'function' ? new MediaStream() : null;
 
     pc.ontrack = (ev) => {
-        const remoteStream = ev.streams && ev.streams[0];
-        if (!remoteStream) return;
-        const videoEl = document.getElementById('live-webcam-video');
-        const placeholderEl = document.getElementById('live-camera-placeholder');
-        if (videoEl) {
+        let remoteStream = (ev.streams && ev.streams[0]) || null;
+        if (!remoteStream && liveViewerRemoteStream && ev.track && typeof liveViewerRemoteStream.addTrack === 'function') {
+            liveViewerRemoteStream.addTrack(ev.track);
+            remoteStream = liveViewerRemoteStream;
+        } else if (remoteStream && liveViewerRemoteStream && ev.track && typeof liveViewerRemoteStream.addTrack === 'function') {
             try {
-                videoEl.muted = false;
-                videoEl.srcObject = remoteStream;
-                if (typeof videoEl.play === 'function') Promise.resolve(videoEl.play()).catch(() => {});
+                const alreadyHas = liveViewerRemoteStream.getTracks?.().some(t => t && t.id === ev.track.id);
+                if (!alreadyHas) liveViewerRemoteStream.addTrack(ev.track);
             } catch (_) {}
         }
-        if (placeholderEl) placeholderEl.style.display = 'none';
+        const finalStream = remoteStream || liveViewerRemoteStream;
+        if (!finalStream) return;
+
+        applyLocalLiveVideoElementBinding(finalStream, { isRemote: true });
+
+        const audioEl = document.getElementById('live-remote-audio');
+        const videoEl = document.getElementById('live-webcam-video');
+        const unlockBtn = document.getElementById('live-audio-unlock-btn');
+        if (audioEl) {
+            if (videoEl) {
+                try {
+                    videoEl.muted = true;
+                    if (typeof videoEl.play === 'function') Promise.resolve(videoEl.play()).catch(() => {});
+                } catch (_) {}
+            }
+            try {
+                audioEl.removeAttribute?.('muted');
+                audioEl.muted = Boolean(liveViewerAudioMuted);
+                audioEl.volume = 1;
+                audioEl.srcObject = finalStream;
+                if (typeof audioEl.play === 'function') {
+                    Promise.resolve(audioEl.play()).catch(() => {
+                        if (unlockBtn) unlockBtn.style.display = 'inline-flex';
+                    });
+                }
+            } catch (_) {}
+        } else if (videoEl && typeof videoEl.play === 'function') {
+            Promise.resolve(videoEl.play()).catch(() => {
+                try {
+                    videoEl.muted = true;
+                    Promise.resolve(videoEl.play()).catch(() => {});
+                } catch (_) {}
+                if (unlockBtn) unlockBtn.style.display = 'inline-flex';
+            });
+        }
     };
 
     pc.onicecandidate = (ev) => {
@@ -67874,7 +70292,7 @@ export async function connectViewerToLiveWebRTC(liveId) {
         liveViewerSignalingUnsub = onSnapshot(viewerDocPath, async (snap) => {
             if (!snap || !snap.exists()) return;
             const data = snap.data() || {};
-            if (data.offer && !pc.__offerAnswered) {
+            if (data.offer && !data.answer && !pc.__offerAnswered) {
                 pc.__offerAnswered = true;
                 try {
                     await pc.setRemoteDescription(data.offer);
@@ -68295,9 +70713,25 @@ function attachLiveMessagesListener(liveId) {
                 .map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
                 .slice(-60);
+            if (!liveChatHistoryHydrated) {
+                msgs.forEach(m => {
+                    if (m.id) spokenLiveMessageIds.add(String(m.id));
+                });
+                liveChatHistoryHydrated = true;
+            }
             if (msgs.length === 0) return;
             box.innerHTML = '';
             msgs.forEach(m => {
+                const msgId = m.id ? String(m.id) : `${m.createdAt || ''}_${m.senderName || ''}_${m.text || ''}`;
+                const localKey = `local_${m.senderName || 'Espectador'}_${m.text || ''}`;
+                const isLocalEcho = spokenLiveMessageIds.has(localKey);
+                if (isLocalEcho) {
+                    spokenLiveMessageIds.delete(localKey);
+                }
+                const isNewForSpeech = !spokenLiveMessageIds.has(msgId) && !isLocalEcho;
+                if (!spokenLiveMessageIds.has(msgId)) {
+                    spokenLiveMessageIds.add(msgId);
+                }
                 appendLiveChatItemToDOM({
                     sender: m.senderName || 'Espectador',
                     text: m.text || '',
@@ -68306,6 +70740,9 @@ function attachLiveMessagesListener(liveId) {
                     isPremium: Boolean(m.isPremium),
                     isVerified: Boolean(m.isVerified)
                 });
+                if (isNewForSpeech && liveReaderModeEnabled && !m.isSystem) {
+                    speakLiveChatMessage(m.senderName || 'Espectador', m.text || '');
+                }
             });
         });
     } catch (_) {}
@@ -68737,7 +71174,7 @@ export function syncPromotedLiveCardInFeed(lives = cachedActiveLives, options = 
             </div>
             <h4 class="feed-promoted-live-title">${liveTitle}</h4>
             <div id="feed-promoted-live-stage" class="feed-promoted-live-stage" role="button" tabindex="0" data-open-promoted-live="${esc(promoted.id)}" aria-label="Assistir live ao vivo ${liveTitle}">
-                <video id="feed-promoted-live-video" class="feed-promoted-live-video" autoplay playsinline muted></video>
+                <video id="feed-promoted-live-video" class="feed-promoted-live-video" autoplay playsinline webkit-playsinline muted controlsList="nodownload noplaybackrate" disablePictureInPicture></video>
                 <div class="feed-promoted-live-center-overlay">
                     <span class="feed-promoted-live-wifi-icon" aria-hidden="true">🛜</span>
                     <span class="feed-promoted-live-now-label">AO VIVO AGORA</span>
@@ -68829,9 +71266,36 @@ export async function startVortexLive(options = {}) {
         return activeLiveSession;
     }
 
-    const titleInp = document.getElementById('live-title-input');
-    const liveTitle = String(options.title || titleInp?.value || 'Live na VORTEX VIP ⚡').trim().slice(0, 80) || 'Live na VORTEX VIP ⚡';
+    const setupCheck = validateLiveSetupBeforeStart(options);
+    if (!setupCheck.valid) {
+        const focusMap = {
+            cover: 'live-cover-pick-btn',
+            title: 'live-title-input',
+            description: 'live-description-input',
+            category: 'live-category-select'
+        };
+        const focusEl = document.getElementById(focusMap[setupCheck.field] || '');
+        focusEl?.focus?.();
+        showToast('Campos obrigatórios ⚠️', setupCheck.error, 'red');
+        return null;
+    }
+
+    const liveCoverUrl = setupCheck.coverUrl;
+    const liveTitle = setupCheck.title;
+    const liveDescription = setupCheck.description;
+    const liveCategory = setupCheck.category;
+    const liveCategoryLabel = setupCheck.categoryLabel;
+    if (options.coverUrl) {
+        setLiveCoverDataUrl(liveCoverUrl);
+    }
     setVortexLiveMode('solo');
+
+    if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
+        try {
+            liveMediaStream.getTracks().forEach(t => { if (t && typeof t.stop === 'function') t.stop(); });
+        } catch (_) {}
+        liveMediaStream = null;
+    }
 
     liveCameraEnabled = true;
     liveMicEnabled = true;
@@ -68839,14 +71303,22 @@ export async function startVortexLive(options = {}) {
     let hasVideoTrack = false;
     let hasAudioTrack = false;
     try {
-        if (typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-            liveMediaStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: liveFacingMode },
-                audio: true
-            });
-            streamObtained = Boolean(liveMediaStream);
-            hasVideoTrack = Boolean(liveMediaStream?.getVideoTracks?.().length);
-            hasAudioTrack = Boolean(liveMediaStream?.getAudioTracks?.().length);
+        liveMediaStream = await acquireLiveCameraAndMicStream({
+            facingMode: liveFacingMode,
+            wantVideo: true,
+            wantAudio: true,
+            stopExistingVideo: true
+        });
+        streamObtained = Boolean(liveMediaStream);
+        hasVideoTrack = Boolean(liveMediaStream?.getVideoTracks?.().length);
+        hasAudioTrack = Boolean(liveMediaStream?.getAudioTracks?.().length);
+        if (!streamObtained) {
+            liveCameraEnabled = false;
+            liveMicEnabled = false;
+            showToast('Câmera/Microfone ⚠️', 'Não foi possível ativar sua webcam, mas a sala foi aberta no banco de dados.', 'orange');
+        } else {
+            liveCameraEnabled = hasVideoTrack;
+            liveMicEnabled = hasAudioTrack;
         }
     } catch (err) {
         console.warn('[VORTEX LIVE] Permissão de câmera/mic não concedida:', err);
@@ -68855,17 +71327,7 @@ export async function startVortexLive(options = {}) {
         showToast('Câmera/Microfone ⚠️', 'Não foi possível ativar sua webcam, mas a sala foi aberta no banco de dados.', 'orange');
     }
 
-    const videoEl = document.getElementById('live-webcam-video');
-    const placeholderEl = document.getElementById('live-camera-placeholder');
-    if (videoEl && liveMediaStream) {
-        try { videoEl.srcObject = liveMediaStream; } catch (_) {}
-        if (typeof videoEl.play === 'function') {
-            try { Promise.resolve(videoEl.play()).catch(() => {}); } catch (_) {}
-        }
-    }
-    if (placeholderEl) {
-        placeholderEl.style.display = streamObtained ? 'none' : 'flex';
-    }
+    applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
 
     const now = Date.now();
     const liveId = `live_${currentUser.uid}_${now}`;
@@ -68887,6 +71349,10 @@ export async function startVortexLive(options = {}) {
         pkPartnerUsername: null,
         pkInvite: null,
         title: liveTitle,
+        description: liveDescription,
+        coverUrl: liveCoverUrl,
+        category: liveCategory,
+        categoryLabel: liveCategoryLabel,
         status: 'live',
         cameraEnabled: liveCameraEnabled,
         micEnabled: liveMicEnabled,
@@ -68905,6 +71371,10 @@ export async function startVortexLive(options = {}) {
     };
 
     activeLiveSession = { ...liveDoc, isHost: true };
+    liveChatHistoryHydrated = true;
+    spokenLiveMessageIds.clear();
+    liveRecordedBytes = 0;
+    liveViewerAudioMuted = false;
 
     if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
         try {
@@ -68915,11 +71385,15 @@ export async function startVortexLive(options = {}) {
     stopLivePkTimer();
     updateLivePlayerIdentityUI();
     updateLiveEnergyUI();
+    updateLiveSetupCountersUI();
     updateLiveControlButtonsUI();
     attachLiveHostSessionListener(liveId);
     attachLiveMessagesListener(liveId);
     attachLiveEventsListener(liveId);
     startLiveHostWebRTCBroadcast(liveId);
+    if (streamObtained) {
+        startLiveLocalRecording();
+    }
     renderActiveLivesList([liveDoc, ...cachedActiveLives.filter(l => l && l.id !== liveId)]);
     if (hasActiveProReachBoost(currentProfile)) {
         await startLiveReachPromotionRotation(liveId, {
@@ -68932,7 +71406,7 @@ export async function startVortexLive(options = {}) {
 
     appendLiveChatItemToDOM({
         sender: 'Sistema',
-        text: `Live "${liveTitle}" iniciada! Transmissão única ativa com câmera e microfone no banco de dados.`,
+        text: `Live "${liveTitle}" (${liveCategoryLabel}) iniciada! Transmissão única ativa com câmera e microfone no banco de dados.`,
         isSystem: true
     });
 
@@ -68945,6 +71419,8 @@ export async function startVortexLive(options = {}) {
 export async function stopVortexLive() {
     stopLivePkTimer();
     stopLiveReachPromotionRotation();
+    stopLiveLocalRecording();
+    try { window?.speechSynthesis?.cancel?.(); } catch (_) {}
     const closingLive = activeLiveSession;
     const partnerLiveId = closingLive?.pkPartnerLiveId || null;
 
@@ -68971,15 +71447,24 @@ export async function stopVortexLive() {
         } catch (_) {}
     }
     liveMediaStream = null;
+    liveViewerRemoteStream = null;
+    liveViewerAudioMuted = false;
+    liveRecordedBytes = 0;
+    liveChatHistoryHydrated = false;
+    spokenLiveMessageIds.clear();
     liveCameraEnabled = true;
     liveMicEnabled = true;
 
-    const videoEl = document.getElementById('live-webcam-video');
-    if (videoEl) {
-        try { videoEl.srcObject = null; } catch (_) {}
+    applyLocalLiveVideoElementBinding(null, { isRemote: false });
+    const remoteAudioEl = document.getElementById('live-remote-audio');
+    if (remoteAudioEl) {
+        try {
+            remoteAudioEl.pause?.();
+            remoteAudioEl.srcObject = null;
+        } catch (_) {}
     }
-    const placeholderEl = document.getElementById('live-camera-placeholder');
-    if (placeholderEl) placeholderEl.style.display = 'flex';
+    const unlockBtn = document.getElementById('live-audio-unlock-btn');
+    if (unlockBtn) unlockBtn.style.display = 'none';
 
     if (closingLive) {
         closingLive.status = 'ended';
@@ -69041,6 +71526,10 @@ export async function joinVortexLiveRoom(liveId) {
 
     const viewersCount = Math.max(1, Number(roomData.viewersCount || 1)) + (roomData.hostUid === currentUser?.uid ? 0 : 1);
     const isPkActive = roomData.mode === 'pk' && roomData.pkStatus === 'active';
+    liveViewerAudioMuted = false;
+    liveChatHistoryHydrated = false;
+    spokenLiveMessageIds.clear();
+    liveViewerRemoteStream = null;
     activeLiveSession = {
         ...roomData,
         viewersCount,
@@ -69068,6 +71557,14 @@ export async function joinVortexLiveRoom(liveId) {
                 updateLiveControlButtonsUI();
                 if (data.status === 'ended') {
                     stopLivePkTimer();
+                    try { window?.speechSynthesis?.cancel?.(); } catch (_) {}
+                    applyLocalLiveVideoElementBinding(null, { isRemote: true });
+                    const remoteAudioEl = document.getElementById('live-remote-audio');
+                    if (remoteAudioEl) {
+                        try { remoteAudioEl.pause?.(); remoteAudioEl.srcObject = null; } catch (_) {}
+                    }
+                    const unlockBtn = document.getElementById('live-audio-unlock-btn');
+                    if (unlockBtn) unlockBtn.style.display = 'none';
                     showToast('Live Encerrada', 'O anfitrião encerrou esta transmissão.', 'blue');
                 }
             });
@@ -69092,13 +71589,58 @@ export async function joinVortexLiveRoom(liveId) {
 
 export async function toggleLiveCamera() {
     liveCameraEnabled = !liveCameraEnabled;
-    if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
+    const hasLiveVideoTrack = Boolean(liveMediaStream?.getVideoTracks?.().some(t => t && t.readyState !== 'ended'));
+
+    if (liveCameraEnabled && !hasLiveVideoTrack) {
+        try {
+            const vidStream = await acquireLiveCameraAndMicStream({
+                facingMode: liveFacingMode,
+                wantVideo: true,
+                wantAudio: false,
+                stopExistingVideo: true
+            });
+            const newVideoTrack = vidStream?.getVideoTracks?.()[0];
+            if (newVideoTrack) {
+                newVideoTrack.enabled = true;
+                const existingAudio = liveMediaStream?.getAudioTracks?.().filter(t => t && t.readyState !== 'ended') || [];
+                if (existingAudio.length > 0 && typeof MediaStream === 'function') {
+                    liveMediaStream = new MediaStream([newVideoTrack, ...existingAudio]);
+                } else {
+                    liveMediaStream = vidStream;
+                }
+                liveHostPeerConnections.forEach((pc) => {
+                    const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                    if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
+                    else if (typeof pc?.addTrack === 'function') pc.addTrack(newVideoTrack, liveMediaStream);
+                });
+                if (livePkPeerConnection) {
+                    const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                    if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newVideoTrack).catch(() => {});
+                }
+            } else {
+                liveCameraEnabled = false;
+                showToast('Câmera indisponível ⚠️', 'Não foi possível reativar a câmera neste dispositivo.', 'orange');
+            }
+        } catch (_) {
+            liveCameraEnabled = false;
+        }
+    } else if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
         liveMediaStream.getVideoTracks().forEach(t => { if (t) t.enabled = liveCameraEnabled; });
     }
+
+    if (!activeLiveSession || activeLiveSession.isHost !== false) {
+        applyLocalLiveVideoElementBinding(liveCameraEnabled ? liveMediaStream : null, { isRemote: false });
+        if (!liveCameraEnabled && liveMediaStream) {
+            const videoEl = document.getElementById('live-webcam-video');
+            if (videoEl) videoEl.srcObject = liveMediaStream;
+        }
+    }
+
     if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
         activeLiveSession.cameraEnabled = liveCameraEnabled;
         await updateDoc(doc(db, 'lives', activeLiveSession.id), {
             cameraEnabled: liveCameraEnabled,
+            hasVideoTrack: Boolean(liveMediaStream?.getVideoTracks?.().length),
             mediaUpdatedAt: Date.now()
         }).catch(() => {});
     }
@@ -69108,13 +71650,49 @@ export async function toggleLiveCamera() {
 
 export async function toggleLiveMic() {
     liveMicEnabled = !liveMicEnabled;
-    if (liveMediaStream && typeof liveMediaStream.getAudioTracks === 'function') {
+    const hasLiveAudioTrack = Boolean(liveMediaStream?.getAudioTracks?.().some(t => t && t.readyState !== 'ended'));
+
+    if (liveMicEnabled && !hasLiveAudioTrack) {
+        try {
+            const audStream = await acquireLiveCameraAndMicStream({
+                wantVideo: false,
+                wantAudio: true,
+                stopExistingVideo: false
+            });
+            const newAudioTrack = audStream?.getAudioTracks?.()[0];
+            if (newAudioTrack) {
+                newAudioTrack.enabled = true;
+                const existingVideo = liveMediaStream?.getVideoTracks?.().filter(t => t && t.readyState !== 'ended') || [];
+                if (existingVideo.length > 0 && typeof MediaStream === 'function') {
+                    liveMediaStream = new MediaStream([...existingVideo, newAudioTrack]);
+                } else {
+                    liveMediaStream = audStream;
+                }
+                liveHostPeerConnections.forEach((pc) => {
+                    const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'audio');
+                    if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newAudioTrack).catch(() => {});
+                    else if (typeof pc?.addTrack === 'function') pc.addTrack(newAudioTrack, liveMediaStream);
+                });
+                if (livePkPeerConnection) {
+                    const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'audio');
+                    if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newAudioTrack).catch(() => {});
+                }
+            } else {
+                liveMicEnabled = false;
+                showToast('Microfone indisponível ⚠️', 'Permita acesso ao microfone no navegador para ativar o áudio.', 'orange');
+            }
+        } catch (_) {
+            liveMicEnabled = false;
+        }
+    } else if (liveMediaStream && typeof liveMediaStream.getAudioTracks === 'function') {
         liveMediaStream.getAudioTracks().forEach(t => { if (t) t.enabled = liveMicEnabled; });
     }
+
     if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
         activeLiveSession.micEnabled = liveMicEnabled;
         await updateDoc(doc(db, 'lives', activeLiveSession.id), {
             micEnabled: liveMicEnabled,
+            hasAudioTrack: Boolean(liveMediaStream?.getAudioTracks?.().length),
             mediaUpdatedAt: Date.now()
         }).catch(() => {});
     }
@@ -69123,32 +71701,86 @@ export async function toggleLiveMic() {
 }
 
 export async function flipLiveCamera() {
-    liveFacingMode = liveFacingMode === 'user' ? 'environment' : 'user';
-    if (!activeLiveSession || activeLiveSession.status !== 'live') return liveFacingMode;
+    const nextFacingMode = liveFacingMode === 'user' ? 'environment' : 'user';
+    liveFacingMode = nextFacingMode;
+
+    if (activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.isHost === false) {
+        return liveFacingMode;
+    }
+
+    const existingAudioTracks = (liveMediaStream?.getAudioTracks?.() || []).filter(t => t && t.readyState !== 'ended');
+    const prevVideoTrack = liveMediaStream?.getVideoTracks?.()[0] || null;
+    const prevDeviceId = prevVideoTrack?.getSettings?.()?.deviceId || null;
+
+    if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
+        liveMediaStream.getVideoTracks().forEach(t => {
+            try { if (typeof t?.stop === 'function') t.stop(); } catch (_) {}
+        });
+    }
+
+    let newVideoStream = null;
     try {
         if (typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-            const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: liveFacingMode }, audio: liveMicEnabled });
-            const newVideoTrack = newStream.getVideoTracks?.()[0];
-            if (newVideoTrack) {
-                liveHostPeerConnections.forEach((pc) => {
-                    const sender = pc.getSenders?.().find(s => s.track && s.track.kind === 'video');
-                    if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
-                });
+            const flipCandidates = [
+                { video: { facingMode: { exact: nextFacingMode } }, audio: false },
+                { video: { facingMode: { ideal: nextFacingMode } }, audio: false }
+            ];
+            for (const c of flipCandidates) {
+                try {
+                    newVideoStream = await navigator.mediaDevices.getUserMedia(c);
+                    if (newVideoStream) break;
+                } catch (_) {}
             }
-            if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
-                liveMediaStream.getTracks().forEach(t => t?.stop?.());
+            if (!newVideoStream && typeof navigator.mediaDevices.enumerateDevices === 'function') {
+                try {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const videoInputs = (devices || []).filter(d => d && d.kind === 'videoinput');
+                    const isRearTarget = nextFacingMode === 'environment';
+                    const matched = videoInputs.find(d => {
+                        const lbl = String(d.label || '').toLowerCase();
+                        return isRearTarget ? /back|rear|traseir|environment/.test(lbl) : /front|user|frontal|selfie/.test(lbl);
+                    }) || videoInputs.find(d => d.deviceId && d.deviceId !== prevDeviceId) || videoInputs[0];
+                    if (matched?.deviceId) {
+                        newVideoStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: matched.deviceId } }, audio: false });
+                    }
+                } catch (_) {}
             }
-            liveMediaStream = newStream;
-            const videoEl = document.getElementById('live-webcam-video');
-            if (videoEl) videoEl.srcObject = liveMediaStream;
+            if (!newVideoStream) {
+                try {
+                    newVideoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                } catch (_) {}
+            }
         }
     } catch (_) {}
+
+    const newVideoTrack = newVideoStream?.getVideoTracks?.()[0] || null;
+    if (newVideoTrack) {
+        newVideoTrack.enabled = liveCameraEnabled;
+        if (existingAudioTracks.length > 0 && typeof MediaStream === 'function') {
+            liveMediaStream = new MediaStream([newVideoTrack, ...existingAudioTracks]);
+        } else {
+            liveMediaStream = newVideoStream;
+        }
+        liveHostPeerConnections.forEach((pc) => {
+            const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'video');
+            if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
+            else if (typeof pc?.addTrack === 'function') pc.addTrack(newVideoTrack, liveMediaStream);
+        });
+        if (livePkPeerConnection) {
+            const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'video');
+            if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newVideoTrack).catch(() => {});
+        }
+        applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+    }
+
     if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        activeLiveSession.facingMode = liveFacingMode;
         await updateDoc(doc(db, 'lives', activeLiveSession.id), {
             facingMode: liveFacingMode,
             mediaUpdatedAt: Date.now()
         }).catch(() => {});
     }
+    updateLiveControlButtonsUI();
     return liveFacingMode;
 }
 
@@ -69164,14 +71796,39 @@ export async function sendLiveLike() {
             mode: currentLiveMode
         };
     }
-    activeLiveSession.likesCount = Math.max(0, Number(activeLiveSession.likesCount || 0)) + 1;
+    let nextLikes = Math.max(0, Number(activeLiveSession.likesCount || 0)) + 1;
+    activeLiveSession.likesCount = nextLikes;
     updateLiveControlButtonsUI();
     spawnLiveFloatingSticker('❤️');
-    if (activeLiveSession.id && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
-        updateDoc(doc(db, 'lives', activeLiveSession.id), { likesCount: activeLiveSession.likesCount }).catch(() => {});
-        publishLiveRealtimeEvent(activeLiveSession.id, { type: 'like' });
+    if (activeLiveSession.id && typeof doc === 'function' && typeof db !== 'undefined') {
+        if (typeof runTransaction === 'function') {
+            try {
+                const liveRef = doc(db, 'lives', activeLiveSession.id);
+                const txResult = await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(liveRef);
+                    const cur = snap?.exists?.() ? Math.max(0, Number(snap.data()?.likesCount || 0)) : Math.max(0, Number(activeLiveSession?.likesCount || 0) - 1);
+                    const updated = cur + 1;
+                    tx.update(liveRef, { likesCount: updated });
+                    return updated;
+                });
+                if (typeof txResult === 'number' && !Number.isNaN(txResult)) {
+                    nextLikes = txResult;
+                    if (activeLiveSession) {
+                        activeLiveSession.likesCount = nextLikes;
+                        updateLiveControlButtonsUI();
+                    }
+                }
+            } catch (_) {
+                if (typeof updateDoc === 'function') {
+                    await updateDoc(doc(db, 'lives', activeLiveSession.id), { likesCount: nextLikes }).catch(() => {});
+                }
+            }
+        } else if (typeof updateDoc === 'function') {
+            updateDoc(doc(db, 'lives', activeLiveSession.id), { likesCount: nextLikes }).catch(() => {});
+        }
+        publishLiveRealtimeEvent(activeLiveSession.id, { type: 'like', likesCount: nextLikes });
     }
-    return activeLiveSession.likesCount;
+    return nextLikes;
 }
 
 export function sendLiveGift() {
@@ -69245,13 +71902,18 @@ export async function sendLiveChatMessage(customText = null) {
         isVerified
     });
 
+    if (liveReaderModeEnabled) {
+        spokenLiveMessageIds.add(`local_${senderName}_${text}`);
+        speakLiveChatMessage(senderName, text);
+    }
+
     if (customText === null && input) {
         input.value = '';
     }
 
     if (activeLiveSession?.id && typeof addDoc === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
         try {
-            await addDoc(collection(db, 'lives', activeLiveSession.id, 'messages'), {
+            const msgRef = await addDoc(collection(db, 'lives', activeLiveSession.id, 'messages'), {
                 senderUid: currentUser.uid,
                 senderName,
                 text,
@@ -69259,6 +71921,9 @@ export async function sendLiveChatMessage(customText = null) {
                 isVerified,
                 createdAt: Date.now()
             });
+            if (msgRef?.id) {
+                spokenLiveMessageIds.add(String(msgRef.id));
+            }
         } catch (_) {}
     }
 
@@ -69362,19 +72027,25 @@ export function renderLivesDirectoryGrid(lives = cachedActiveLives) {
     gridEl.innerHTML = filteredRooms.map(room => {
         const roomId = esc(room.id);
         const title = esc(room.title || 'Live na VORTEX VIP ⚡');
+        const desc = esc(room.description || '');
+        const categoryLabel = esc(room.categoryLabel || '');
+        const rawCover = String(room.coverUrl || '').trim();
+        const safeCoverUrl = (/^(data:image\/|https?:\/\/|\/)/i.test(rawCover) ? rawCover.replace(/["'()\r\n\\]/g, '') : '');
+        const coverStyle = safeCoverUrl ? ` style="background-image: linear-gradient(180deg, rgba(10,12,24,0.28) 0%, rgba(10,12,24,0.82) 100%), url('${esc(safeCoverUrl)}'); background-size: cover; background-position: center;"` : '';
         const hostHandle = esc(room.hostUsername || room.hostName || '@CriadorVIP');
         const initial = esc((String(room.hostName || room.hostUsername || 'V').replace(/^@/, '').trim()[0] || 'V').toUpperCase());
         const isSolo = room.mode !== 'pk';
         const challenger = esc(room.pkPartnerUsername || room.challengerName || '');
         const viewers = Math.max(1, Number(room.viewersCount || 1));
-        const likes = Math.max(0, Number(room.likesCount || 0));
+        const likesFormatted = formatLiveLikesCount(Math.max(0, Number(room.likesCount || 0)));
         const vipBadge = room.isHostVip ? ' <span class="lives-directory-vip-tag">VIP ✓</span>' : '';
         return `
             <article class="lives-directory-card" data-watch-live-id="${roomId}" tabindex="0" role="button" aria-label="Assistir ${title}">
-                <div class="lives-directory-card-cover ${isSolo ? 'is-solo' : 'is-pk'}">
+                <div class="lives-directory-card-cover ${isSolo ? 'is-solo' : 'is-pk'}"${coverStyle}>
                     <div class="lives-directory-card-badges">
                         <span class="lives-directory-live-badge"><span class="lives-pill-dot" aria-hidden="true"></span> AO VIVO</span>
                         <span class="lives-directory-mode-badge">${isSolo ? '🎥 Ao Vivo' : '⚔️ Arena PK'}</span>
+                        ${categoryLabel ? `<span class="lives-directory-mode-badge">${categoryLabel}</span>` : ''}
                     </div>
                     <span class="lives-directory-viewers-chip"><i data-lucide="eye"></i> ${viewers}</span>
                     <div class="lives-directory-card-avatar">${initial}</div>
@@ -69382,9 +72053,10 @@ export function renderLivesDirectoryGrid(lives = cachedActiveLives) {
                 </div>
                 <div class="lives-directory-card-body">
                     <h4 class="lives-directory-card-title">${title}</h4>
+                    ${desc ? `<p class="lives-directory-card-desc">${desc}</p>` : ''}
                     <div class="lives-directory-card-meta">
                         <span class="lives-directory-card-host">${hostHandle}${vipBadge}</span>
-                        <span class="lives-directory-card-likes">❤️ ${likes}</span>
+                        <span class="lives-directory-card-likes">❤️ ${likesFormatted}</span>
                     </div>
                     <button type="button" class="lives-directory-watch-btn" data-watch-live-id="${roomId}">
                         <i data-lucide="play"></i>
@@ -69604,7 +72276,13 @@ export function openLivePixCheckoutModal(config = {}) {
     if (emailInp && !emailInp.value) emailInp.value = currentUser?.email || currentProfile?.email || '';
 
     const priceLabel = config.priceLabel || `R$ ${Number(config.amount || 0).toFixed(2).replace('.', ',')}`;
-    if (titleEl) titleEl.textContent = config.kind === 'plan' ? `Assinar ${config.title || 'Plano VORTEX'} • Pix` : `Comprar ${config.title || 'Moedas de Ouro'} • Pix`;
+    if (titleEl) {
+        titleEl.textContent = config.kind === 'plan'
+            ? `Assinar ${config.title || 'Plano VORTEX'} • Pix`
+            : (config.kind === 'scratchcard'
+                ? 'Comprar 10 Raspadinhas Milionárias • Pix'
+                : `Comprar ${config.title || 'Moedas de Ouro'} • Pix`);
+    }
     if (itemTitleEl) itemTitleEl.textContent = config.title || 'Compra VORTEX VIP';
     if (itemDescEl) itemDescEl.textContent = config.description || 'Pagamento real via Pix (Mercado Pago).';
     if (itemPriceEl) itemPriceEl.textContent = priceLabel;
@@ -69701,6 +72379,22 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
             await startLiveReachPromotionRotation(activeLiveSession.id);
         }
         addLiveNotification(`${successTitle} (${planInfo.priceLabel}/mês)`, 'system');
+    } else if (cfg.kind === 'scratchcard') {
+        const addedQty = Math.max(1, Math.round(Number(serverData?.qty || cfg.qty || SCRATCHCARD_PAID_PACK_QTY)));
+        const nextPaid = Math.max(0, Math.floor(Number(currentProfile.scratchcardPaidBalance || 0))) + addedQty;
+        currentProfile.scratchcardPaidBalance = nextPaid;
+        scratchcardSelectedMode = 'paid';
+
+        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                scratchcardPaidBalance: nextPaid,
+                lastScratchcardPaymentId: safePaymentId,
+                updatedAt: now
+            }, { merge: true }).catch(() => {});
+        }
+        successTitle = `+${addedQty} Raspadinhas Milionárias Liberadas! 🎫`;
+        successMsg = `Seu pagamento Pix (${cfg.priceLabel || 'R$ 5,00'}) foi aprovado! Você ganhou ${addedQty} raspadinhas no total (prêmio de R$ 0,50 quando tiver sorte). Saldo atual: ${nextPaid} raspadinha(s) comprada(s).`;
+        updateScratchcardUI();
     } else {
         const coins = Math.max(0, Math.round(Number(serverData?.coins || cfg.coins || 0)));
         const nextCoins = Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + coins;
@@ -69739,7 +72433,9 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
 
 function startLivePixStatusPolling(paymentId, checkoutConfig) {
     stopLivePixPolling();
-    const endpointBase = checkoutConfig?.kind === 'plan' ? '/api/live-plan-payment-status' : '/api/live-coins-payment-status';
+    const endpointBase = checkoutConfig?.kind === 'plan'
+        ? '/api/live-plan-payment-status'
+        : (checkoutConfig?.kind === 'scratchcard' ? '/api/scratchcard-payment-status' : '/api/live-coins-payment-status');
     let attempts = 0;
 
     livePixPollingInterval = setInterval(async () => {
@@ -69800,19 +72496,38 @@ export async function generateLiveCheckoutPix() {
 
     try {
         const isPlan = activeLiveCheckoutConfig.kind === 'plan';
-        const endpoint = isPlan ? '/api/create-live-plan-pix' : '/api/create-live-coins-pix';
+        const isScratchcard = activeLiveCheckoutConfig.kind === 'scratchcard';
+        const endpoint = isPlan
+            ? '/api/create-live-plan-pix'
+            : (isScratchcard ? '/api/create-scratchcard-pix' : '/api/create-live-coins-pix');
         const payload = isPlan
             ? { uid: currentUser.uid, tier: activeLiveCheckoutConfig.tier, name, cpf: cpfRaw, email }
-            : { uid: currentUser.uid, coins: activeLiveCheckoutConfig.coins, name, cpf: cpfRaw, email };
+            : (isScratchcard
+                ? { uid: currentUser.uid, qty: SCRATCHCARD_PAID_PACK_QTY, name, cpf: cpfRaw, email }
+                : { uid: currentUser.uid, coins: activeLiveCheckoutConfig.coins, name, cpf: cpfRaw, email });
 
         const response = await fetchApi(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-        const data = await response.json();
+        const rawContentType = response.headers?.get?.('content-type') || '';
+        let data = null;
+        if (rawContentType.includes('application/json') || typeof response.json === 'function') {
+            try {
+                data = await response.json();
+            } catch (_) {
+                data = null;
+            }
+        }
         if (!response.ok) {
-            throw new Error(data.error || 'Erro ao gerar Pix no Mercado Pago.');
+            if (response.status === 404) {
+                throw new Error('Rota de Pix da Raspadinha ainda não publicada no servidor. Atualize/publique o servidor ou inicie localmente com npm start.');
+            }
+            throw new Error(data?.error || data?.message || 'Erro ao gerar Pix no Mercado Pago.');
+        }
+        if (!data || (!data.qr_code && !data.qr_code_base64 && !data.ticket_url)) {
+            throw new Error('O servidor não retornou o QR Code ou código Copia e Cola do Pix.');
         }
 
         activeLivePixPaymentId = data.id;
@@ -69822,7 +72537,16 @@ export async function generateLiveCheckoutPix() {
         const copyInp = document.getElementById('live-pix-copy-paste-input');
         const statusTxt = document.getElementById('live-pix-status-text');
 
-        if (qrImg) qrImg.src = data.qr_code_base64 ? `data:image/png;base64,${data.qr_code_base64}` : (data.ticket_url || '');
+        const qrSrc = data.qr_code_base64
+            ? `data:image/png;base64,${data.qr_code_base64}`
+            : (data.qr_code
+                ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(data.qr_code)}`
+                : (data.ticket_url || ''));
+
+        if (qrImg) {
+            qrImg.src = qrSrc;
+            qrImg.style.display = 'block';
+        }
         if (copyInp) copyInp.value = data.qr_code || '';
         if (statusTxt) statusTxt.textContent = `Aguardando pagamento real de ${activeLiveCheckoutConfig.priceLabel} via Pix...`;
         if (formStep) formStep.style.display = 'none';
@@ -69915,6 +72639,8 @@ export function openVortexLiveScreen(options = {}) {
     if (typeof closeBusinessCatalogModal === 'function') closeBusinessCatalogModal();
     setBottomNavActive('');
 
+    setupLiveAntiCopyAndDownloadProtection();
+    updateLiveSetupCountersUI();
     switchVortexLiveTab(options.tab || 'inicio');
     const isPkActive = Boolean(activeLiveSession?.pkStatus === 'active');
     setVortexLiveMode(options.mode === 'pk' && isPkActive ? 'pk' : (isPkActive ? 'pk' : 'solo'));
@@ -69924,6 +72650,20 @@ export function openVortexLiveScreen(options = {}) {
     updateLiveControlButtonsUI();
     listenToActiveLives();
     renderActiveLivesList(cachedActiveLives);
+
+    if ((!activeLiveSession || activeLiveSession.status === 'offline') && !liveMediaStream && typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        acquireLiveCameraAndMicStream({ facingMode: liveFacingMode, wantVideo: true, wantAudio: false, stopExistingVideo: false })
+            .then((previewStream) => {
+                if (!previewStream) return;
+                if (activeLiveSession && activeLiveSession.status === 'live') {
+                    try { previewStream.getTracks?.().forEach(t => t?.stop?.()); } catch (_) {}
+                    return;
+                }
+                liveMediaStream = previewStream;
+                applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+            })
+            .catch(() => {});
+    }
 
     overlay.style.display = 'flex';
     overlay.classList.add('active');
@@ -69935,11 +72675,26 @@ export function openVortexLiveScreen(options = {}) {
 
 export async function closeVortexLiveScreen({ keepBroadcast = false } = {}) {
     closeLivePixCheckoutModal();
+    try { window?.speechSynthesis?.cancel?.(); } catch (_) {}
     if (!keepBroadcast && activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.hostUid === currentUser?.uid) {
         await stopVortexLive();
     } else {
         stopLivePkTimer();
         detachActiveLiveRoomListeners();
+        if (!keepBroadcast) {
+            stopLiveLocalRecording();
+            if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
+                try { liveMediaStream.getTracks().forEach(t => t?.stop?.()); } catch (_) {}
+                liveMediaStream = null;
+            }
+            applyLocalLiveVideoElementBinding(null, { isRemote: false });
+            const remoteAudioEl = document.getElementById('live-remote-audio');
+            if (remoteAudioEl) {
+                try { remoteAudioEl.pause?.(); remoteAudioEl.srcObject = null; } catch (_) {}
+            }
+            const unlockBtn = document.getElementById('live-audio-unlock-btn');
+            if (unlockBtn) unlockBtn.style.display = 'none';
+        }
     }
     const overlay = document.getElementById('vortex-live-overlay');
     if (overlay) {
@@ -69965,6 +72720,11 @@ document.querySelectorAll('.lives-dir-filter-pill').forEach(btn => {
     btn.addEventListener('click', () => setLivesDirectoryFilter(btn.dataset?.liveFilter || 'all'));
 });
 document.getElementById('close-vortex-live-btn')?.addEventListener('click', () => closeVortexLiveScreen());
+document.getElementById('live-cover-pick-btn')?.addEventListener('click', () => document.getElementById('live-cover-input')?.click?.());
+document.getElementById('live-cover-input')?.addEventListener('change', (e) => handleLiveCoverSelection(e));
+document.getElementById('live-cover-remove-btn')?.addEventListener('click', () => setLiveCoverDataUrl(''));
+document.getElementById('live-title-input')?.addEventListener('input', () => updateLiveSetupCountersUI());
+document.getElementById('live-description-input')?.addEventListener('input', () => updateLiveSetupCountersUI());
 document.getElementById('live-global-search-btn')?.addEventListener('click', () => searchInVortexLive());
 document.getElementById('live-global-search-input')?.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') searchInVortexLive();
@@ -69981,6 +72741,18 @@ document.querySelectorAll('.vortex-live-btn-plan[data-live-plan]').forEach(btn =
 });
 document.getElementById('close-live-pix-modal-btn')?.addEventListener('click', closeLivePixCheckoutModal);
 document.getElementById('close-live-pix-success-btn')?.addEventListener('click', closeLivePixCheckoutModal);
+document.getElementById('live-pix-checkout-modal')?.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'live-pix-checkout-modal') {
+        closeLivePixCheckoutModal();
+    }
+});
+document.getElementById('live-pix-payer-cpf')?.addEventListener('input', (e) => {
+    let v = String(e.target?.value || '').replace(/\D/g, '').slice(0, 11);
+    if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
+    else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3');
+    else if (v.length > 3) v = v.replace(/(\d{3})(\d{1,3})/, '$1.$2');
+    if (e.target) e.target.value = v;
+});
 document.getElementById('generate-live-pix-btn')?.addEventListener('click', generateLiveCheckoutPix);
 document.getElementById('copy-live-pix-btn')?.addEventListener('click', copyLivePixCode);
 document.getElementById('live-request-pk-btn')?.addEventListener('click', () => toggleLivePkTargetsPanel());
@@ -70006,6 +72778,8 @@ document.getElementById('live-player-1')?.addEventListener('click', () => sendLi
 document.getElementById('live-toggle-camera-btn')?.addEventListener('click', toggleLiveCamera);
 document.getElementById('live-toggle-mic-btn')?.addEventListener('click', toggleLiveMic);
 document.getElementById('live-flip-camera-btn')?.addEventListener('click', flipLiveCamera);
+document.getElementById('live-viewer-audio-btn')?.addEventListener('click', toggleLiveViewerAudio);
+document.getElementById('live-audio-unlock-btn')?.addEventListener('click', unlockLiveViewerAudio);
 document.getElementById('live-coin-rain-btn')?.addEventListener('click', () => triggerLiveCoinRain());
 document.getElementById('live-gift-p1-btn')?.addEventListener('click', () => sendLiveGift());
 document.getElementById('live-gift-p2-btn')?.addEventListener('click', () => sendLiveGift());
@@ -70013,6 +72787,7 @@ document.getElementById('live-gift-car-btn')?.addEventListener('click', () => tr
 document.getElementById('live-gift-jet-btn')?.addEventListener('click', () => triggerLiveLuxuryGift('jet'));
 document.getElementById('live-mod-clear-chat-btn')?.addEventListener('click', clearLiveChat);
 document.getElementById('live-mod-slowmode-btn')?.addEventListener('click', toggleLiveSlowMode);
+document.getElementById('live-reader-mode-btn')?.addEventListener('click', () => toggleLiveReaderMode());
 document.getElementById('live-chat-send-btn')?.addEventListener('click', () => sendLiveChatMessage());
 document.getElementById('live-chat-input')?.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') sendLiveChatMessage();
@@ -70021,11 +72796,30 @@ document.querySelectorAll('.vortex-live-emoji-btn').forEach(btn => {
     btn.addEventListener('click', () => insertLiveChatEmoji(btn.dataset.liveEmoji || '⚡'));
 });
 
+setupLiveAntiCopyAndDownloadProtection();
+
 if (typeof window !== 'undefined') {
     window.LIVE_GOLD_COIN_PACKS = LIVE_GOLD_COIN_PACKS;
     window.LIVE_SUBSCRIPTION_PLANS = LIVE_SUBSCRIPTION_PLANS;
     window.LIVE_PRO_STORAGE_EXTRA_BYTES = LIVE_PRO_STORAGE_EXTRA_BYTES;
     window.LIVE_FEED_PROMOTION_WINDOW_MS = LIVE_FEED_PROMOTION_WINDOW_MS;
+    window.LIVE_TITLE_MAX_LENGTH = LIVE_TITLE_MAX_LENGTH;
+    window.LIVE_DESCRIPTION_MAX_LENGTH = LIVE_DESCRIPTION_MAX_LENGTH;
+    window.LIVE_CATEGORIES = LIVE_CATEGORIES;
+    window.formatLiveLikesCount = formatLiveLikesCount;
+    window.setLiveCoverDataUrl = setLiveCoverDataUrl;
+    window.handleLiveCoverSelection = handleLiveCoverSelection;
+    window.updateLiveSetupCountersUI = updateLiveSetupCountersUI;
+    window.validateLiveSetupBeforeStart = validateLiveSetupBeforeStart;
+    window.acquireLiveCameraAndMicStream = acquireLiveCameraAndMicStream;
+    window.startLiveLocalRecording = startLiveLocalRecording;
+    window.stopLiveLocalRecording = stopLiveLocalRecording;
+    window.speakLiveChatMessage = speakLiveChatMessage;
+    window.toggleLiveReaderMode = toggleLiveReaderMode;
+    window.unlockLiveViewerAudio = unlockLiveViewerAudio;
+    window.toggleLiveViewerAudio = toggleLiveViewerAudio;
+    window.handleLiveProtectedEvent = handleLiveProtectedEvent;
+    window.setupLiveAntiCopyAndDownloadProtection = setupLiveAntiCopyAndDownloadProtection;
     window.getUserLiveStorageState = getUserLiveStorageState;
     window.hasActiveProReachBoost = hasActiveProReachBoost;
     window.collectLoggedInReachTargets = collectLoggedInReachTargets;
