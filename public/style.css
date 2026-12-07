@@ -43936,12 +43936,44 @@ body.games-screen-active #main-fab-btn {
 }
 
 /* ==========================================================================
-   VORTEX VIP ⚡ - PRÉVIA DA CÂMERA AO VIVO (SELF-VIEW) (v1.0.387)
+   VORTEX VIP ⚡ - PRÉVIA DA CÂMERA AO VIVO (SELF-VIEW) & COMPOSIÇÃO GPU (v1.0.388)
    ========================================================================== */
-#live-webcam-video {
-    opacity: 1;
-    visibility: visible;
+.vortex-live-pk-card {
+    isolation: isolate;
+}
+
+#live-webcam-video,
+#live-challenger-video {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+    z-index: 1;
+    display: block;
+    opacity: 1 !important;
+    visibility: visible !important;
+    filter: none !important;
     pointer-events: none;
+    background: #000000;
+    border-radius: inherit;
+}
+
+#live-webcam-video {
+    transform: scaleX(-1) translateZ(0);
+    -webkit-transform: scaleX(-1) translateZ(0);
+}
+
+#live-webcam-video.rear-camera,
+#live-webcam-video.is-remote-viewer,
+#live-challenger-video {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
 }
 
 .vortex-live-camera-placeholder {

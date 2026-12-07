@@ -1,6 +1,6 @@
 {
-  "version": "1.0.387",
-  "build": 387,
+  "version": "1.0.388",
+  "build": 388,
   "releaseDate": "2026-12-07",
-  "notes": "Previa da camera (self-view) ao vivo quando a camera estiver ligada no estudio de Live (v1.0.387)"
+  "notes": "Correcao definitiva da previa da camera preta na Live (remocao de wrapper 0px, protecao contra pause e hardening mobile) (v1.0.388)"
 }

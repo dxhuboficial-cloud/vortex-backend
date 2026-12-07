@@ -213,11 +213,36 @@ export function enqueueMobileMediaTask(taskFn) {
     });
 }
 
+const REALTIME_CAMERA_VIDEO_IDS = new Set([
+    'live-webcam-video',
+    'live-challenger-video',
+    'feed-promoted-live-video',
+    'chat-camera-video-feed',
+    'local-webcam-feed',
+    'remote-webcam-feed'
+]);
+
+export function isRealtimeCameraOrLiveVideo(video) {
+    if (!video || typeof video !== 'object') return false;
+    const vid = String(video.id || '');
+    if (vid && REALTIME_CAMERA_VIDEO_IDS.has(vid)) return true;
+    if (video.dataset?.liveStream === 'true') return true;
+    if (typeof video.getAttribute === 'function' && video.getAttribute('data-live-stream') === 'true') return true;
+    if (typeof video.closest === 'function') {
+        try {
+            if (video.closest('.vortex-live-pk-card, .feed-promoted-live-stage, .local-video-pip, .chat-camera-viewport-wrap')) {
+                return true;
+            }
+        } catch (_) {}
+    }
+    return false;
+}
+
 export function pauseOtherFeedVideos(activeVideo) {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return 0;
     let pausedCount = 0;
     document.querySelectorAll('video').forEach((v) => {
-        if (v && v !== activeVideo && v.paused === false) {
+        if (v && v !== activeVideo && !isRealtimeCameraOrLiveVideo(v) && v.paused === false) {
             try {
                 v.pause?.();
                 pausedCount++;
@@ -765,6 +790,28 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             pauseOtherFeedVideos(null);
+        } else {
+            const liveOverlay = document.getElementById('vortex-live-overlay');
+            const isLiveOpen = Boolean(liveOverlay && (liveOverlay.classList?.contains('active') || liveOverlay.style?.display === 'flex'));
+            if (isLiveOpen) {
+                const videoEl = document.getElementById('live-webcam-video');
+                const hasSrc = Boolean(videoEl?.srcObject);
+                const hasPreviewStream = Boolean(
+                    liveCameraEnabled &&
+                    liveMediaStream?.getVideoTracks?.().some(t => t && t.enabled !== false && t.readyState !== 'ended')
+                );
+                if (videoEl && (hasSrc || hasPreviewStream)) {
+                    const isRemoteUnmutedViewer = Boolean(activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.isHost === false && !liveViewerAudioMuted);
+                    if (!isRemoteUnmutedViewer) {
+                        videoEl.muted = true;
+                    }
+                    if (!videoEl.srcObject && hasPreviewStream) {
+                        applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+                    } else if (typeof videoEl.play === 'function') {
+                        Promise.resolve(videoEl.play()).catch(() => {});
+                    }
+                }
+            }
         }
     });
 }
@@ -1635,9 +1682,7 @@ export function attachVortexVideoPlayer(video) {
     if (!video || typeof document === 'undefined') return;
     if (video._hasVortexPlayer) return;
     if (
-        video.id === 'chat-camera-video-feed' ||
-        video.id === 'local-webcam-feed' ||
-        video.id === 'remote-webcam-feed' ||
+        isRealtimeCameraOrLiveVideo(video) ||
         video.classList?.contains('channel-ig-tile-media') ||
         video.classList?.contains('channel-manage-thumb') ||
         video.closest?.('.channel-ig-tile')
@@ -3947,8 +3992,10 @@ export function applyPrivacyModeState() {
     if (!enabled && lastAppliedPrivacyMode === false) return;
     lastAppliedPrivacyMode = enabled;
 
+    const isStylableElement = (el) => Boolean(el && el.style && (typeof HTMLElement !== 'function' || el instanceof HTMLElement));
+
     document.querySelectorAll('.message, .last-msg, .quoted-reply-box, .audio-player-ui, img, video, .file-attachment-card').forEach((el) => {
-        if (el instanceof HTMLElement) {
+        if (isStylableElement(el) && !isRealtimeCameraOrLiveVideo(el)) {
             el.style.filter = enabled ? 'blur(8px)' : '';
             el.style.opacity = enabled ? '0.8' : '';
             el.style.transition = 'filter 0.2s ease, opacity 0.2s ease';
@@ -3956,7 +4003,7 @@ export function applyPrivacyModeState() {
     });
 
     document.querySelectorAll('.message:hover, .message:hover *, .message:hover .last-msg').forEach((el) => {
-        if (el instanceof HTMLElement) {
+        if (isStylableElement(el)) {
             el.style.filter = '';
             el.style.opacity = '1';
         }
@@ -25363,7 +25410,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.387';
+export const CURRENT_APP_VERSION = '1.0.388';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -70086,6 +70133,7 @@ if (typeof window !== 'undefined') {
     window.MOBILE_FEED_STEP_COUNT = MOBILE_FEED_STEP_COUNT;
     window.MAX_MOBILE_ACTIVE_VIDEOS = MAX_MOBILE_ACTIVE_VIDEOS;
     window.enqueueMobileMediaTask = enqueueMobileMediaTask;
+    window.isRealtimeCameraOrLiveVideo = isRealtimeCameraOrLiveVideo;
     window.pauseOtherFeedVideos = pauseOtherFeedVideos;
     window.releaseMobileLazyVideo = releaseMobileLazyVideo;
     window.hydrateMobileLazyVideo = hydrateMobileLazyVideo;
@@ -70205,6 +70253,8 @@ let liveChallengerStream = null;
 let liveCameraEnabled = true;
 let liveMicEnabled = true;
 let liveFacingMode = 'user';
+let liveCameraPreviewInFlightPromise = null;
+let liveCameraPreviewRequestToken = 0;
 let selectedLiveCoverDataUrl = '';
 let liveMediaRecorder = null;
 let liveRecordedChunks = [];
@@ -70440,6 +70490,25 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
 
     if (videoEl) {
         try {
+            // Desembrulha defensivamente caso algum player customizado tenha envolvido o vídeo
+            const parentWrapper = videoEl.parentElement;
+            if (parentWrapper && parentWrapper.classList?.contains('vortex-video-player') && parentWrapper.parentNode) {
+                try {
+                    if (typeof parentWrapper.parentNode.insertBefore === 'function') {
+                        parentWrapper.parentNode.insertBefore(videoEl, parentWrapper);
+                    }
+                    if (typeof parentWrapper.remove === 'function') {
+                        parentWrapper.remove();
+                    } else if (typeof parentWrapper.parentNode.removeChild === 'function') {
+                        parentWrapper.parentNode.removeChild(parentWrapper);
+                    }
+                } catch (_) {}
+            }
+
+            videoEl.controls = false;
+            videoEl.removeAttribute?.('controls');
+            videoEl.setAttribute?.('data-live-stream', 'true');
+            if (videoEl.dataset) videoEl.dataset.liveStream = 'true';
             videoEl.playsInline = true;
             videoEl.setAttribute?.('playsinline', '');
             videoEl.setAttribute?.('webkit-playsinline', '');
@@ -70448,10 +70517,12 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
             videoEl.disablePictureInPicture = true;
             if (!isRemote) {
                 videoEl.setAttribute?.('muted', '');
+                videoEl.defaultMuted = true;
                 videoEl.muted = true;
                 videoEl.classList?.remove('is-remote-viewer');
                 videoEl.classList?.toggle('rear-camera', liveFacingMode === 'environment');
             } else {
+                videoEl.defaultMuted = false;
                 videoEl.removeAttribute?.('muted');
                 videoEl.muted = Boolean(liveViewerAudioMuted);
                 videoEl.volume = 1;
@@ -70461,7 +70532,9 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
             videoEl.style.display = hasActiveVideo ? 'block' : 'none';
             videoEl.classList?.toggle('is-active-preview', Boolean(hasActiveVideo && !isRemote));
             if (stream && hasActiveVideo) {
-                videoEl.srcObject = stream;
+                if (videoEl.srcObject !== stream) {
+                    videoEl.srcObject = stream;
+                }
                 const attemptPlay = () => {
                     try {
                         if (typeof videoEl.play === 'function') {
@@ -70470,7 +70543,14 @@ function applyLocalLiveVideoElementBinding(stream, { isRemote = false } = {}) {
                     } catch (_) {}
                 };
                 videoEl.onloadedmetadata = attemptPlay;
+                videoEl.onloadeddata = attemptPlay;
                 videoEl.oncanplay = attemptPlay;
+                try {
+                    const activeTrack = stream.getVideoTracks?.().find(t => t && t.enabled !== false && t.readyState !== 'ended');
+                    if (activeTrack && 'onunmute' in activeTrack) {
+                        activeTrack.onunmute = attemptPlay;
+                    }
+                } catch (_) {}
                 attemptPlay();
             } else {
                 videoEl.srcObject = null;
@@ -70521,8 +70601,17 @@ export async function acquireLiveCameraAndMicStream({ facingMode = liveFacingMod
     let acquired = null;
     for (const c of candidates) {
         try {
-            acquired = await navigator.mediaDevices.getUserMedia(c);
-            if (acquired) break;
+            const streamTry = await navigator.mediaDevices.getUserMedia(c);
+            if (!streamTry) continue;
+            if (wantVideo) {
+                const hasLiveVid = Boolean(streamTry.getVideoTracks?.().some(t => t && t.readyState !== 'ended'));
+                if (!hasLiveVid) {
+                    try { streamTry.getTracks?.().forEach(t => t?.stop?.()); } catch (_) {}
+                    continue;
+                }
+            }
+            acquired = streamTry;
+            break;
         } catch (_) {}
     }
 
@@ -70564,6 +70653,10 @@ export async function startLiveCameraPreview({ showFeedbackOnError = false } = {
         return false;
     }
 
+    if (liveCameraPreviewInFlightPromise) {
+        return liveCameraPreviewInFlightPromise;
+    }
+
     const existingVideoTracks = liveMediaStream?.getVideoTracks?.().filter(t => t && t.readyState !== 'ended') || [];
     if (existingVideoTracks.length > 0) {
         existingVideoTracks.forEach(t => { if (t) t.enabled = true; });
@@ -70573,54 +70666,77 @@ export async function startLiveCameraPreview({ showFeedbackOnError = false } = {
         return true;
     }
 
+    const reqToken = ++liveCameraPreviewRequestToken;
     liveCameraEnabled = true;
-    try {
-        const vidStream = await acquireLiveCameraAndMicStream({
-            facingMode: liveFacingMode,
-            wantVideo: true,
-            wantAudio: false,
-            stopExistingVideo: true
-        });
-        const newVideoTrack = vidStream?.getVideoTracks?.()[0];
-        if (newVideoTrack) {
-            newVideoTrack.enabled = true;
-            const existingAudio = liveMediaStream?.getAudioTracks?.().filter(t => t && t.readyState !== 'ended') || [];
-            if (existingAudio.length > 0 && typeof MediaStream === 'function') {
-                liveMediaStream = new MediaStream([newVideoTrack, ...existingAudio]);
-            } else {
-                liveMediaStream = vidStream;
-            }
-            liveHostPeerConnections.forEach((pc) => {
-                const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'video');
-                if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
-                else if (typeof pc?.addTrack === 'function') pc.addTrack(newVideoTrack, liveMediaStream);
-            });
-            if (livePkPeerConnection) {
-                const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'video');
-                if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newVideoTrack).catch(() => {});
-            }
-            liveCameraEnabled = true;
-            applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
-            updateLiveControlButtonsUI();
-            if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
-                activeLiveSession.cameraEnabled = true;
-                updateDoc(doc(db, 'lives', activeLiveSession.id), {
-                    cameraEnabled: true,
-                    hasVideoTrack: true,
-                    mediaUpdatedAt: Date.now()
-                }).catch(() => {});
-            }
-            return true;
-        }
-    } catch (_) {}
 
-    liveCameraEnabled = false;
-    applyLocalLiveVideoElementBinding(null, { isRemote: false });
-    updateLiveControlButtonsUI();
-    if (showFeedbackOnError) {
-        showToast('Câmera indisponível ⚠️', 'Permita o acesso à câmera no navegador para visualizar sua imagem.', 'orange');
-    }
-    return false;
+    liveCameraPreviewInFlightPromise = (async () => {
+        try {
+            const vidStream = await acquireLiveCameraAndMicStream({
+                facingMode: liveFacingMode,
+                wantVideo: true,
+                wantAudio: false,
+                stopExistingVideo: true
+            });
+            const overlayEl = document.getElementById('vortex-live-overlay');
+            const isOverlayClosedWithoutBroadcast = Boolean(
+                overlayEl &&
+                !overlayEl.classList?.contains('active') &&
+                overlayEl.style?.display === 'none' &&
+                !(activeLiveSession && activeLiveSession.status === 'live')
+            );
+            if (reqToken !== liveCameraPreviewRequestToken || isOverlayClosedWithoutBroadcast) {
+                try { vidStream?.getTracks?.().forEach(t => t?.stop?.()); } catch (_) {}
+                return false;
+            }
+
+            const newVideoTrack = vidStream?.getVideoTracks?.()[0];
+            if (newVideoTrack) {
+                newVideoTrack.enabled = true;
+                const existingAudio = liveMediaStream?.getAudioTracks?.().filter(t => t && t.readyState !== 'ended') || [];
+                if (existingAudio.length > 0 && typeof MediaStream === 'function') {
+                    liveMediaStream = new MediaStream([newVideoTrack, ...existingAudio]);
+                } else {
+                    liveMediaStream = vidStream;
+                }
+                liveHostPeerConnections.forEach((pc) => {
+                    const sender = pc?.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                    if (sender && typeof sender.replaceTrack === 'function') sender.replaceTrack(newVideoTrack).catch(() => {});
+                    else if (typeof pc?.addTrack === 'function') pc.addTrack(newVideoTrack, liveMediaStream);
+                });
+                if (livePkPeerConnection) {
+                    const pkSender = livePkPeerConnection.getSenders?.().find(s => s.track && s.track.kind === 'video');
+                    if (pkSender && typeof pkSender.replaceTrack === 'function') pkSender.replaceTrack(newVideoTrack).catch(() => {});
+                }
+                liveCameraEnabled = true;
+                applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
+                updateLiveControlButtonsUI();
+                if (activeLiveSession?.id && activeLiveSession.hostUid === currentUser?.uid && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+                    activeLiveSession.cameraEnabled = true;
+                    updateDoc(doc(db, 'lives', activeLiveSession.id), {
+                        cameraEnabled: true,
+                        hasVideoTrack: true,
+                        mediaUpdatedAt: Date.now()
+                    }).catch(() => {});
+                }
+                return true;
+            }
+        } catch (_) {}
+
+        if (reqToken !== liveCameraPreviewRequestToken) {
+            return false;
+        }
+        liveCameraEnabled = false;
+        applyLocalLiveVideoElementBinding(null, { isRemote: false });
+        updateLiveControlButtonsUI();
+        if (showFeedbackOnError) {
+            showToast('Câmera indisponível ⚠️', 'Permita o acesso à câmera no navegador para visualizar sua imagem.', 'orange');
+        }
+        return false;
+    })().finally(() => {
+        liveCameraPreviewInFlightPromise = null;
+    });
+
+    return liveCameraPreviewInFlightPromise;
 }
 
 export function startLiveLocalRecording() {
@@ -72324,7 +72440,7 @@ export function syncPromotedLiveCardInFeed(lives = cachedActiveLives, options = 
             </div>
             <h4 class="feed-promoted-live-title">${liveTitle}</h4>
             <div id="feed-promoted-live-stage" class="feed-promoted-live-stage" role="button" tabindex="0" data-open-promoted-live="${esc(promoted.id)}" aria-label="Assistir live ao vivo ${liveTitle}">
-                <video id="feed-promoted-live-video" class="feed-promoted-live-video" autoplay playsinline webkit-playsinline muted controlsList="nodownload noplaybackrate" disablePictureInPicture></video>
+                <video id="feed-promoted-live-video" data-live-stream="true" class="feed-promoted-live-video" autoplay playsinline webkit-playsinline muted controlsList="nodownload noplaybackrate" disablePictureInPicture></video>
                 <div class="feed-promoted-live-center-overlay">
                     <span class="feed-promoted-live-wifi-icon" aria-hidden="true">🛜</span>
                     <span class="feed-promoted-live-now-label">AO VIVO AGORA</span>
@@ -72568,6 +72684,7 @@ export async function startVortexLive(options = {}) {
 }
 
 export async function stopVortexLive() {
+    liveCameraPreviewRequestToken++;
     stopLivePkTimer();
     stopLiveReachPromotionRotation();
     stopLiveLocalRecording();
@@ -72780,6 +72897,7 @@ export async function toggleLiveCamera() {
             applyLocalLiveVideoElementBinding(liveMediaStream, { isRemote: false });
         }
     } else {
+        liveCameraPreviewRequestToken++;
         if (liveMediaStream && typeof liveMediaStream.getVideoTracks === 'function') {
             liveMediaStream.getVideoTracks().forEach(t => { if (t) t.enabled = false; });
         }
@@ -73837,6 +73955,7 @@ export async function closeVortexLiveScreen({ keepBroadcast = false } = {}) {
             updateLiveControlButtonsUI();
         }
         if (!keepBroadcast) {
+            liveCameraPreviewRequestToken++;
             stopLiveLocalRecording();
             if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
                 try { liveMediaStream.getTracks().forEach(t => t?.stop?.()); } catch (_) {}
