@@ -1451,6 +1451,24 @@ function createRingtonePlayer() {
 }
 
 export const DAILY_CHEST_COIN_SOUND_URL = '/sounds/chest-coins.mp3';
+export const LUCKY_WHEEL_SPIN_SOUND_URL = '/sounds/lucky-wheel-spin.mp3';
+export const CHRISTMAS_WHEEL_SPIN_SOUND_URL = '/sounds/christmas-wheel-spin.mp3';
+export const GAME_LOSS_SOUND_URL = '/sounds/game-loss.mp3';
+export const MINES_BOMB_SOUND_URL = '/sounds/mines-bomb.mp3';
+export const TIGRINHO_SPIN_SOUND_URL = '/sounds/tigrinho-spin.mp3';
+export const TIGRINHO_FORTUNE_CARD_SOUND_URL = '/sounds/tigrinho-fortune-card.mp3';
+let luckyWheelSpinAudioEl = null;
+let luckyWheelSpinAudioCtor = null;
+let christmasWheelSpinAudioEl = null;
+let christmasWheelSpinAudioCtor = null;
+let gameLossAudioEl = null;
+let gameLossAudioCtor = null;
+let minesBombAudioEl = null;
+let minesBombAudioCtor = null;
+let tigrinhoSpinAudioEl = null;
+let tigrinhoSpinAudioCtor = null;
+let tigrinhoFortuneCardAudioEl = null;
+let tigrinhoFortuneCardAudioCtor = null;
 
 // Sons da aplicação híbridos (Arquivos de alta fidelidade locais + fallback Web Audio API)
 function createAudioTonePlayer(type) {
@@ -1463,6 +1481,12 @@ function createAudioTonePlayer(type) {
         reply: '/sounds/message-send.mp3',
         unlock: '/sounds/unlock.mp3',
         chestCoins: '/sounds/chest-coins.mp3',
+        luckyWheelSpin: LUCKY_WHEEL_SPIN_SOUND_URL,
+        christmasWheelSpin: CHRISTMAS_WHEEL_SPIN_SOUND_URL,
+        gameLoss: GAME_LOSS_SOUND_URL,
+        minesBomb: MINES_BOMB_SOUND_URL,
+        tigrinhoSpin: TIGRINHO_SPIN_SOUND_URL,
+        tigrinhoFortuneCard: TIGRINHO_FORTUNE_CARD_SOUND_URL,
         click: ''
     };
 
@@ -25339,7 +25363,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.377';
+export const CURRENT_APP_VERSION = '1.0.384';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -35959,7 +35983,7 @@ function listenToRequests() {
 let currentChatFilter = 'todos';
 let previousChatFilterBeforeLives = 'todos';
 
-export function applyChatFilter(filter = currentChatFilter) {
+export function applyChatFilter(filter = currentChatFilter, options = {}) {
     if (filter === 'lives') {
         if (currentChatFilter !== 'lives') {
             previousChatFilterBeforeLives = currentChatFilter;
@@ -35967,11 +35991,62 @@ export function applyChatFilter(filter = currentChatFilter) {
         openLivesDirectoryScreen();
         return;
     }
+    const gamesContainer = document.getElementById('games-category-container');
+    if (gamesStageHardLock === true && options?.fromBackButton !== true) {
+        currentChatFilter = 'jogos';
+        previousChatFilterBeforeLives = 'jogos';
+        const chatListElLocked = document.getElementById('chat-conversations-list');
+        const emptyStateLocked = document.getElementById('empty-chat-state');
+        const lobbyHubLocked = document.getElementById('games-lobby-hub');
+        const stageViewLocked = document.getElementById('games-stage-view');
+        if (chatListElLocked) chatListElLocked.style.display = 'none';
+        if (emptyStateLocked) emptyStateLocked.style.display = 'none';
+        if (gamesContainer) {
+            gamesContainer.style.display = 'flex';
+            gamesContainer.classList?.add('games-desktop-fullscreen', 'games-dedicated-screen');
+            if (gamesContainer.dataset) {
+                gamesContainer.dataset.stageLocked = 'true';
+                if (gamesStageLockedGameId) gamesContainer.dataset.lockedGame = gamesStageLockedGameId;
+            }
+        }
+        if (typeof document !== 'undefined' && document.body?.classList) {
+            document.body.classList.add('games-fullscreen-desktop-active', 'games-screen-active');
+        }
+        if (lobbyHubLocked) lobbyHubLocked.style.display = 'none';
+        if (stageViewLocked) stageViewLocked.style.display = 'flex';
+
+        let totalUnreadLocked = 0;
+        document.querySelectorAll('.chat-card').forEach(card => {
+            if (card.classList.contains('unread') || card.dataset.unread === 'true') {
+                totalUnreadLocked++;
+            }
+        });
+        const unreadPillLocked = document.querySelector('.filter-pill[data-filter="nao-lidas"]');
+        if (unreadPillLocked) {
+            let counterElLocked = unreadPillLocked.querySelector('.filter-counter');
+            if (!counterElLocked) {
+                counterElLocked = document.createElement('span');
+                counterElLocked.className = 'filter-counter';
+                unreadPillLocked.appendChild(counterElLocked);
+            }
+            if (totalUnreadLocked > 0) {
+                counterElLocked.innerText = totalUnreadLocked > 99 ? '99+' : String(totalUnreadLocked);
+                counterElLocked.style.display = 'inline-block';
+            } else {
+                counterElLocked.style.display = 'none';
+            }
+        }
+        return;
+    }
+    const wasAlreadyInGamesScreen = Boolean(
+        currentChatFilter === 'jogos' &&
+        gamesContainer &&
+        gamesContainer.style.display === 'flex'
+    );
     currentChatFilter = filter;
     previousChatFilterBeforeLives = filter;
     const chatListEl = document.getElementById('chat-conversations-list');
     const cards = document.querySelectorAll('.chat-card');
-    const gamesContainer = document.getElementById('games-category-container');
     const emptyState = document.getElementById('empty-chat-state');
     let visibleCount = 0;
     let totalUnreadCount = 0;
@@ -36003,29 +36078,55 @@ export function applyChatFilter(filter = currentChatFilter) {
 
     if (filter === 'jogos') {
         if (chatListEl) chatListEl.style.display = 'none';
-        if (gamesContainer) gamesContainer.style.display = 'flex';
+        if (gamesContainer) {
+            gamesContainer.style.display = 'flex';
+            gamesContainer.classList?.add('games-desktop-fullscreen', 'games-dedicated-screen');
+        }
+        if (typeof document !== 'undefined' && document.body?.classList) {
+            document.body.classList.add('games-fullscreen-desktop-active', 'games-screen-active');
+        }
         if (emptyState) emptyState.style.display = 'none';
-        if (typeof applyGamesConfig === 'function') {
-            applyGamesConfig();
-        }
-        if (typeof renderGamesCategory === 'function') {
-            renderGamesCategory();
-        }
-        if (typeof updateLuckyWheelUI === 'function') {
-            updateLuckyWheelUI();
-        }
-        if (typeof updateTigrinhoUI === 'function') {
-            updateTigrinhoUI();
-        }
-        if (typeof drawLuckyWheel === 'function') {
-            drawLuckyWheel();
-        }
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-            window.lucide.createIcons();
+        if (!wasAlreadyInGamesScreen) {
+            if (typeof showGamesLobby === 'function') {
+                showGamesLobby();
+            }
+            if (typeof applyGamesConfig === 'function') {
+                applyGamesConfig();
+            }
+            if (typeof renderGamesCategory === 'function') {
+                renderGamesCategory();
+            }
+            if (typeof updateLuckyWheelUI === 'function') {
+                updateLuckyWheelUI();
+            }
+            if (typeof updateChristmasWheelUI === 'function') {
+                updateChristmasWheelUI();
+            }
+            if (typeof updateScratchcardUI === 'function') {
+                updateScratchcardUI();
+            }
+            if (typeof updateTigrinhoUI === 'function') {
+                updateTigrinhoUI();
+            }
+            if (typeof drawLuckyWheel === 'function') {
+                drawLuckyWheel();
+            }
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
         }
     } else {
         if (chatListEl) chatListEl.style.display = '';
-        if (gamesContainer) gamesContainer.style.display = 'none';
+        if (gamesContainer) {
+            gamesContainer.style.display = 'none';
+            gamesContainer.classList?.remove('games-desktop-fullscreen', 'games-dedicated-screen');
+        }
+        if (typeof document !== 'undefined' && document.body?.classList) {
+            document.body.classList.remove('games-fullscreen-desktop-active', 'games-screen-active');
+        }
+        if (typeof stopTigrinhoFallingCardsBg === 'function') stopTigrinhoFallingCardsBg();
+        if (typeof stopTigrinhoFortuneCardSound === 'function') stopTigrinhoFortuneCardSound();
+        if (typeof stopTigrinhoReelSpinSound === 'function') stopTigrinhoReelSpinSound();
         if (emptyState) {
             if (visibleCount === 0 && cards.length > 0) {
                 emptyState.style.display = 'flex';
@@ -48929,6 +49030,7 @@ export const SCRATCHCARD_SYMBOLS = [
 ];
 export let scratchcardSelectedMode = 'free';
 export let scratchcardActiveRound = null;
+let gamesEscListenerAttached = false;
 
 export const TIGRINHO_SYMBOLS = [
     { id: 'tiger', name: 'Tigre Dourado', icon: '🐯', multiplier: 10, weight: 10, isWild: true },
@@ -48938,11 +49040,18 @@ export const TIGRINHO_SYMBOLS = [
     { id: 'orange', name: 'Laranja da Fortuna', icon: '🍊', multiplier: 1.5, weight: 30 },
     { id: 'fireworks', name: 'Fogos de Artifício', icon: '🎆', multiplier: 1.2, weight: 35 }
 ];
+export const TIGRINHO_BLANK_SYMBOL = { id: 'blank', name: 'Vazio', icon: '✦', multiplier: 0, isBlank: true };
+export const TIGRINHO_FORTUNE_CLOSE_CHANCE = 0.45;
+let tigrinhoBigWinAnimFrame = null;
+let tigrinhoBigWinTimer = null;
 
 export let tigrinhoCurrentBet = 0.10;
 export let isTigrinhoSpinning = false;
 export let tigrinhoLastWin = 0;
 export let currentActiveGame = 'tigrinho';
+export let gamesScreenViewMode = 'lobby';
+export let gamesStageHardLock = false;
+export let gamesStageLockedGameId = null;
 export let tigrinhoReelsState = [
     ['🍊', '🐯', '💰'],
     ['💎', '🐯', '🧧'],
@@ -49969,6 +50078,22 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
 
     // Jogos & Roleta da Sorte (v1.0.253)
     window.LUCKY_WHEEL_SLICES = LUCKY_WHEEL_SLICES;
+    window.LUCKY_WHEEL_SPIN_SOUND_URL = LUCKY_WHEEL_SPIN_SOUND_URL;
+    window.CHRISTMAS_WHEEL_SPIN_SOUND_URL = CHRISTMAS_WHEEL_SPIN_SOUND_URL;
+    window.GAME_LOSS_SOUND_URL = GAME_LOSS_SOUND_URL;
+    window.MINES_BOMB_SOUND_URL = MINES_BOMB_SOUND_URL;
+    window.TIGRINHO_SPIN_SOUND_URL = TIGRINHO_SPIN_SOUND_URL;
+    window.TIGRINHO_FORTUNE_CARD_SOUND_URL = TIGRINHO_FORTUNE_CARD_SOUND_URL;
+    window.playLuckyWheelSpinSound = playLuckyWheelSpinSound;
+    window.stopLuckyWheelSpinSound = stopLuckyWheelSpinSound;
+    window.playChristmasWheelSpinSound = playChristmasWheelSpinSound;
+    window.stopChristmasWheelSpinSound = stopChristmasWheelSpinSound;
+    window.playGameLossSound = playGameLossSound;
+    window.playTigrinhoReelSpinSound = playTigrinhoReelSpinSound;
+    window.stopTigrinhoReelSpinSound = stopTigrinhoReelSpinSound;
+    window.playTigrinhoFortuneCardSound = playTigrinhoFortuneCardSound;
+    window.stopTigrinhoFortuneCardSound = stopTigrinhoFortuneCardSound;
+    window.playMinesExplosionSound = playMinesExplosionSound;
     window.drawLuckyWheel = drawLuckyWheel;
     window.getLuckyWheelSpinsLeft = getLuckyWheelSpinsLeft;
     window.renderGamesCategory = renderGamesCategory;
@@ -50005,9 +50130,23 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.buyScratchcardPack = buyScratchcardPack;
     window.updateScratchcardUI = updateScratchcardUI;
     window.initScratchcardControls = initScratchcardControls;
+    window.exitGamesFullscreen = exitGamesFullscreen;
+    window.openGamesScreen = openGamesScreen;
+    window.closeGamesScreen = closeGamesScreen;
+    window.showGamesLobby = showGamesLobby;
+    window.openGameFromLobby = openGameFromLobby;
+    window.isGamesStageLocked = () => Boolean(gamesStageHardLock);
+    window.getGamesStageLockedGameId = () => gamesStageLockedGameId;
     window.initGamesControls = initGamesControls;
     // Tigrinho VIP (v1.0.254)
     window.TIGRINHO_SYMBOLS = TIGRINHO_SYMBOLS;
+    window.TIGRINHO_BLANK_SYMBOL = TIGRINHO_BLANK_SYMBOL;
+    window.TIGRINHO_FORTUNE_CLOSE_CHANCE = TIGRINHO_FORTUNE_CLOSE_CHANCE;
+    window.generateTigrinhoFortuneSequence = generateTigrinhoFortuneSequence;
+    window.startTigrinhoFallingCardsBg = startTigrinhoFallingCardsBg;
+    window.stopTigrinhoFallingCardsBg = stopTigrinhoFallingCardsBg;
+    window.showTigrinhoFloatingWinCounter = showTigrinhoFloatingWinCounter;
+    window.closeTigrinhoFloatingWinCounter = closeTigrinhoFloatingWinCounter;
     window.spinTigrinho = spinTigrinho;
     window.setTigrinhoBet = setTigrinhoBet;
     window.switchActiveGame = switchActiveGame;
@@ -50778,6 +50917,87 @@ export function playCoinRewardSound() {
         }
         playSyntheticCoinRewardFallback();
     } catch (_) {}
+}
+
+export function playLuckyWheelSpinSound() {
+    try {
+        if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return null;
+        }
+        if (!luckyWheelSpinAudioEl || luckyWheelSpinAudioCtor !== window.Audio) {
+            luckyWheelSpinAudioCtor = window.Audio;
+            luckyWheelSpinAudioEl = new window.Audio(LUCKY_WHEEL_SPIN_SOUND_URL);
+            luckyWheelSpinAudioEl.preload = 'auto';
+        }
+        luckyWheelSpinAudioEl.currentTime = 0;
+        luckyWheelSpinAudioEl.volume = 0.95;
+        const p = luckyWheelSpinAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return p || luckyWheelSpinAudioEl;
+    } catch (_) {
+        return null;
+    }
+}
+
+export function stopLuckyWheelSpinSound() {
+    try {
+        if (luckyWheelSpinAudioEl) {
+            if (typeof luckyWheelSpinAudioEl.pause === 'function') luckyWheelSpinAudioEl.pause();
+            luckyWheelSpinAudioEl.currentTime = 0;
+        }
+    } catch (_) {}
+}
+
+export function playChristmasWheelSpinSound() {
+    try {
+        if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return null;
+        }
+        if (!christmasWheelSpinAudioEl || christmasWheelSpinAudioCtor !== window.Audio) {
+            christmasWheelSpinAudioCtor = window.Audio;
+            christmasWheelSpinAudioEl = new window.Audio(CHRISTMAS_WHEEL_SPIN_SOUND_URL);
+            christmasWheelSpinAudioEl.preload = 'auto';
+        }
+        christmasWheelSpinAudioEl.currentTime = 0;
+        christmasWheelSpinAudioEl.volume = 0.95;
+        const p = christmasWheelSpinAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return p || christmasWheelSpinAudioEl;
+    } catch (_) {
+        return null;
+    }
+}
+
+export function stopChristmasWheelSpinSound() {
+    try {
+        if (christmasWheelSpinAudioEl) {
+            if (typeof christmasWheelSpinAudioEl.pause === 'function') christmasWheelSpinAudioEl.pause();
+            christmasWheelSpinAudioEl.currentTime = 0;
+        }
+    } catch (_) {}
+}
+
+export function playGameLossSound() {
+    try {
+        if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return null;
+        }
+        if (!gameLossAudioEl || gameLossAudioCtor !== window.Audio) {
+            gameLossAudioCtor = window.Audio;
+            gameLossAudioEl = new window.Audio(GAME_LOSS_SOUND_URL);
+            gameLossAudioEl.preload = 'auto';
+        }
+        gameLossAudioEl.currentTime = 0;
+        gameLossAudioEl.volume = 0.95;
+        const p = gameLossAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return p || gameLossAudioEl;
+    } catch (_) {
+        return null;
+    }
 }
 
 export function normalizeDailyChestRewardAmount(val) {
@@ -52934,19 +53154,19 @@ export function updateLuckyWheelUI() {
     const spinsLeft = getLuckyWheelSpinsLeft();
     const isSpinning = isLuckyWheelSpinning;
 
-    document.querySelectorAll(".lucky-wheel-balance-display, #lucky-wheel-balance-display, #lucky-wheel-modal-balance-display").forEach(el => {
+    document.querySelectorAll("#lucky-wheel-balance-display, #lucky-wheel-modal-balance-display").forEach(el => {
         el.innerHTML = "Saldo: <strong>" + formatBRLCurrency(balance) + "</strong>";
     });
 
-    document.querySelectorAll(".lucky-wheel-spins-left-text, #lucky-wheel-spins-left-text, #lucky-wheel-modal-spins-left-text").forEach(el => {
+    document.querySelectorAll("#lucky-wheel-spins-left-text, #lucky-wheel-modal-spins-left-text").forEach(el => {
         el.innerHTML = "Giros disponíveis: <strong>" + spinsLeft + "</strong>";
     });
 
-    document.querySelectorAll(".lucky-wheel-spin-btn, #lucky-wheel-spin-btn, #lucky-wheel-modal-spin-btn").forEach(spinMainBtn => {
+    document.querySelectorAll("#lucky-wheel-spin-btn, #lucky-wheel-modal-spin-btn").forEach(spinMainBtn => {
         spinMainBtn.disabled = isSpinning || spinsLeft <= 0;
     });
 
-    document.querySelectorAll(".lucky-wheel-spin-btn-text, #lucky-wheel-spin-btn-text, #lucky-wheel-modal-spin-btn-text").forEach(btnText => {
+    document.querySelectorAll("#lucky-wheel-spin-btn-text, #lucky-wheel-modal-spin-btn-text").forEach(btnText => {
         if (isSpinning) {
             btnText.textContent = "Girando a Roleta... 🎡";
         } else if (spinsLeft <= 0) {
@@ -52956,7 +53176,7 @@ export function updateLuckyWheelUI() {
         }
     });
 
-    document.querySelectorAll(".lucky-wheel-center-btn, #lucky-wheel-center-btn, #lucky-wheel-modal-center-btn").forEach(spinCenterBtn => {
+    document.querySelectorAll("#lucky-wheel-center-btn, #lucky-wheel-modal-center-btn").forEach(spinCenterBtn => {
         spinCenterBtn.disabled = isSpinning || spinsLeft <= 0;
     });
 
@@ -52975,7 +53195,7 @@ export function openLuckyWheelModal() {
         modal.setAttribute("aria-hidden", "false");
     }
     drawLuckyWheel();
-    document.querySelectorAll(".lucky-wheel-result-banner, #lucky-wheel-result-banner, #lucky-wheel-modal-result-banner").forEach(b => b.style.display = "none");
+    document.querySelectorAll("#lucky-wheel-result-banner, #lucky-wheel-modal-result-banner").forEach(b => b.style.display = "none");
     if (window.lucide && typeof window.lucide.createIcons === "function") {
         window.lucide.createIcons();
     }
@@ -52991,7 +53211,7 @@ export function closeLuckyWheelModal() {
 }
 
 export async function spinLuckyWheel() {
-    if (isLuckyWheelSpinning) return;
+    if (isLuckyWheelSpinning || isChristmasWheelSpinning) return;
 
     if (!currentUser || !currentProfile) {
         showToast("Aviso", "Faça login para girar a Roleta da Sorte.", "orange");
@@ -53007,8 +53227,9 @@ export async function spinLuckyWheel() {
 
     isLuckyWheelSpinning = true;
     updateLuckyWheelUI();
+    playLuckyWheelSpinSound();
 
-    document.querySelectorAll(".lucky-wheel-result-banner, #lucky-wheel-result-banner, #lucky-wheel-modal-result-banner").forEach(b => b.style.display = "none");
+    document.querySelectorAll("#lucky-wheel-result-banner, #lucky-wheel-modal-result-banner").forEach(b => b.style.display = "none");
 
     // Seleciona fatia vencedora por peso
     const totalWeight = LUCKY_WHEEL_SLICES.reduce((sum, s) => sum + s.weight, 0);
@@ -53050,7 +53271,8 @@ export async function spinLuckyWheel() {
             if (typeof requestAnimationFrame === "function") {
                 requestAnimationFrame(animateSpin);
             } else {
-                setTimeout(animateSpin, 16);
+                const spinTimer = setTimeout(animateSpin, 16);
+                if (spinTimer && typeof spinTimer.unref === 'function') spinTimer.unref();
             }
         } else {
             luckyWheelCurrentAngle = finalAngle;
@@ -53068,6 +53290,7 @@ export async function spinLuckyWheel() {
 
 export async function handleLuckyWheelWin(prize) {
     isLuckyWheelSpinning = false;
+    stopLuckyWheelSpinSound();
     const today = getTodayDateString();
 
     const hasSpunToday = currentProfile.lastLuckyWheelSpinDate === today;
@@ -53112,10 +53335,11 @@ export async function handleLuckyWheelWin(prize) {
         resTitle = "🍀 Tente Mais Uma Vez!";
         resMsg = "Não foi dessa vez, mas não desanime! Amanhã você tem outro giro garantido!";
         resIcon = "🍀";
+        playGameLossSound();
         showToast("Roleta da Sorte 🎡", "Mais sorte no próximo giro!", "orange");
     }
 
-    document.querySelectorAll(".lucky-wheel-result-banner, #lucky-wheel-result-banner, #lucky-wheel-modal-result-banner").forEach(resultBanner => {
+    document.querySelectorAll("#lucky-wheel-result-banner, #lucky-wheel-modal-result-banner").forEach(resultBanner => {
         const wheelIconEl = resultBanner.querySelector("#wheel-result-icon, #wheel-modal-result-icon, .result-banner-icon");
         const wheelTitleEl = resultBanner.querySelector("#wheel-result-title, #wheel-modal-result-title, h4");
         const wheelMsgEl = resultBanner.querySelector("#wheel-result-msg, #wheel-modal-result-msg, p");
@@ -53295,6 +53519,7 @@ export function updateChristmasWheelUI() {
 
 export async function handleChristmasWheelWin(prize) {
     isChristmasWheelSpinning = false;
+    stopChristmasWheelSpinSound();
     if (!currentProfile) {
         return { ok: false, reason: 'no_profile' };
     }
@@ -53381,6 +53606,7 @@ export async function handleChristmasWheelWin(prize) {
         resIcon = '❄️';
         resTitle = '❄️ 0% — Não ganhou nada!';
         resMsg = 'Caiu na fatia 0% desta vez! Aproveite seus giros extras ou volte amanhã.';
+        playGameLossSound();
         showToast('Roleta de Natal ❄️', 'Caiu em 0% Nada desta vez!', 'orange');
     }
 
@@ -53435,7 +53661,7 @@ export async function handleChristmasWheelWin(prize) {
 }
 
 export async function spinChristmasWheel(options = {}) {
-    if (isChristmasWheelSpinning) return { ok: false, reason: 'already_spinning' };
+    if (isChristmasWheelSpinning || isLuckyWheelSpinning) return { ok: false, reason: 'already_spinning' };
 
     if (!currentUser || !currentProfile) {
         showToast('Aviso', 'Faça login para girar a Roleta de Natal.', 'orange');
@@ -53451,6 +53677,7 @@ export async function spinChristmasWheel(options = {}) {
 
     isChristmasWheelSpinning = true;
     updateChristmasWheelUI();
+    playChristmasWheelSpinSound();
 
     const banner = document.getElementById('christmas-wheel-result-banner');
     if (banner) {
@@ -53518,8 +53745,13 @@ export async function spinChristmasWheel(options = {}) {
 
 export function initChristmasWheelControls() {
     document.getElementById('tab-btn-natal')?.addEventListener('click', () => switchActiveGame('natal'));
-    document.getElementById('christmas-wheel-spin-btn')?.addEventListener('click', () => spinChristmasWheel());
-    document.getElementById('christmas-wheel-center-btn')?.addEventListener('click', () => spinChristmasWheel());
+    ['christmas-wheel-spin-btn', 'christmas-wheel-center-btn'].forEach(btnId => {
+        const btn = document.getElementById(btnId);
+        if (btn && btn.dataset?.wheelListenerBound !== 'true') {
+            if (btn.dataset) btn.dataset.wheelListenerBound = 'true';
+            btn.addEventListener('click', () => spinChristmasWheel());
+        }
+    });
     drawChristmasWheel();
     updateChristmasWheelUI();
 }
@@ -53734,6 +53966,7 @@ export async function finalizeScratchcardRound() {
         if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
         showToast('🎫 Raspadinha Premiada!', `Parabéns! Você achou 3 iguais (${scratchcardActiveRound.winSymbol?.icon || '💰'}) e ganhou +${formatBRLCurrency(wonAmount)}!`, 'green');
     } else {
+        playGameLossSound();
         showToast('🎫 Sem sorte desta vez!', 'Não deu 3 símbolos iguais nesta raspadinha — ganhou R$ 0,00.', 'orange');
     }
 
@@ -53897,7 +54130,154 @@ export function initScratchcardControls() {
     updateScratchcardUI();
 }
 
+export function showGamesLobby(options = {}) {
+    if (gamesStageHardLock === true && options?.fromBackButton !== true) {
+        const lobbyHubLocked = document.getElementById('games-lobby-hub');
+        const stageViewLocked = document.getElementById('games-stage-view');
+        if (lobbyHubLocked) lobbyHubLocked.style.display = 'none';
+        if (stageViewLocked) stageViewLocked.style.display = 'flex';
+        return false;
+    }
+    gamesStageHardLock = false;
+    gamesStageLockedGameId = null;
+    gamesScreenViewMode = 'lobby';
+    const lobbyHub = document.getElementById('games-lobby-hub');
+    const stageView = document.getElementById('games-stage-view');
+    if (lobbyHub) lobbyHub.style.display = 'flex';
+    if (stageView) stageView.style.display = 'none';
+    if (typeof stopTigrinhoFallingCardsBg === 'function') stopTigrinhoFallingCardsBg();
+    if (typeof stopTigrinhoFortuneCardSound === 'function') stopTigrinhoFortuneCardSound();
+    if (typeof stopTigrinhoReelSpinSound === 'function') stopTigrinhoReelSpinSound();
+    const gamesContainer = document.getElementById('games-category-container');
+    if (gamesContainer?.dataset) {
+        gamesContainer.dataset.stageLocked = 'false';
+        delete gamesContainer.dataset.lockedGame;
+    }
+    if (gamesContainer && typeof gamesContainer.scrollTop === 'number' && options?.preserveScroll !== true) {
+        gamesContainer.scrollTop = 0;
+    }
+    return true;
+}
+
+export function openGameFromLobby(gameId) {
+    gamesStageHardLock = true;
+    gamesStageLockedGameId = gameId;
+    gamesScreenViewMode = 'stage';
+    const gamesContainer = document.getElementById('games-category-container');
+    if (gamesContainer?.dataset) {
+        gamesContainer.dataset.stageLocked = 'true';
+        gamesContainer.dataset.lockedGame = gameId;
+    }
+    const lobbyHub = document.getElementById('games-lobby-hub');
+    const stageView = document.getElementById('games-stage-view');
+    if (lobbyHub) lobbyHub.style.display = 'none';
+    if (stageView) stageView.style.display = 'flex';
+    if (typeof switchActiveGame === 'function') {
+        switchActiveGame(gameId);
+    }
+    return true;
+}
+
+export function openGamesScreen(initialGameId = null) {
+    document.querySelectorAll('.filter-pill').forEach(p => {
+        if (p?.classList) {
+            p.classList.toggle('active', p.dataset?.filter === 'jogos' || p.id === 'filter-pill-jogos');
+        }
+    });
+    if (typeof applyChatFilter === 'function') {
+        applyChatFilter('jogos');
+    } else {
+        const gamesContainer = document.getElementById('games-category-container');
+        if (gamesContainer) {
+            gamesContainer.style.display = 'flex';
+            gamesContainer.classList?.add('games-desktop-fullscreen', 'games-dedicated-screen');
+        }
+        if (typeof document !== 'undefined' && document.body?.classList) {
+            document.body.classList.add('games-fullscreen-desktop-active', 'games-screen-active');
+        }
+    }
+    if (initialGameId) {
+        openGameFromLobby(initialGameId);
+    } else if (gamesStageHardLock !== true) {
+        showGamesLobby({ fromBackButton: true });
+    }
+    return true;
+}
+
+export function closeGamesScreen() {
+    exitGamesFullscreen();
+    return true;
+}
+
+export function exitGamesFullscreen() {
+    gamesStageHardLock = false;
+    gamesStageLockedGameId = null;
+    const gamesContainerRef = document.getElementById('games-category-container');
+    if (gamesContainerRef?.dataset) {
+        gamesContainerRef.dataset.stageLocked = 'false';
+        delete gamesContainerRef.dataset.lockedGame;
+    }
+    document.querySelectorAll('.filter-pill').forEach(p => {
+        if (p?.classList) {
+            p.classList.toggle('active', p.dataset?.filter === 'todos' || p.id === 'filter-pill-todos');
+        }
+    });
+    if (typeof applyChatFilter === 'function') {
+        applyChatFilter('todos', { fromBackButton: true });
+    } else {
+        const gamesContainer = document.getElementById('games-category-container');
+        if (gamesContainer) {
+            gamesContainer.style.display = 'none';
+            gamesContainer.classList?.remove('games-desktop-fullscreen', 'games-dedicated-screen');
+        }
+        if (typeof document !== 'undefined' && document.body?.classList) {
+            document.body.classList.remove('games-fullscreen-desktop-active', 'games-screen-active');
+        }
+        if (typeof stopTigrinhoFallingCardsBg === 'function') stopTigrinhoFallingCardsBg();
+        if (typeof stopTigrinhoFortuneCardSound === 'function') stopTigrinhoFortuneCardSound();
+        if (typeof stopTigrinhoReelSpinSound === 'function') stopTigrinhoReelSpinSound();
+    }
+    return true;
+}
+
 export function initGamesControls() {
+    const closeGamesBtn = document.getElementById('close-games-desktop-btn');
+    if (closeGamesBtn && closeGamesBtn.dataset?.closeGamesBound !== 'true') {
+        if (closeGamesBtn.dataset) closeGamesBtn.dataset.closeGamesBound = 'true';
+        closeGamesBtn.addEventListener('click', () => exitGamesFullscreen());
+    }
+    const backLobbyBtn = document.getElementById('games-back-to-lobby-btn');
+    if (backLobbyBtn && backLobbyBtn.dataset?.backLobbyBound !== 'true') {
+        if (backLobbyBtn.dataset) backLobbyBtn.dataset.backLobbyBound = 'true';
+        backLobbyBtn.addEventListener('click', () => showGamesLobby({ fromBackButton: true }));
+    }
+    const openChestBtn = document.getElementById('games-open-chest-btn');
+    if (openChestBtn && openChestBtn.dataset?.openChestBound !== 'true') {
+        if (openChestBtn.dataset) openChestBtn.dataset.openChestBound = 'true';
+        openChestBtn.addEventListener('click', () => {
+            if (typeof openDailyChestModal === 'function') {
+                openDailyChestModal();
+            }
+        });
+    }
+    ['tigrinho', 'diamante', 'roleta', 'natal', 'raspadinha'].forEach(gId => {
+        const lobbyBtn = document.getElementById('lobby-game-card-' + gId);
+        if (lobbyBtn && lobbyBtn.dataset?.lobbyBound !== 'true') {
+            if (lobbyBtn.dataset) lobbyBtn.dataset.lobbyBound = 'true';
+            lobbyBtn.addEventListener('click', () => openGameFromLobby(gId));
+        }
+    });
+    if (!gamesEscListenerAttached && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        gamesEscListenerAttached = true;
+        document.addEventListener('keydown', (e) => {
+            if (e?.key === 'Escape' && (document.body?.classList?.contains('games-fullscreen-desktop-active') || document.body?.classList?.contains('games-screen-active'))) {
+                if (gamesStageHardLock === true) return;
+                const pixModal = document.getElementById('live-pix-checkout-modal');
+                if (pixModal && pixModal.style.display === 'flex') return;
+                exitGamesFullscreen();
+            }
+        });
+    }
     if (typeof loadGamesConfig === 'function') {
         loadGamesConfig();
     }
@@ -53935,12 +54315,18 @@ export function initGamesControls() {
         });
     });
 
-    document.querySelectorAll(".lucky-wheel-spin-btn, #lucky-wheel-spin-btn, #lucky-wheel-modal-spin-btn").forEach(btn => {
-        btn.addEventListener("click", spinLuckyWheel);
+    document.querySelectorAll("#lucky-wheel-spin-btn, #lucky-wheel-modal-spin-btn").forEach(btn => {
+        if (btn && btn.dataset?.wheelListenerBound !== 'true') {
+            if (btn.dataset) btn.dataset.wheelListenerBound = 'true';
+            btn.addEventListener("click", spinLuckyWheel);
+        }
     });
 
-    document.querySelectorAll(".lucky-wheel-center-btn, #lucky-wheel-center-btn, #lucky-wheel-modal-center-btn").forEach(btn => {
-        btn.addEventListener("click", spinLuckyWheel);
+    document.querySelectorAll("#lucky-wheel-center-btn, #lucky-wheel-modal-center-btn").forEach(btn => {
+        if (btn && btn.dataset?.wheelListenerBound !== 'true') {
+            if (btn.dataset) btn.dataset.wheelListenerBound = 'true';
+            btn.addEventListener("click", spinLuckyWheel);
+        }
     });
 
     drawLuckyWheel();
@@ -53953,9 +54339,24 @@ export function initGamesControls() {
 
 export function playTigrinhoReelSpinSound() {
     try {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined') return null;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return null;
+        }
+        if (typeof window.Audio === 'function') {
+            if (!tigrinhoSpinAudioEl || tigrinhoSpinAudioCtor !== window.Audio) {
+                tigrinhoSpinAudioCtor = window.Audio;
+                tigrinhoSpinAudioEl = new window.Audio(TIGRINHO_SPIN_SOUND_URL);
+                tigrinhoSpinAudioEl.preload = 'auto';
+            }
+            tigrinhoSpinAudioEl.currentTime = 0;
+            tigrinhoSpinAudioEl.volume = 0.95;
+            const p = tigrinhoSpinAudioEl.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+            return p || tigrinhoSpinAudioEl;
+        }
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
+        if (!AudioCtx) return null;
         const ctx = window.__vortexAudioCtx || new AudioCtx();
         window.__vortexAudioCtx = ctx;
         if (ctx.state === 'suspended') ctx.resume();
@@ -53972,6 +54373,46 @@ export function playTigrinhoReelSpinSound() {
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.08);
+    } catch (_) {}
+    return null;
+}
+
+export function stopTigrinhoReelSpinSound() {
+    try {
+        if (tigrinhoSpinAudioEl) {
+            if (typeof tigrinhoSpinAudioEl.pause === 'function') tigrinhoSpinAudioEl.pause();
+            tigrinhoSpinAudioEl.currentTime = 0;
+        }
+    } catch (_) {}
+}
+
+export function playTigrinhoFortuneCardSound() {
+    try {
+        if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return null;
+        }
+        if (!tigrinhoFortuneCardAudioEl || tigrinhoFortuneCardAudioCtor !== window.Audio) {
+            tigrinhoFortuneCardAudioCtor = window.Audio;
+            tigrinhoFortuneCardAudioEl = new window.Audio(TIGRINHO_FORTUNE_CARD_SOUND_URL);
+            tigrinhoFortuneCardAudioEl.preload = 'auto';
+        }
+        tigrinhoFortuneCardAudioEl.currentTime = 0;
+        tigrinhoFortuneCardAudioEl.volume = 0.95;
+        const p = tigrinhoFortuneCardAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return p || tigrinhoFortuneCardAudioEl;
+    } catch (_) {
+        return null;
+    }
+}
+
+export function stopTigrinhoFortuneCardSound() {
+    try {
+        if (tigrinhoFortuneCardAudioEl) {
+            if (typeof tigrinhoFortuneCardAudioEl.pause === 'function') tigrinhoFortuneCardAudioEl.pause();
+            tigrinhoFortuneCardAudioEl.currentTime = 0;
+        }
     } catch (_) {}
 }
 
@@ -54013,7 +54454,7 @@ export function setTigrinhoBet(amount) {
 }
 
 
-export function switchActiveGame(gameId) {
+export function switchActiveGame(gameId, options = {}) {
     if (typeof gamesConfig !== 'undefined' && gamesConfig && gamesConfig[gameId] === false) {
         const firstActive = (typeof GAMES_CATALOG !== 'undefined') ? GAMES_CATALOG.find(g => gamesConfig[g.id] !== false) : null;
         if (!firstActive) {
@@ -54024,6 +54465,27 @@ export function switchActiveGame(gameId) {
         gameId = firstActive.id;
     }
     currentActiveGame = gameId;
+    if (options?.keepLobby !== true) {
+        gamesStageHardLock = true;
+        gamesStageLockedGameId = gameId;
+        gamesScreenViewMode = 'stage';
+        const gamesContainerRef = document.getElementById('games-category-container');
+        if (gamesContainerRef?.dataset) {
+            gamesContainerRef.dataset.stageLocked = 'true';
+            gamesContainerRef.dataset.lockedGame = gameId;
+        }
+        const lobbyHub = document.getElementById('games-lobby-hub');
+        const stageView = document.getElementById('games-stage-view');
+        if (lobbyHub) lobbyHub.style.display = 'none';
+        if (stageView) stageView.style.display = 'flex';
+    }
+    const stageNameEl = document.getElementById('games-stage-current-name');
+    if (stageNameEl && typeof GAMES_CATALOG !== 'undefined') {
+        const meta = GAMES_CATALOG.find(g => g.id === gameId);
+        if (meta) {
+            stageNameEl.textContent = meta.shortName || (meta.icon + ' ' + meta.name);
+        }
+    }
     const cardTigrinho = document.getElementById('game-card-tigrinho');
     const cardRoleta = document.getElementById('game-card-lucky-wheel');
     const cardDiamante = document.getElementById('game-card-diamante');
@@ -54052,6 +54514,14 @@ export function switchActiveGame(gameId) {
     if (cardDiamante) cardDiamante.style.display = (gameId === 'diamante' && isDiamanteActive) ? 'flex' : 'none';
     if (cardNatal) cardNatal.style.display = (gameId === 'natal' && isNatalActive) ? 'flex' : 'none';
     if (cardRaspadinha) cardRaspadinha.style.display = (gameId === 'raspadinha' && isRaspadinhaActive) ? 'flex' : 'none';
+    if (gameId !== 'tigrinho') {
+        stopTigrinhoFallingCardsBg();
+    }
+
+    const gamesContainer = document.getElementById('games-category-container');
+    if (gamesContainer && typeof gamesContainer.scrollTop === 'number' && options?.preserveScroll !== true) {
+        gamesContainer.scrollTop = 0;
+    }
 
     if (gameId === 'roleta' && isRoletaActive) {
         const canvas = document.getElementById('lucky-wheel-canvas');
@@ -54152,6 +54622,7 @@ export function evaluateTigrinhoPaylines(grid) {
 
     for (const line of lines) {
         const syms = line.coords.map(([c, r]) => grid[c][r]);
+        if (syms.some(s => !s || s.isBlank)) continue;
         // Verifica se os 3 símbolos combinam (considerando 🐯 Tigre como Wild)
         const isAllTigers = syms.every(s => s.id === 'tiger');
         if (isAllTigers) {
@@ -54174,15 +54645,15 @@ export function evaluateTigrinhoPaylines(grid) {
         }
     }
 
-    // Bônus de Tela Cheia (9 símbolos iguais ou Wilds): +10x
+    // Bônus de Tela Cheia (9 símbolos iguais ou Wilds sem vazios): +10x
     const flatCells = [];
     for (let c = 0; c < 3; c++) {
         for (let r = 0; r < 3; r++) {
             flatCells.push(grid[c][r]);
         }
     }
-    const nonWildAll = flatCells.find(s => !s.isWild);
-    const isFullGrid = flatCells.every(s => s.isWild || (nonWildAll && s.id === nonWildAll.id));
+    const nonWildAll = flatCells.find(s => s && !s.isWild && !s.isBlank);
+    const isFullGrid = flatCells.length === 9 && flatCells.every(s => s && !s.isBlank && (s.isWild || (nonWildAll && s.id === nonWildAll.id)));
     if (isFullGrid && winningLines.length > 0) {
         totalMultiplier += 10;
     }
@@ -54190,7 +54661,235 @@ export function evaluateTigrinhoPaylines(grid) {
     return { totalMultiplier, winningLines, winningCellsSet, isFullGrid };
 }
 
-export async function spinTigrinho() {
+export function generateTigrinhoFortuneSequence({ chosenSymbol = null, shouldClose = null } = {}) {
+    const basePool = TIGRINHO_SYMBOLS.filter(s => !s.isWild);
+    const targetSym = chosenSymbol || basePool[Math.floor(Math.random() * basePool.length)] || TIGRINHO_SYMBOLS[1];
+    const tigerSym = TIGRINHO_SYMBOLS.find(s => s.isWild) || TIGRINHO_SYMBOLS[0];
+    const willClose = (typeof shouldClose === 'boolean') ? shouldClose : (Math.random() < TIGRINHO_FORTUNE_CLOSE_CHANCE);
+
+    const coords = [];
+    for (let c = 0; c < 3; c++) {
+        for (let r = 0; r < 3; r++) {
+            coords.push([c, r]);
+        }
+    }
+    // Embaralha posições para travamento progressivo natural
+    for (let i = coords.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [coords[i], coords[j]] = [coords[j], coords[i]];
+    }
+
+    const grid = [
+        [TIGRINHO_BLANK_SYMBOL, TIGRINHO_BLANK_SYMBOL, TIGRINHO_BLANK_SYMBOL],
+        [TIGRINHO_BLANK_SYMBOL, TIGRINHO_BLANK_SYMBOL, TIGRINHO_BLANK_SYMBOL],
+        [TIGRINHO_BLANK_SYMBOL, TIGRINHO_BLANK_SYMBOL, TIGRINHO_BLANK_SYMBOL]
+    ];
+
+    const cloneGrid = (src) => src.map(col => col.slice());
+    const pickLockedSym = () => (Math.random() < 0.25 ? tigerSym : targetSym);
+    const steps = [];
+
+    if (willClose) {
+        const stepBatches = [
+            coords.slice(0, 3),
+            coords.slice(3, 6),
+            coords.slice(6, 8),
+            coords.slice(8, 9)
+        ];
+        let lockedTotal = 0;
+        for (const batch of stepBatches) {
+            const newlyLocked = [];
+            for (const [c, r] of batch) {
+                grid[c][r] = pickLockedSym();
+                newlyLocked.push(`${c}-${r}`);
+                lockedTotal++;
+            }
+            steps.push({
+                grid: cloneGrid(grid),
+                newlyLocked,
+                lockedCount: lockedTotal,
+                closed: lockedTotal === 9
+            });
+        }
+        return {
+            chosenSymbol: targetSym,
+            shouldClose: true,
+            closed: true,
+            steps,
+            finalGrid: cloneGrid(grid)
+        };
+    }
+
+    // Não fecha a carta (trava entre 3 e 6 posições e gira vazio no final)
+    const maxLocks = 4 + Math.floor(Math.random() * 2); // 4 ou 5 travamentos
+    const splitAt = 2;
+    const batches = [
+        coords.slice(0, splitAt),
+        coords.slice(splitAt, maxLocks),
+        []
+    ];
+    let lockedTotal = 0;
+    for (const batch of batches) {
+        const newlyLocked = [];
+        for (const [c, r] of batch) {
+            grid[c][r] = pickLockedSym();
+            newlyLocked.push(`${c}-${r}`);
+            lockedTotal++;
+        }
+        steps.push({
+            grid: cloneGrid(grid),
+            newlyLocked,
+            lockedCount: lockedTotal,
+            closed: false
+        });
+    }
+
+    return {
+        chosenSymbol: targetSym,
+        shouldClose: false,
+        closed: false,
+        steps,
+        finalGrid: cloneGrid(grid)
+    };
+}
+
+export function startTigrinhoFallingCardsBg(chosenSymbolIcon = '🧧') {
+    if (typeof document === 'undefined') return { active: false, symbol: chosenSymbolIcon };
+    const icon = chosenSymbolIcon || '🧧';
+    const bgRain = document.getElementById('tigrinho-fortune-bg-rain');
+    const reelBackdrop = document.getElementById('tigrinho-reel-cards-backdrop');
+    const gameCard = document.getElementById('game-card-tigrinho');
+
+    if (bgRain) {
+        bgRain.querySelectorAll('.fc-symbol').forEach((el, idx) => {
+            if (idx % 3 === 0) {
+                el.textContent = icon;
+            } else if (idx % 3 === 1) {
+                el.textContent = '🐯';
+            } else {
+                el.textContent = '🧧';
+            }
+        });
+        bgRain.classList?.add('is-active');
+    }
+
+    if (reelBackdrop) {
+        reelBackdrop.querySelectorAll('.reel-bg-card').forEach((el, idx) => {
+            if (idx % 3 === 0) {
+                el.textContent = icon;
+            } else if (idx % 3 === 1) {
+                el.textContent = '🧧';
+            } else {
+                el.textContent = '🐯';
+            }
+        });
+        reelBackdrop.classList?.add('is-active');
+    }
+
+    gameCard?.classList?.add('fortune-bg-cards-active');
+    return { active: Boolean(bgRain || reelBackdrop), symbol: icon };
+}
+
+export function stopTigrinhoFallingCardsBg() {
+    if (typeof document === 'undefined') return false;
+    const bgRain = document.getElementById('tigrinho-fortune-bg-rain');
+    const reelBackdrop = document.getElementById('tigrinho-reel-cards-backdrop');
+    const gameCard = document.getElementById('game-card-tigrinho');
+    bgRain?.classList?.remove('is-active');
+    reelBackdrop?.classList?.remove('is-active');
+    gameCard?.classList?.remove('fortune-bg-cards-active');
+    return true;
+}
+
+export function closeTigrinhoFloatingWinCounter() {
+    if (tigrinhoBigWinAnimFrame && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(tigrinhoBigWinAnimFrame); } catch (_) {}
+    }
+    tigrinhoBigWinAnimFrame = null;
+    if (tigrinhoBigWinTimer) {
+        clearTimeout(tigrinhoBigWinTimer);
+        tigrinhoBigWinTimer = null;
+    }
+    const overlay = document.getElementById('tigrinho-bigwin-overlay');
+    if (overlay) {
+        overlay.style.display = 'none';
+    }
+    return true;
+}
+
+export function showTigrinhoFloatingWinCounter(targetAmount, totalMultiplier = 10, isClosedCard = true, options = {}) {
+    const amount = Math.max(0, Math.round((Number(targetAmount) || 0) * 100) / 100);
+    if (tigrinhoBigWinAnimFrame && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(tigrinhoBigWinAnimFrame); } catch (_) {}
+    }
+    tigrinhoBigWinAnimFrame = null;
+    if (tigrinhoBigWinTimer) {
+        clearTimeout(tigrinhoBigWinTimer);
+        tigrinhoBigWinTimer = null;
+    }
+
+    const overlay = document.getElementById('tigrinho-bigwin-overlay');
+    const tierEl = document.getElementById('tigrinho-bigwin-tier');
+    const counterEl = document.getElementById('tigrinho-bigwin-counter-val');
+    const multEl = document.getElementById('tigrinho-bigwin-mult-text');
+    if (!overlay) return { shown: false };
+
+    const finalTierLabel = isClosedCard ? '👑 SUPER MEGA GANHO • CARTA FECHADA!' : '🔥 GRANDE GANHO!';
+    if (multEl) {
+        multEl.textContent = isClosedCard
+            ? `CARTA FECHADA 9/9 • BÔNUS ×10 (${totalMultiplier}x)!`
+            : `MULTIPLICADOR TOTAL • ${totalMultiplier}x!`;
+    }
+
+    overlay.style.display = 'flex';
+
+    const applyFinalDisplay = () => {
+        if (counterEl) counterEl.textContent = formatBRLCurrency(amount);
+        if (tierEl) {
+            tierEl.textContent = finalTierLabel;
+            tierEl.classList?.remove('tier-big', 'tier-mega');
+            tierEl.classList?.add(isClosedCard ? 'tier-super' : 'tier-mega');
+        }
+    };
+
+    if (options.instant === true || typeof requestAnimationFrame !== 'function') {
+        applyFinalDisplay();
+        return { shown: true, targetAmount: amount, totalMultiplier, isClosedCard };
+    }
+
+    const duration = 2600;
+    const startTs = Date.now();
+    const tick = () => {
+        if (overlay.style.display !== 'flex') return;
+        const elapsed = Date.now() - startTs;
+        const progress = Math.min(1, elapsed / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const currentVal = Math.round((amount * eased) * 100) / 100;
+        if (counterEl) counterEl.textContent = formatBRLCurrency(currentVal);
+        if (tierEl) {
+            tierEl.classList?.remove('tier-big', 'tier-mega', 'tier-super');
+            if (progress < 0.35) {
+                tierEl.textContent = '🌟 GRANDE GANHO!';
+                tierEl.classList?.add('tier-big');
+            } else if (progress < 0.78) {
+                tierEl.textContent = '🔥 MEGA GANHO!';
+                tierEl.classList?.add('tier-mega');
+            } else {
+                tierEl.textContent = finalTierLabel;
+                tierEl.classList?.add(isClosedCard ? 'tier-super' : 'tier-mega');
+            }
+        }
+        if (progress < 1) {
+            tigrinhoBigWinAnimFrame = requestAnimationFrame(tick);
+        } else {
+            applyFinalDisplay();
+        }
+    };
+    tigrinhoBigWinAnimFrame = requestAnimationFrame(tick);
+    return { shown: true, targetAmount: amount, totalMultiplier, isClosedCard };
+}
+
+export async function spinTigrinho(options = {}) {
     if (isTigrinhoSpinning) return;
 
     if (!currentUser || !currentProfile) {
@@ -54215,40 +54914,164 @@ export async function spinTigrinho() {
     updateTigrinhoUI();
     updateDailyChestUI();
 
-    // Limpa banners de vitória anteriores e destaques
+    // Limpa banners e classes da animação anterior
     const winBanner = document.getElementById('tigrinho-win-banner');
     if (winBanner) winBanner.style.display = 'none';
     const fortuneBanner = document.getElementById('tigrinho-fortune-banner');
     if (fortuneBanner) fortuneBanner.style.display = 'none';
-    document.querySelectorAll('.slot-cell').forEach(cell => cell.classList.remove('winning-cell'));
+    const fortuneTextEl = document.getElementById('tigrinho-fortune-text');
+    const cardOverlay = document.getElementById('tigrinho-fortune-card-overlay');
+    if (cardOverlay) cardOverlay.style.display = 'none';
+    const x10Burst = document.getElementById('tigrinho-x10-burst');
+    if (x10Burst) x10Burst.style.display = 'none';
+    closeTigrinhoFloatingWinCounter();
+
+    const mascotAvatar = document.getElementById('tigrinho-mascot-avatar');
+    const machineFrame = document.querySelector('#game-card-tigrinho .tigrinho-machine-frame');
+    mascotAvatar?.classList?.remove('is-casting-card');
+    machineFrame?.classList?.remove('fortune-mode-active');
+    stopTigrinhoFallingCardsBg();
+
+    document.querySelectorAll('.slot-cell').forEach(cell => {
+        cell.classList.remove('winning-cell', 'fortune-locked', 'fortune-just-locked', 'fortune-blank', 'fortune-respinning');
+    });
 
     // Chance da Carta da Fortuna do Tigrinho (~12.5% das rodadas)
-    const isFortuneTriggered = Math.random() < 0.125;
+    const isFortuneTriggered = (typeof options?.forceFortune === 'boolean') ? options.forceFortune : (Math.random() < 0.125);
     if (isFortuneTriggered) {
+        stopTigrinhoReelSpinSound();
+        playTigrinhoFortuneCardSound();
+        const shouldCloseOpt = (typeof options?.forceFortuneClose === 'boolean') ? options.forceFortuneClose : null;
+        const seq = generateTigrinhoFortuneSequence({ shouldClose: shouldCloseOpt });
+
+        const cardSymEl = document.getElementById('tigrinho-fortune-card-symbol');
+        const cardLblEl = document.getElementById('tigrinho-fortune-card-label');
+        const respinBadgeEl = document.getElementById('tigrinho-fortune-respin-badge');
+        if (cardSymEl) cardSymEl.textContent = seq.chosenSymbol.icon;
+        if (cardLblEl) cardLblEl.textContent = `CARTA: ${seq.chosenSymbol.name}`;
+        if (respinBadgeEl) respinBadgeEl.textContent = 'RESPIN DA SORTE • TALVEZ FECHE 9/9!';
+        if (fortuneTextEl) fortuneTextEl.textContent = `🐯 TIGRINHO SOLTOU A CARTA (${seq.chosenSymbol.icon})!`;
         if (fortuneBanner) fortuneBanner.style.display = 'flex';
-        playTigrinhoWinFanfare(false);
-        const mascotAvatar = document.getElementById('tigrinho-mascot-avatar');
-        if (mascotAvatar) {
-            mascotAvatar.style.transform = 'scale(1.2) rotate(10deg)';
-            setTimeout(() => { mascotAvatar.style.transform = ''; }, 1200);
+        mascotAvatar?.classList?.add('is-casting-card');
+        machineFrame?.classList?.add('fortune-mode-active');
+        startTigrinhoFallingCardsBg(seq.chosenSymbol.icon);
+
+        const renderFortuneStep = (step) => {
+            const newlySet = new Set(step.newlyLocked || []);
+            for (let c = 0; c < 3; c++) {
+                const strip = document.getElementById('reel-strip-' + c);
+                const cells = strip?.querySelectorAll('.slot-cell');
+                if (!cells || cells.length < 3) continue;
+                for (let r = 0; r < 3; r++) {
+                    const sym = step.grid[c][r];
+                    const cellEl = cells[r];
+                    const iconEl = cellEl.querySelector('.slot-icon');
+                    if (iconEl) iconEl.textContent = sym.icon;
+                    cellEl.classList.remove('fortune-locked', 'fortune-just-locked', 'fortune-blank', 'fortune-respinning');
+                    if (sym.isBlank) {
+                        cellEl.classList.add('fortune-blank');
+                    } else {
+                        cellEl.classList.add('fortune-locked');
+                        if (newlySet.has(`${c}-${r}`)) {
+                            cellEl.classList.add('fortune-just-locked');
+                        }
+                    }
+                }
+            }
+            if (fortuneTextEl) {
+                fortuneTextEl.textContent = step.closed
+                    ? `💥 CARTA FECHADA 9/9 (${seq.chosenSymbol.icon})! BÔNUS ×10 ATIVADO!`
+                    : `🐯 CARTA DA FORTUNA • ${step.lockedCount}/9 TRAVADOS (${seq.chosenSymbol.icon})`;
+            }
+        };
+
+        if (options.instant === true) {
+            const lastStep = seq.steps[seq.steps.length - 1];
+            renderFortuneStep(lastStep);
+            if (seq.closed && x10Burst) x10Burst.style.display = 'flex';
+            mascotAvatar?.classList?.remove('is-casting-card');
+            machineFrame?.classList?.remove('fortune-mode-active');
+            stopTigrinhoFallingCardsBg();
+            const evaluation = evaluateTigrinhoPaylines(seq.finalGrid);
+            evaluation._instantCounter = true;
+            evaluation._fortuneClosed = seq.closed;
+            handleTigrinhoWin(evaluation, true);
+            return {
+                ok: true,
+                isFortuneTriggered: true,
+                closed: seq.closed,
+                chosenSymbol: seq.chosenSymbol,
+                evaluation
+            };
         }
+
+        if (cardOverlay) cardOverlay.style.display = 'flex';
+        const introTimer = setTimeout(() => {
+            if (!isTigrinhoSpinning) return;
+            if (cardOverlay) cardOverlay.style.display = 'none';
+
+            let stepIdx = 0;
+            const runNextFortuneStep = () => {
+                if (!isTigrinhoSpinning) return;
+                // Efeito de respin apenas nas células que ainda não travaram
+                document.querySelectorAll('#game-card-tigrinho .slot-cell:not(.fortune-locked)').forEach(c => {
+                    c.classList.add('fortune-respinning');
+                });
+                const revealTimer = setTimeout(() => {
+                    if (!isTigrinhoSpinning) return;
+                    const step = seq.steps[stepIdx];
+                    renderFortuneStep(step);
+                    stepIdx++;
+                    if (stepIdx < seq.steps.length) {
+                        const nextTimer = setTimeout(runNextFortuneStep, 650);
+                        nextTimer?.unref?.();
+                    } else {
+                        const finishDelay = seq.closed ? 750 : 450;
+                        if (seq.closed && x10Burst) {
+                            x10Burst.style.display = 'flex';
+                        } else {
+                            stopTigrinhoFortuneCardSound();
+                            stopTigrinhoFallingCardsBg();
+                            machineFrame?.classList?.remove('fortune-mode-active');
+                            if (fortuneTextEl) {
+                                fortuneTextEl.textContent = '🐯 QUASE FECHOU! Não completou os 9 espaços desta vez.';
+                            }
+                        }
+                        const endTimer = setTimeout(() => {
+                            if (!isTigrinhoSpinning) return;
+                            if (x10Burst) x10Burst.style.display = 'none';
+                            mascotAvatar?.classList?.remove('is-casting-card');
+                            machineFrame?.classList?.remove('fortune-mode-active');
+                            stopTigrinhoFallingCardsBg();
+                            const evaluation = evaluateTigrinhoPaylines(seq.finalGrid);
+                            evaluation._fortuneClosed = seq.closed;
+                            handleTigrinhoWin(evaluation, true);
+                        }, finishDelay);
+                        endTimer?.unref?.();
+                    }
+                }, 420);
+                revealTimer?.unref?.();
+            };
+            runNextFortuneStep();
+        }, 850);
+        introTimer?.unref?.();
+        return {
+            ok: true,
+            isFortuneTriggered: true,
+            closed: seq.closed,
+            chosenSymbol: seq.chosenSymbol
+        };
     }
 
-    // Determina o resultado final dos 3x3 símbolos
+    stopTigrinhoFortuneCardSound();
+    playTigrinhoReelSpinSound();
+
+    // Determina o resultado final dos 3x3 símbolos (giro normal)
     const finalGrid = [
-        [getRandomTigrinhoSymbol(isFortuneTriggered), getRandomTigrinhoSymbol(isFortuneTriggered), getRandomTigrinhoSymbol(isFortuneTriggered)],
-        [getRandomTigrinhoSymbol(isFortuneTriggered), getRandomTigrinhoSymbol(isFortuneTriggered), getRandomTigrinhoSymbol(isFortuneTriggered)],
-        [getRandomTigrinhoSymbol(isFortuneTriggered), getRandomTigrinhoSymbol(isFortuneTriggered), getRandomTigrinhoSymbol(isFortuneTriggered)]
+        [getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false)],
+        [getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false)],
+        [getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false)]
     ];
-
-    // Se o modo da Carta da Fortuna ativou, garante pelo menos 1 linha vencedora com Tigres
-    if (isFortuneTriggered) {
-        const tigerSym = TIGRINHO_SYMBOLS.find(s => s.id === 'tiger') || TIGRINHO_SYMBOLS[0];
-        const luckyPick = getRandomTigrinhoSymbol();
-        finalGrid[0][1] = tigerSym;
-        finalGrid[1][1] = luckyPick;
-        finalGrid[2][1] = luckyPick;
-    }
 
     // Inicia rotação animada dos rolos
     const reelStrips = [
@@ -54258,11 +55081,8 @@ export async function spinTigrinho() {
     ];
     reelStrips.forEach(strip => strip?.classList.add('spinning'));
 
-    // Loop de som e embaralhamento visual temporário
-    let spinTicks = 0;
+    // Loop de embaralhamento visual temporário dos rolos
     const spinInterval = setInterval(() => {
-        spinTicks++;
-        if (spinTicks % 3 === 0) playTigrinhoReelSpinSound();
         for (let c = 0; c < 3; c++) {
             const strip = reelStrips[c];
             if (strip && strip.classList.contains('spinning')) {
@@ -54274,10 +55094,11 @@ export async function spinTigrinho() {
             }
         }
     }, 60);
+    spinInterval?.unref?.();
 
     // Parada sequencial dos rolos
     // Rolo 1 para em 700ms
-    setTimeout(() => {
+    const reel1Timer = setTimeout(() => {
         if (reelStrips[0]) {
             reelStrips[0].classList.remove('spinning');
             const cells = reelStrips[0].querySelectorAll('.slot-cell .slot-icon');
@@ -54287,11 +55108,11 @@ export async function spinTigrinho() {
                 cells[2].textContent = finalGrid[0][2].icon;
             }
         }
-        playTigrinhoReelSpinSound();
     }, 700);
+    reel1Timer?.unref?.();
 
     // Rolo 2 para em 1200ms
-    setTimeout(() => {
+    const reel2Timer = setTimeout(() => {
         if (reelStrips[1]) {
             reelStrips[1].classList.remove('spinning');
             const cells = reelStrips[1].querySelectorAll('.slot-cell .slot-icon');
@@ -54301,11 +55122,11 @@ export async function spinTigrinho() {
                 cells[2].textContent = finalGrid[1][2].icon;
             }
         }
-        playTigrinhoReelSpinSound();
     }, 1200);
+    reel2Timer?.unref?.();
 
     // Rolo 3 para em 1700ms e avalia prêmios
-    setTimeout(() => {
+    const reel3Timer = setTimeout(() => {
         clearInterval(spinInterval);
         if (reelStrips[2]) {
             reelStrips[2].classList.remove('spinning');
@@ -54316,17 +55137,22 @@ export async function spinTigrinho() {
                 cells[2].textContent = finalGrid[2][2].icon;
             }
         }
-        playTigrinhoReelSpinSound();
 
         // Avaliação do resultado
         const evaluation = evaluateTigrinhoPaylines(finalGrid);
         handleTigrinhoWin(evaluation, isFortuneTriggered);
     }, 1700);
+    reel3Timer?.unref?.();
 }
 
 export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
     isTigrinhoSpinning = false;
+    stopTigrinhoReelSpinSound();
+    stopTigrinhoFallingCardsBg();
     const { totalMultiplier, winningLines, winningCellsSet, isFullGrid } = evaluation;
+    if (isFortuneTriggered && !isFullGrid) {
+        stopTigrinhoFortuneCardSound();
+    }
 
     const winBanner = document.getElementById('tigrinho-win-banner');
     const winTitle = document.getElementById('tigrinho-win-title');
@@ -54374,7 +55200,15 @@ export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
             winBanner.style.display = 'flex';
         }
 
-        playTigrinhoWinFanfare(totalMultiplier >= 10);
+        if (isFullGrid && !isFortuneTriggered) {
+            playTigrinhoFortuneCardSound();
+        }
+        if (isFullGrid) {
+            showTigrinhoFloatingWinCounter(winAmount, totalMultiplier, true, { instant: Boolean(evaluation._instantCounter) });
+        }
+        if (!isFortuneTriggered && !isFullGrid) {
+            playTigrinhoWinFanfare(totalMultiplier >= 10);
+        }
         playCoinRewardSound();
         if (typeof navigator !== 'undefined' && navigator.vibrate) {
             try { navigator.vibrate([100, 50, 150, 50, 250]); } catch (_) {}
@@ -54384,7 +55218,9 @@ export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
         tigrinhoLastWin = 0;
         const statusText = document.getElementById('tigrinho-status-text');
         if (statusText) {
-            statusText.textContent = 'Quase! O Tigrinho está aquecendo... 🔥 Tente de novo!';
+            statusText.textContent = isFortuneTriggered
+                ? '🐯 A Carta da Fortuna quase fechou! Tente de novo!'
+                : 'Quase! O Tigrinho está aquecendo... 🔥 Tente de novo!';
         }
     }
 
@@ -54401,7 +55237,13 @@ export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
 }
 
 export function initTigrinhoControls() {
-    document.getElementById('btn-spin-tigrinho')?.addEventListener('click', spinTigrinho);
+    document.getElementById('btn-spin-tigrinho')?.addEventListener('click', () => spinTigrinho());
+    document.getElementById('tigrinho-bigwin-close-btn')?.addEventListener('click', () => closeTigrinhoFloatingWinCounter());
+    document.getElementById('tigrinho-bigwin-overlay')?.addEventListener('click', (e) => {
+        if (e?.target?.id === 'tigrinho-bigwin-overlay') {
+            closeTigrinhoFloatingWinCounter();
+        }
+    });
 
     document.getElementById('tab-btn-tigrinho')?.addEventListener('click', () => switchActiveGame('tigrinho'));
     document.getElementById('tab-btn-roleta')?.addEventListener('click', () => switchActiveGame('roleta'));
@@ -54466,9 +55308,24 @@ export function playMinesDiamondSound() {
 
 export function playMinesExplosionSound() {
     try {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined') return null;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return null;
+        }
+        if (typeof window.Audio === 'function') {
+            if (!minesBombAudioEl || minesBombAudioCtor !== window.Audio) {
+                minesBombAudioCtor = window.Audio;
+                minesBombAudioEl = new window.Audio(MINES_BOMB_SOUND_URL);
+                minesBombAudioEl.preload = 'auto';
+            }
+            minesBombAudioEl.currentTime = 0;
+            minesBombAudioEl.volume = 0.95;
+            const p = minesBombAudioEl.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+            return p || minesBombAudioEl;
+        }
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
+        if (!AudioCtx) return null;
         const ctx = window.__vortexAudioCtx || new AudioCtx();
         window.__vortexAudioCtx = ctx;
         if (ctx.state === 'suspended') ctx.resume();
@@ -54490,6 +55347,7 @@ export function playMinesExplosionSound() {
         osc.start(now);
         osc.stop(now + 0.45);
     } catch (_) {}
+    return null;
 }
 
 export function playMinesCashoutFanfare() {
@@ -54988,6 +55846,9 @@ export function loadGamesConfig() {
 
 export function applyGamesConfig() {
     const emptyStateEl = document.getElementById('games-empty-state');
+    const lobbyHub = document.getElementById('games-lobby-hub');
+    const stageView = document.getElementById('games-stage-view');
+    const lobbyCountEl = document.getElementById('games-lobby-active-count');
     const subtabsNav = document.getElementById('games-subtabs-nav');
     const gamesGrid = document.getElementById('games-category-grid');
 
@@ -54996,6 +55857,23 @@ export function applyGamesConfig() {
     const isDiamanteActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.diamante !== false : true;
     const isNatalActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.natal !== false : true;
     const isRaspadinhaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.raspadinha !== false : true;
+
+    const lobbyTigrinho = document.getElementById('lobby-game-card-tigrinho');
+    const lobbyRoleta = document.getElementById('lobby-game-card-roleta');
+    const lobbyDiamante = document.getElementById('lobby-game-card-diamante');
+    const lobbyNatal = document.getElementById('lobby-game-card-natal');
+    const lobbyRaspadinha = document.getElementById('lobby-game-card-raspadinha');
+
+    if (lobbyTigrinho) lobbyTigrinho.style.display = isTigrinhoActive ? 'flex' : 'none';
+    if (lobbyRoleta) lobbyRoleta.style.display = isRoletaActive ? 'flex' : 'none';
+    if (lobbyDiamante) lobbyDiamante.style.display = isDiamanteActive ? 'flex' : 'none';
+    if (lobbyNatal) lobbyNatal.style.display = isNatalActive ? 'flex' : 'none';
+    if (lobbyRaspadinha) lobbyRaspadinha.style.display = isRaspadinhaActive ? 'flex' : 'none';
+
+    const activeGamesCount = [isTigrinhoActive, isRoletaActive, isDiamanteActive, isNatalActive, isRaspadinhaActive].filter(Boolean).length;
+    if (lobbyCountEl) {
+        lobbyCountEl.textContent = activeGamesCount === 1 ? '1 jogo disponível' : `${activeGamesCount} jogos disponíveis`;
+    }
 
     const btnTigrinho = document.getElementById('tab-btn-tigrinho');
     const btnRoleta = document.getElementById('tab-btn-roleta');
@@ -55023,7 +55901,11 @@ export function applyGamesConfig() {
     const hasAnyActiveGame = isTigrinhoActive || isRoletaActive || isDiamanteActive || isNatalActive || isRaspadinhaActive;
 
     if (!hasAnyActiveGame) {
+        gamesStageHardLock = false;
+        gamesStageLockedGameId = null;
         if (emptyStateEl) emptyStateEl.style.display = 'flex';
+        if (lobbyHub) lobbyHub.style.display = 'none';
+        if (stageView) stageView.style.display = 'none';
         if (subtabsNav) subtabsNav.style.display = 'none';
         if (gamesGrid) gamesGrid.style.display = 'none';
         currentActiveGame = null;
@@ -55031,6 +55913,29 @@ export function applyGamesConfig() {
         if (emptyStateEl) emptyStateEl.style.display = 'none';
         if (subtabsNav) subtabsNav.style.display = 'flex';
         if (gamesGrid) gamesGrid.style.display = 'flex';
+
+        if (gamesStageHardLock === true) {
+            const lockedId = gamesStageLockedGameId || currentActiveGame;
+            const lockedStillActive = Boolean(
+                lockedId &&
+                ((lockedId === 'tigrinho' && isTigrinhoActive) ||
+                (lockedId === 'roleta' && isRoletaActive) ||
+                (lockedId === 'diamante' && isDiamanteActive) ||
+                (lockedId === 'natal' && isNatalActive) ||
+                (lockedId === 'raspadinha' && isRaspadinhaActive))
+            );
+            if (lockedStillActive) {
+                if (lobbyHub) lobbyHub.style.display = 'none';
+                if (stageView) stageView.style.display = 'flex';
+                return;
+            }
+            gamesStageHardLock = false;
+            gamesStageLockedGameId = null;
+        }
+
+        const keepLobby = gamesScreenViewMode === 'lobby';
+        if (lobbyHub) lobbyHub.style.display = keepLobby ? 'flex' : 'none';
+        if (stageView) stageView.style.display = keepLobby ? 'none' : 'flex';
 
         if (!currentActiveGame || 
             (currentActiveGame === 'tigrinho' && !isTigrinhoActive) || 
@@ -55040,10 +55945,10 @@ export function applyGamesConfig() {
             (currentActiveGame === 'raspadinha' && !isRaspadinhaActive)) {
             const nextGame = isTigrinhoActive ? 'tigrinho' : (isRoletaActive ? 'roleta' : (isNatalActive ? 'natal' : (isRaspadinhaActive ? 'raspadinha' : (isDiamanteActive ? 'diamante' : null))));
             if (nextGame) {
-                switchActiveGame(nextGame);
+                switchActiveGame(nextGame, { keepLobby });
             }
         } else {
-            switchActiveGame(currentActiveGame);
+            switchActiveGame(currentActiveGame, { keepLobby, preserveScroll: true });
         }
     }
 }

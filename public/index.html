@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.377">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.377">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.377">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.377">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.384">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.384">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.384">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.384">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.377" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.377" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.377"></noscript>
+    <link rel="preload" href="style.css?v=1.0.384" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.384" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.384"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.377" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.384" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.377">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.377">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.384">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.384">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.377</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.384</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -679,10 +679,14 @@
                 </div>
             </main>
 
-            <!-- Seção da Categoria de Jogos (v1.0.258) -->
+            <!-- Seção da Categoria de Jogos (v1.0.258 / Tela Própria v1.0.383) -->
             <section id="games-category-container" class="games-category-container" style="display:none;">
                 <div class="games-category-header">
                     <div class="games-category-title-wrap">
+                        <button type="button" id="close-games-desktop-btn" class="games-desktop-close-btn" title="Sair dos Jogos (Voltar às Conversas)" aria-label="Voltar às conversas">
+                            <i data-lucide="arrow-left"></i>
+                            <span>Voltar</span>
+                        </button>
                         <div class="games-category-icon-badge">
                             <i data-lucide="gamepad-2"></i>
                         </div>
@@ -691,34 +695,101 @@
                             <p class="games-category-subtitle">Gire a roleta diária, ganhe moedas e resgate no Baú Pix!</p>
                         </div>
                     </div>
-                    <div class="games-category-balance-badge" id="games-category-balance-badge">
-                        <span class="games-balance-label">Saldo:</span>
-                        <span class="games-balance-value" id="games-user-balance-val">R$ 0,00</span>
+                    <div class="games-header-right">
+                        <button type="button" id="games-open-chest-btn" class="games-open-chest-btn" title="Abrir Baú Diário e Saque Pix" aria-label="Abrir Baú Diário e Saque Pix">
+                            <i data-lucide="gift"></i>
+                            <span>Baú Pix</span>
+                        </button>
+                        <div class="games-category-balance-badge" id="games-category-balance-badge">
+                            <span class="games-balance-label">Saldo:</span>
+                            <span class="games-balance-value" id="games-user-balance-val">R$ 0,00</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Seletor Rápido de Jogos (v1.0.258) -->
-                <div class="games-subtabs-nav" id="games-subtabs-nav">
-                    <button type="button" class="games-subtab-btn active" id="tab-btn-tigrinho" data-game-target="tigrinho">
-                        <span>🐯 Tigrinho VIP</span>
-                        <span class="game-tab-hot-badge">HOT 🔥</span>
-                    </button>
-                    <button type="button" class="games-subtab-btn" id="tab-btn-diamante" data-game-target="diamante">
-                        <span>💎 Caça Diamantes</span>
-                        <span class="game-tab-mines-badge">NOVO ✨</span>
-                    </button>
-                    <button type="button" class="games-subtab-btn" id="tab-btn-roleta" data-game-target="roleta">
-                        <span>🎡 Roleta da Sorte</span>
-                        <span class="game-tab-free-badge">GRÁTIS</span>
-                    </button>
-                    <button type="button" class="games-subtab-btn" id="tab-btn-natal" data-game-target="natal">
-                        <span>🎄 Roleta de Natal</span>
-                        <span class="game-tab-christmas-badge">NATAL 🎁</span>
-                    </button>
-                    <button type="button" class="games-subtab-btn" id="tab-btn-raspadinha" data-game-target="raspadinha">
-                        <span>🎫 Raspadinha VIP</span>
-                        <span class="game-tab-raspadinha-badge">MILIONÁRIA 💰</span>
-                    </button>
+                <!-- Vitrine / Lobby da Tela de Jogos (v1.0.383) -->
+                <div class="games-lobby-hub" id="games-lobby-hub">
+                    <div class="games-lobby-hero">
+                        <div class="games-lobby-hero-text">
+                            <h3 class="games-lobby-hero-title">Central de Jogos VORTEX VIP 🎮</h3>
+                            <p class="games-lobby-hero-sub">Escolha seu jogo favorito, acumule moedas e saque no Pix!</p>
+                        </div>
+                        <span class="games-lobby-active-count" id="games-lobby-active-count">5 jogos disponíveis</span>
+                    </div>
+
+                    <div class="games-lobby-grid" id="games-lobby-grid">
+                        <button type="button" class="games-lobby-card theme-tigrinho" id="lobby-game-card-tigrinho" data-lobby-game="tigrinho">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">🐯</span>
+                                <span class="lobby-card-tag tag-hot">HOT 🔥</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Tigrinho VIP</strong>
+                                <span class="lobby-card-desc">Carta da Fortuna e bônus ×10!</span>
+                            </div>
+                            <span class="lobby-card-cta">Jogar Agora →</span>
+                        </button>
+
+                        <button type="button" class="games-lobby-card theme-diamante" id="lobby-game-card-diamante" data-lobby-game="diamante">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">💎</span>
+                                <span class="lobby-card-tag tag-new">NOVO ✨</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Caça Diamantes</strong>
+                                <span class="lobby-card-desc">Ache diamantes e saque antes da bomba!</span>
+                            </div>
+                            <span class="lobby-card-cta">Jogar Agora →</span>
+                        </button>
+
+                        <button type="button" class="games-lobby-card theme-roleta" id="lobby-game-card-roleta" data-lobby-game="roleta">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">🎡</span>
+                                <span class="lobby-card-tag tag-free">GRÁTIS</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Roleta da Sorte</strong>
+                                <span class="lobby-card-desc">Giro diário grátis com prêmios em moedas!</span>
+                            </div>
+                            <span class="lobby-card-cta">Jogar Agora →</span>
+                        </button>
+
+                        <button type="button" class="games-lobby-card theme-natal" id="lobby-game-card-natal" data-lobby-game="natal">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">🎄</span>
+                                <span class="lobby-card-tag tag-natal">NATAL 🎁</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Roleta de Natal</strong>
+                                <span class="lobby-card-desc">Caixas de R$ 1,00 e Presente Misterioso VIP!</span>
+                            </div>
+                            <span class="lobby-card-cta">Jogar Agora →</span>
+                        </button>
+
+                        <button type="button" class="games-lobby-card theme-raspadinha" id="lobby-game-card-raspadinha" data-lobby-game="raspadinha">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">🎫</span>
+                                <span class="lobby-card-tag tag-gold">MILIONÁRIA 💰</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Raspadinha VIP</strong>
+                                <span class="lobby-card-desc">3 grátis ou pacote 10x com prêmios na hora!</span>
+                            </div>
+                            <span class="lobby-card-cta">Jogar Agora →</span>
+                        </button>
+
+                        <div class="games-lobby-card is-coming-soon">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">🃏</span>
+                                <span class="lobby-card-tag tag-soon">EM BREVE 🔒</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Truco VIP Online</strong>
+                                <span class="lobby-card-desc">Partidas multiplayer com moedas do Baú!</span>
+                            </div>
+                            <span class="lobby-card-cta">Fase Beta</span>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Mensagem quando todos os jogos forem desativados (v1.0.258) -->
@@ -730,10 +801,57 @@
                     <p class="games-empty-subtitle">Todos os jogos estão temporariamente desativados pela administração. Volte mais tarde para novas partidas!</p>
                 </div>
 
-                <!-- Grid de Jogos da Categoria -->
-                <div class="games-category-grid" id="games-category-grid">
+                <!-- Palco do Jogo Ativo na Tela de Jogos (v1.0.383) -->
+                <div class="games-stage-view" id="games-stage-view" style="display:none;">
+                    <div class="games-stage-bar">
+                        <button type="button" class="games-back-to-lobby-btn" id="games-back-to-lobby-btn">
+                            <i data-lucide="layout-grid"></i>
+                            <span>← Todos os Jogos</span>
+                        </button>
+                        <span class="games-stage-current-name" id="games-stage-current-name">🐯 Tigrinho VIP</span>
+                    </div>
+
+                    <!-- Seletor Rápido de Jogos (v1.0.258) -->
+                    <div class="games-subtabs-nav" id="games-subtabs-nav">
+                        <button type="button" class="games-subtab-btn active" id="tab-btn-tigrinho" data-game-target="tigrinho">
+                            <span>🐯 Tigrinho VIP</span>
+                            <span class="game-tab-hot-badge">HOT 🔥</span>
+                        </button>
+                        <button type="button" class="games-subtab-btn" id="tab-btn-diamante" data-game-target="diamante">
+                            <span>💎 Caça Diamantes</span>
+                            <span class="game-tab-mines-badge">NOVO ✨</span>
+                        </button>
+                        <button type="button" class="games-subtab-btn" id="tab-btn-roleta" data-game-target="roleta">
+                            <span>🎡 Roleta da Sorte</span>
+                            <span class="game-tab-free-badge">GRÁTIS</span>
+                        </button>
+                        <button type="button" class="games-subtab-btn" id="tab-btn-natal" data-game-target="natal">
+                            <span>🎄 Roleta de Natal</span>
+                            <span class="game-tab-christmas-badge">NATAL 🎁</span>
+                        </button>
+                        <button type="button" class="games-subtab-btn" id="tab-btn-raspadinha" data-game-target="raspadinha">
+                            <span>🎫 Raspadinha VIP</span>
+                            <span class="game-tab-raspadinha-badge">MILIONÁRIA 💰</span>
+                        </button>
+                    </div>
+
+                    <!-- Grid de Jogos da Categoria -->
+                    <div class="games-category-grid" id="games-category-grid">
                     <!-- Card do Jogo 2: Tigrinho VIP da Fortuna 🐯 (v1.0.258) -->
                     <div class="vortex-game-card tigrinho-game-card" id="game-card-tigrinho">
+                        <!-- Cartas da Fortuna Descendo no Fundo (v1.0.382) -->
+                        <div class="tigrinho-fortune-bg-rain" id="tigrinho-fortune-bg-rain" aria-hidden="true">
+                            <div class="fortune-falling-card fc-1"><span class="fc-symbol">🧧</span></div>
+                            <div class="fortune-falling-card fc-2"><span class="fc-symbol">🐯</span></div>
+                            <div class="fortune-falling-card fc-3"><span class="fc-symbol">🧧</span></div>
+                            <div class="fortune-falling-card fc-4"><span class="fc-symbol">💰</span></div>
+                            <div class="fortune-falling-card fc-5"><span class="fc-symbol">🧧</span></div>
+                            <div class="fortune-falling-card fc-6"><span class="fc-symbol">🐯</span></div>
+                            <div class="fortune-falling-card fc-7"><span class="fc-symbol">🧧</span></div>
+                            <div class="fortune-falling-card fc-8"><span class="fc-symbol">💰</span></div>
+                            <div class="fortune-falling-card fc-9"><span class="fc-symbol">🧧</span></div>
+                            <div class="fortune-falling-card fc-10"><span class="fc-symbol">🐯</span></div>
+                        </div>
                         <div class="game-card-badge tigrinho-badge">
                             <span class="game-badge-pulse gold-pulse"></span>
                             <span>🐯 FORTUNE TIGER • MOEDAS DO BAÚ</span>
@@ -761,6 +879,24 @@
                         <!-- Máquina de Slots 3x3 do Tigrinho -->
                         <div class="tigrinho-machine-frame">
                             <div class="tigrinho-reels-container" id="tigrinho-reels-container">
+                                <!-- Cartas Descendo Atrás dos Rolos (v1.0.382) -->
+                                <div class="tigrinho-reel-cards-backdrop" id="tigrinho-reel-cards-backdrop" aria-hidden="true">
+                                    <div class="reel-bg-card-col col-0">
+                                        <span class="reel-bg-card rbc-1">🧧</span>
+                                        <span class="reel-bg-card rbc-2">🐯</span>
+                                        <span class="reel-bg-card rbc-3">🍊</span>
+                                    </div>
+                                    <div class="reel-bg-card-col col-1">
+                                        <span class="reel-bg-card rbc-1">🧧</span>
+                                        <span class="reel-bg-card rbc-2">🐯</span>
+                                        <span class="reel-bg-card rbc-3">🍊</span>
+                                    </div>
+                                    <div class="reel-bg-card-col col-2">
+                                        <span class="reel-bg-card rbc-1">🧧</span>
+                                        <span class="reel-bg-card rbc-2">🐯</span>
+                                        <span class="reel-bg-card rbc-3">🍊</span>
+                                    </div>
+                                </div>
                                 <!-- Rolo 1 -->
                                 <div class="tigrinho-reel" id="tigrinho-reel-0">
                                     <div class="reel-strip" id="reel-strip-0">
@@ -791,6 +927,17 @@
                                 <!-- Indicador de Linha de Pagamento Central -->
                                 <div class="payline-guide center-guide" title="Linha de Pagamento Principal"></div>
                             </div>
+
+                            <!-- Animação da Carta da Fortuna do Tigrinho (v1.0.382) -->
+                            <div class="tigrinho-fortune-card-overlay" id="tigrinho-fortune-card-overlay" style="display:none;">
+                                <div class="tigrinho-flying-card">
+                                    <div class="tigrinho-flying-card-badge">CARTA DA FORTUNA 🐯</div>
+                                    <div class="tigrinho-flying-card-symbol" id="tigrinho-fortune-card-symbol">💰</div>
+                                    <div class="tigrinho-flying-card-label" id="tigrinho-fortune-card-label">SÍMBOLO ESCOLHIDO</div>
+                                </div>
+                                <div class="tigrinho-fortune-respin-badge" id="tigrinho-fortune-respin-badge">RESPIN DA SORTE • FECHANDO CARTA...</div>
+                            </div>
+                            <div class="tigrinho-x10-burst" id="tigrinho-x10-burst" style="display:none;">×10</div>
                         </div>
 
                         <!-- Banner de Resultado / Big Win -->
@@ -1234,7 +1381,9 @@
                             <p class="game-card-desc">Partidas multiplayer contra seus contatos com apostas de moedas do Baú!</p>
                         </div>
                     </div>
+                    <!-- Fim do Grid de Jogos da Categoria -->
                 </div>
+                <!-- Fim do Palco do Jogo Ativo (#games-stage-view) -->
             </section>
 
             <nav class="bottom-nav" aria-label="Navegação principal">
@@ -8951,7 +9100,9 @@
                             <button type="button" class="vortex-live-btn-plan active" data-live-plan="VIP" data-plan-amount="49.90">Virar VIP • R$ 49,90</button>
                         </div>
                     </div>
+                    <!-- Fim do Grid de Jogos da Categoria -->
                 </div>
+                <!-- Fim do Palco do Jogo Ativo (#games-stage-view) -->
             </section>
         </div>
 
@@ -9034,6 +9185,28 @@
         </div>
     </div>
 
+    <!-- Overlay de Número Flutuante Contando na Tela ao Fechar Carta do Tigrinho (v1.0.382) -->
+    <div id="tigrinho-bigwin-overlay" class="tigrinho-bigwin-overlay" style="display:none;" role="dialog" aria-modal="true">
+        <div class="tigrinho-bigwin-rays" aria-hidden="true"></div>
+        <div class="tigrinho-bigwin-coins-layer" aria-hidden="true">
+            <span class="bigwin-coin c1">🪙</span>
+            <span class="bigwin-coin c2">💰</span>
+            <span class="bigwin-coin c3">🪙</span>
+            <span class="bigwin-coin c4">✨</span>
+            <span class="bigwin-coin c5">🪙</span>
+            <span class="bigwin-coin c6">💰</span>
+        </div>
+        <div class="tigrinho-bigwin-stage">
+            <div class="tigrinho-bigwin-tiger">🐯👑</div>
+            <div class="tigrinho-bigwin-tier tier-big" id="tigrinho-bigwin-tier">🌟 GRANDE GANHO!</div>
+            <div class="tigrinho-bigwin-counter-wrap">
+                <div class="tigrinho-bigwin-counter-val" id="tigrinho-bigwin-counter-val">R$ 0,00</div>
+            </div>
+            <div class="tigrinho-bigwin-mult-text" id="tigrinho-bigwin-mult-text">CARTA FECHADA 9/9 • BÔNUS ×10!</div>
+            <button type="button" id="tigrinho-bigwin-close-btn" class="tigrinho-bigwin-close-btn">✨ Coletar Prêmio</button>
+        </div>
+    </div>
+
     <!-- =========================================================
          TELA DE BLOQUEIO TOTAL DE SEGURANÇA VORTEX VIP (v1.0.344)
          Bloqueia WebViews terceiros, geradores de aplicativo/APK, iframes,
@@ -9057,6 +9230,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.377" defer></script>
+    <script type="module" src="script.js?v=1.0.384" defer></script>
 </body>
 </html>
