@@ -25363,7 +25363,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.384';
+export const CURRENT_APP_VERSION = '1.0.385';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -37332,6 +37332,22 @@ export function isImageFeedPost(post) {
         Boolean(post.mediaData || post.hasChunks || (Array.isArray(post.mediaItems) && post.mediaItems.length));
 }
 
+export function isReelFeedPost(post) {
+    if (!post || isImageFeedPost(post)) return false;
+    const fmt = String(post.channelFormat || '').toLowerCase();
+    if (fmt === 'short' || fmt === 'reel' || fmt === 'reels') return true;
+    if (fmt === 'video' || fmt === 'podcast' || fmt === 'image') return false;
+    return post.type === 'video' && Number(post.videoDuration || 0) <= 60;
+}
+
+export function isVideoFeedPost(post) {
+    if (!post || isImageFeedPost(post)) return false;
+    const fmt = String(post.channelFormat || '').toLowerCase();
+    if (fmt === 'video') return true;
+    if (fmt === 'short' || fmt === 'reel' || fmt === 'reels' || fmt === 'podcast' || fmt === 'image') return false;
+    return post.type === 'video' && Number(post.videoDuration || 0) > 60;
+}
+
 export function getPostImagesList(post) {
     if (!post || post.type === 'video') return [];
     const postId = post.id ? String(post.id) : '';
@@ -37734,25 +37750,37 @@ export function updateFeedFavoritesBadge(activePosts = cachedFeedPosts) {
     if (typeof document === 'undefined') return;
     const badge = document.getElementById('feed-favorites-count');
     const imagesBadge = document.getElementById('feed-images-count');
+    const reelsBadge = document.getElementById('feed-reels-count');
+    const videosBadge = document.getElementById('feed-videos-count');
     const savedIds = getSavedPostIds();
     let count = savedIds.length;
     let imagesCount = 0;
+    let reelsCount = 0;
+    let videosCount = 0;
     if (Array.isArray(activePosts) && activePosts.length > 0) {
         const isAdmin = isUserAdmin(currentUser, currentProfile) || checkIsAdminUser(currentUser, currentProfile);
         const validPosts = activePosts.filter(p => p && !isUserAccountDeleted(p.authorUid) && !p.isDeleted && !p.deleted && !isPostExpired(p) && (!p.hiddenByAi || isAdmin) && canUserViewPost(p));
         count = validPosts.filter(p => savedIds.includes(String(p.id))).length;
         imagesCount = validPosts.filter(p => isImageFeedPost(p)).length;
+        reelsCount = validPosts.filter(p => isReelFeedPost(p)).length;
+        videosCount = validPosts.filter(p => isVideoFeedPost(p)).length;
     }
     if (badge) badge.innerText = String(count);
     if (imagesBadge) imagesBadge.innerText = String(imagesCount);
+    if (reelsBadge) reelsBadge.innerText = String(reelsCount);
+    if (videosBadge) videosBadge.innerText = String(videosCount);
 }
 
 export function setFeedFilterMode(mode = 'all') {
-    currentFeedFilterMode = (mode === 'favorites' || mode === 'images') ? mode : 'all';
+    currentFeedFilterMode = (mode === 'favorites' || mode === 'images' || mode === 'reels' || mode === 'videos') ? mode : 'all';
     const allBtn = document.getElementById('feed-filter-all-btn');
+    const reelsBtn = document.getElementById('feed-filter-reels-btn');
+    const videosBtn = document.getElementById('feed-filter-videos-btn');
     const imagesBtn = document.getElementById('feed-filter-images-btn');
     const favBtn = document.getElementById('feed-filter-favorites-btn');
     if (allBtn) allBtn.classList.toggle('active', currentFeedFilterMode === 'all');
+    if (reelsBtn) reelsBtn.classList.toggle('active', currentFeedFilterMode === 'reels');
+    if (videosBtn) videosBtn.classList.toggle('active', currentFeedFilterMode === 'videos');
     if (imagesBtn) imagesBtn.classList.toggle('active', currentFeedFilterMode === 'images');
     if (favBtn) favBtn.classList.toggle('active', currentFeedFilterMode === 'favorites');
     renderPostsFeed(cachedFeedPosts);
@@ -39037,6 +39065,8 @@ export function setupFeedSearchListeners() {
     }
 
     const filterAllBtn = document.getElementById('feed-filter-all-btn');
+    const filterReelsBtn = document.getElementById('feed-filter-reels-btn');
+    const filterVideosBtn = document.getElementById('feed-filter-videos-btn');
     const filterImagesBtn = document.getElementById('feed-filter-images-btn');
     const filterFavBtn = document.getElementById('feed-filter-favorites-btn');
 
@@ -39045,6 +39075,22 @@ export function setupFeedSearchListeners() {
         filterAllBtn.addEventListener('click', () => {
             playSound(clickSound);
             setFeedFilterMode('all');
+        });
+    }
+
+    if (filterReelsBtn && !filterReelsBtn.dataset.bound) {
+        filterReelsBtn.dataset.bound = 'true';
+        filterReelsBtn.addEventListener('click', () => {
+            playSound(clickSound);
+            setFeedFilterMode('reels');
+        });
+    }
+
+    if (filterVideosBtn && !filterVideosBtn.dataset.bound) {
+        filterVideosBtn.dataset.bound = 'true';
+        filterVideosBtn.addEventListener('click', () => {
+            playSound(clickSound);
+            setFeedFilterMode('videos');
         });
     }
 
@@ -39069,6 +39115,8 @@ window.normalizeSearchText = normalizeSearchText;
 window.filterFeedPosts = filterFeedPosts;
 window.setupFeedSearchListeners = setupFeedSearchListeners;
 window.isImageFeedPost = isImageFeedPost;
+window.isReelFeedPost = isReelFeedPost;
+window.isVideoFeedPost = isVideoFeedPost;
 window.getPostMediaTypeTagHTML = getPostMediaTypeTagHTML;
 window.setFeedFilterMode = setFeedFilterMode;
 window.getCurrentFeedSearchQuery = () => currentFeedSearchQuery;
@@ -40746,9 +40794,13 @@ function renderPostsFeed(posts = []) {
 
     updateFeedFavoritesBadge(sorted);
     const allFilterBtn = document.getElementById('feed-filter-all-btn');
+    const reelsFilterBtn = document.getElementById('feed-filter-reels-btn');
+    const videosFilterBtn = document.getElementById('feed-filter-videos-btn');
     const imagesFilterBtn = document.getElementById('feed-filter-images-btn');
     const favFilterBtn = document.getElementById('feed-filter-favorites-btn');
     if (allFilterBtn) allFilterBtn.classList.toggle('active', currentFeedFilterMode === 'all');
+    if (reelsFilterBtn) reelsFilterBtn.classList.toggle('active', currentFeedFilterMode === 'reels');
+    if (videosFilterBtn) videosFilterBtn.classList.toggle('active', currentFeedFilterMode === 'videos');
     if (imagesFilterBtn) imagesFilterBtn.classList.toggle('active', currentFeedFilterMode === 'images');
     if (favFilterBtn) favFilterBtn.classList.toggle('active', currentFeedFilterMode === 'favorites');
 
@@ -40933,7 +40985,13 @@ function renderPostsFeed(posts = []) {
 
     const basePosts = currentFeedFilterMode === 'favorites'
         ? sorted.filter(p => isPostSaved(p.id))
-        : (currentFeedFilterMode === 'images' ? sorted.filter(p => isImageFeedPost(p)) : sorted);
+        : (currentFeedFilterMode === 'images'
+            ? sorted.filter(p => isImageFeedPost(p))
+            : (currentFeedFilterMode === 'reels'
+                ? sorted.filter(p => isReelFeedPost(p))
+                : (currentFeedFilterMode === 'videos'
+                    ? sorted.filter(p => isVideoFeedPost(p))
+                    : sorted)));
 
     const filtered = filterFeedPosts(basePosts, query);
 
@@ -40948,6 +41006,14 @@ function renderPostsFeed(posts = []) {
     } else if (currentFeedFilterMode === 'images') {
         if (countLabel) {
             countLabel.innerText = `${basePosts.length} ${basePosts.length === 1 ? 'imagem' : 'imagens'}`;
+        }
+    } else if (currentFeedFilterMode === 'reels') {
+        if (countLabel) {
+            countLabel.innerText = `${basePosts.length} ${basePosts.length === 1 ? 'reel' : 'reels'}`;
+        }
+    } else if (currentFeedFilterMode === 'videos') {
+        if (countLabel) {
+            countLabel.innerText = `${basePosts.length} ${basePosts.length === 1 ? 'vídeo' : 'vídeos'}`;
         }
     } else {
         if (countLabel) {
@@ -40965,6 +41031,44 @@ function renderPostsFeed(posts = []) {
         lastRenderedFeedRenderKey = '';
         feedList.innerHTML = '<div class="post-empty">Nenhuma postagem ainda. Seja o primeiro a publicar.</div>';
         if (typeof syncPromotedLiveCardInFeed === 'function') syncPromotedLiveCardInFeed();
+        if (window.lucide) lucide.createIcons();
+        return;
+    }
+
+    if (currentFeedFilterMode === 'reels' && !basePosts.length) {
+        mobileFeedRenderedCount = 0;
+        mobileFeedFilterSig = filterSig;
+        lastRenderedFeedRenderKey = '';
+        feedList.innerHTML = `
+            <div class="post-empty feed-favorites-empty">
+                <i data-lucide="clapperboard" class="feed-empty-search-icon"></i>
+                <h4 style="color:#ffffff; font-size:1.05rem; margin:6px 0 2px;">Nenhum reel encontrado</h4>
+                <p style="color:var(--text-dim, #888); font-size:0.86rem; margin:0 0 10px;">Nenhuma publicação na categoria <strong>Reels</strong> disponível no momento.</p>
+                <button type="button" id="feed-reels-empty-all-btn" class="feed-clear-search-link">Ver todos os posts</button>
+            </div>
+        `;
+        document.getElementById('feed-reels-empty-all-btn')?.addEventListener('click', () => {
+            setFeedFilterMode('all');
+        });
+        if (window.lucide) lucide.createIcons();
+        return;
+    }
+
+    if (currentFeedFilterMode === 'videos' && !basePosts.length) {
+        mobileFeedRenderedCount = 0;
+        mobileFeedFilterSig = filterSig;
+        lastRenderedFeedRenderKey = '';
+        feedList.innerHTML = `
+            <div class="post-empty feed-favorites-empty">
+                <i data-lucide="film" class="feed-empty-search-icon"></i>
+                <h4 style="color:#ffffff; font-size:1.05rem; margin:6px 0 2px;">Nenhum vídeo encontrado</h4>
+                <p style="color:var(--text-dim, #888); font-size:0.86rem; margin:0 0 10px;">Nenhuma publicação na categoria <strong>Vídeos</strong> disponível no momento.</p>
+                <button type="button" id="feed-videos-empty-all-btn" class="feed-clear-search-link">Ver todos os posts</button>
+            </div>
+        `;
+        document.getElementById('feed-videos-empty-all-btn')?.addEventListener('click', () => {
+            setFeedFilterMode('all');
+        });
         if (window.lucide) lucide.createIcons();
         return;
     }
@@ -70772,7 +70876,7 @@ function updateLiveControlButtonsUI() {
         slowBtn.textContent = isSlow ? 'Modo Lento: ON (5s)' : 'Modo Lento';
     }
     if (viewersEl) {
-        viewersEl.textContent = String(Math.max(1, Number(activeLiveSession?.viewersCount || 1)));
+        viewersEl.textContent = String(isLive ? Math.max(0, Number(activeLiveSession?.viewersCount || 0)) : 0);
     }
     const rawLikes = Math.max(0, Number(activeLiveSession?.likesCount || 0));
     const formattedLikes = formatLiveLikesCount(rawLikes);
@@ -71673,7 +71777,7 @@ export function renderActiveLivesList(lives = cachedActiveLives) {
     listEl.innerHTML = activeRooms.map(room => {
         const title = typeof escapeHTML === 'function' ? escapeHTML(String(room.title || 'Live VORTEX')) : String(room.title || 'Live VORTEX');
         const host = typeof escapeHTML === 'function' ? escapeHTML(String(room.hostUsername || room.hostName || '@Criador')) : String(room.hostUsername || '@Criador');
-        return `<button type="button" class="vortex-live-room-chip" data-live-room-id="${room.id}">🔴 ${host} • ${title} (${Math.max(1, Number(room.viewersCount || 1))})</button>`;
+        return `<button type="button" class="vortex-live-room-chip" data-live-room-id="${room.id}">🔴 ${host} • ${title} (${Math.max(0, Number(room.viewersCount || 0))})</button>`;
     }).join('');
 
     listEl.querySelectorAll('.vortex-live-room-chip').forEach(btn => {
@@ -72270,7 +72374,8 @@ export async function startVortexLive(options = {}) {
         pkPointsP1: 50,
         pkPointsP2: 50,
         likesCount: 0,
-        viewersCount: 1,
+        viewersCount: 0,
+        viewerUids: [],
         slowMode: false,
         startedAt: now
     };
@@ -72429,7 +72534,26 @@ export async function joinVortexLiveRoom(liveId) {
         await stopVortexLive();
     }
 
-    const viewersCount = Math.max(1, Number(roomData.viewersCount || 1)) + (roomData.hostUid === currentUser?.uid ? 0 : 1);
+    const isOwnHost = Boolean(roomData.hostUid && currentUser?.uid && roomData.hostUid === currentUser.uid);
+    const rawViewerUids = Array.isArray(roomData.viewerUids)
+        ? roomData.viewerUids.filter(uid => uid && uid !== roomData.hostUid)
+        : [];
+    let nextViewerUids = [...new Set(rawViewerUids)];
+    let viewersCount;
+    if (isOwnHost) {
+        viewersCount = nextViewerUids.length > 0 ? nextViewerUids.length : Math.max(0, Number(roomData.viewersCount || 0));
+    } else if (currentUser?.uid) {
+        if (!nextViewerUids.includes(currentUser.uid)) {
+            nextViewerUids.push(currentUser.uid);
+            viewersCount = nextViewerUids.length > Number(roomData.viewersCount || 0)
+                ? nextViewerUids.length
+                : Math.max(0, Number(roomData.viewersCount || 0)) + 1;
+        } else {
+            viewersCount = Math.max(nextViewerUids.length, Number(roomData.viewersCount || 0));
+        }
+    } else {
+        viewersCount = Math.max(0, Number(roomData.viewersCount || 0)) + 1;
+    }
     const isPkActive = roomData.mode === 'pk' && roomData.pkStatus === 'active';
     liveViewerAudioMuted = false;
     liveChatHistoryHydrated = false;
@@ -72438,12 +72562,13 @@ export async function joinVortexLiveRoom(liveId) {
     activeLiveSession = {
         ...roomData,
         viewersCount,
-        isHost: Boolean(currentUser?.uid && roomData.hostUid === currentUser.uid)
+        viewerUids: nextViewerUids,
+        isHost: isOwnHost
     };
     setVortexLiveMode(isPkActive ? 'pk' : 'solo');
 
-    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
-        updateDoc(doc(db, 'lives', liveId), { viewersCount }).catch(() => {});
+    if (!isOwnHost && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        updateDoc(doc(db, 'lives', liveId), { viewersCount, viewerUids: nextViewerUids }).catch(() => {});
     }
 
     detachActiveLiveRoomListeners();
@@ -72697,7 +72822,7 @@ export async function sendLiveLike() {
             pkPointsP1: 50,
             pkPointsP2: 50,
             likesCount: 0,
-            viewersCount: 1,
+            viewersCount: 0,
             mode: currentLiveMode
         };
     }
@@ -72850,7 +72975,7 @@ export async function clearLiveChat() {
 
 export async function toggleLiveSlowMode() {
     if (!activeLiveSession) {
-        activeLiveSession = { id: null, status: 'offline', slowMode: false, pkPointsP1: 50, pkPointsP2: 50, likesCount: 0, viewersCount: 1 };
+        activeLiveSession = { id: null, status: 'offline', slowMode: false, pkPointsP1: 50, pkPointsP2: 50, likesCount: 0, viewersCount: 0 };
     }
     activeLiveSession.slowMode = !Boolean(activeLiveSession.slowMode);
     updateLiveControlButtonsUI();
@@ -72941,7 +73066,7 @@ export function renderLivesDirectoryGrid(lives = cachedActiveLives) {
         const initial = esc((String(room.hostName || room.hostUsername || 'V').replace(/^@/, '').trim()[0] || 'V').toUpperCase());
         const isSolo = room.mode !== 'pk';
         const challenger = esc(room.pkPartnerUsername || room.challengerName || '');
-        const viewers = Math.max(1, Number(room.viewersCount || 1));
+        const viewers = Math.max(0, Number(room.viewersCount || 0));
         const likesFormatted = formatLiveLikesCount(Math.max(0, Number(room.likesCount || 0)));
         const vipBadge = room.isHostVip ? ' <span class="lives-directory-vip-tag">VIP ✓</span>' : '';
         return `
@@ -73586,6 +73711,18 @@ export async function closeVortexLiveScreen({ keepBroadcast = false } = {}) {
     } else {
         stopLivePkTimer();
         detachActiveLiveRoomListeners();
+        if (!keepBroadcast && activeLiveSession && activeLiveSession.status === 'live' && activeLiveSession.hostUid !== currentUser?.uid) {
+            const leftLiveId = activeLiveSession.id;
+            const prevUids = Array.isArray(activeLiveSession.viewerUids)
+                ? activeLiveSession.viewerUids.filter(uid => uid && uid !== currentUser?.uid && uid !== activeLiveSession.hostUid)
+                : [];
+            const nextViewersCount = Math.max(0, prevUids.length > 0 ? prevUids.length : (Number(activeLiveSession.viewersCount || 0) - 1));
+            if (leftLiveId && typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+                updateDoc(doc(db, 'lives', leftLiveId), { viewersCount: nextViewersCount, viewerUids: prevUids }).catch(() => {});
+            }
+            activeLiveSession = null;
+            updateLiveControlButtonsUI();
+        }
         if (!keepBroadcast) {
             stopLiveLocalRecording();
             if (liveMediaStream && typeof liveMediaStream.getTracks === 'function') {
@@ -73715,6 +73852,7 @@ if (typeof window !== 'undefined') {
     window.setLiveCoverDataUrl = setLiveCoverDataUrl;
     window.handleLiveCoverSelection = handleLiveCoverSelection;
     window.updateLiveSetupCountersUI = updateLiveSetupCountersUI;
+    window.updateLiveControlButtonsUI = updateLiveControlButtonsUI;
     window.validateLiveSetupBeforeStart = validateLiveSetupBeforeStart;
     window.acquireLiveCameraAndMicStream = acquireLiveCameraAndMicStream;
     window.startLiveLocalRecording = startLiveLocalRecording;

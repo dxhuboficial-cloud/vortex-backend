@@ -1,6 +1,6 @@
 {
-  "version": "1.0.384",
-  "build": 384,
+  "version": "1.0.385",
+  "build": 385,
   "releaseDate": "2026-12-07",
-  "notes": "Super trava de jogo (gamesStageHardLock) garantindo que nenhum jogo volte para o lobby ou feche sozinho sem clicar no botao Voltar (v1.0.384)"
+  "notes": "Feed Reels organizado com barra de rolagem nas categorias + Reels e Videos, botoes compactos Fazer Live e Iniciar Live, e visualizacoes da Live sem contar o host (v1.0.385)"
 }
