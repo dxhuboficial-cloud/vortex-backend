@@ -1,6 +1,6 @@
 {
-  "version": "1.0.388",
-  "build": 388,
-  "releaseDate": "2026-12-07",
-  "notes": "Correcao definitiva da previa da camera preta na Live (remocao de wrapper 0px, protecao contra pause e hardening mobile) (v1.0.388)"
+  "version": "1.0.389",
+  "build": 389,
+  "releaseDate": "2026-12-08",
+  "notes": "Sistema completo de Cookies e gerenciamento de consentimento LGPD na VORTEX VIP (v1.0.389)"
 }

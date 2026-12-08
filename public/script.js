@@ -25410,7 +25410,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.388';
+export const CURRENT_APP_VERSION = '1.0.389';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -28109,6 +28109,397 @@ export function initPrivacyPolicyUI() {
             closePrivacyPolicyModal();
         }
     });
+}
+
+/* ==========================================================================
+   VORTEX VIP v1.0.389: SISTEMA DE COOKIES & CONSENTIMENTO LGPD
+   ========================================================================== */
+
+export const VORTEX_COOKIE_CONSENT_NAME = 'vortex_vip_cookie_consent';
+export const VORTEX_COOKIE_PREFS_STORAGE_KEY = 'vortex_vip_cookie_preferences_v1';
+export const VORTEX_COOKIE_MAX_AGE_DAYS = 180;
+export const VORTEX_COOKIE_CATALOG = {
+    essential: ['vortex_vip_cookie_consent', 'vortex_vip_session_guard'],
+    preferences: ['vortex_vip_ui_prefs'],
+    analytics: ['vortex_vip_perf_metrics'],
+    marketing: ['vortex_vip_ads_pref']
+};
+
+let cookieConsentUIBound = false;
+
+export function setVortexCookie(name, value, { days = VORTEX_COOKIE_MAX_AGE_DAYS, path = '/', sameSite = 'Lax', secure } = {}) {
+    if (!name || typeof document === 'undefined') return '';
+    const cleanName = String(name).trim();
+    if (!cleanName) return '';
+    const maxAge = Math.max(0, Math.floor(Number(days || 0) * 86400));
+    const useSecure = secure !== undefined
+        ? Boolean(secure)
+        : Boolean(typeof window !== 'undefined' && window.location?.protocol === 'https:');
+    const parts = [
+        `${encodeURIComponent(cleanName)}=${encodeURIComponent(String(value ?? ''))}`,
+        `Max-Age=${maxAge}`,
+        `Path=${path}`,
+        `SameSite=${sameSite}`
+    ];
+    if (useSecure) parts.push('Secure');
+    const serialized = parts.join('; ');
+    try {
+        document.cookie = serialized;
+    } catch (_) {}
+    return serialized;
+}
+
+export function getVortexCookie(name) {
+    if (!name || typeof document === 'undefined') return null;
+    const raw = String(document.cookie || '');
+    if (!raw) return null;
+    const cleanName = String(name).trim();
+    const encodedTarget = encodeURIComponent(cleanName);
+    const pairs = raw.split(';');
+    for (const pair of pairs) {
+        const trimmed = pair.trim();
+        if (!trimmed) continue;
+        const eqIdx = trimmed.indexOf('=');
+        const key = eqIdx >= 0 ? trimmed.slice(0, eqIdx).trim() : trimmed;
+        if (key === encodedTarget || key === cleanName) {
+            const valRaw = eqIdx >= 0 ? trimmed.slice(eqIdx + 1) : '';
+            try {
+                return decodeURIComponent(valRaw);
+            } catch (_) {
+                return valRaw;
+            }
+        }
+    }
+    return null;
+}
+
+export function deleteVortexCookie(name, path = '/') {
+    if (!name || typeof document === 'undefined') return '';
+    const cleanName = String(name).trim();
+    if (!cleanName) return '';
+    const useSecure = Boolean(typeof window !== 'undefined' && window.location?.protocol === 'https:');
+    const serialized = `${encodeURIComponent(cleanName)}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=${path}; SameSite=Lax${useSecure ? '; Secure' : ''}`;
+    try {
+        document.cookie = serialized;
+    } catch (_) {}
+    return serialized;
+}
+
+export function getCookieConsentPreferences() {
+    const fallback = {
+        decided: false,
+        essential: true,
+        preferences: false,
+        analytics: false,
+        marketing: false,
+        version: '1.0',
+        updatedAt: 0
+    };
+
+    const candidates = [];
+    const cookieRaw = getVortexCookie(VORTEX_COOKIE_CONSENT_NAME);
+    if (cookieRaw) candidates.push(cookieRaw);
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const lsRaw = localStorage.getItem(VORTEX_COOKIE_PREFS_STORAGE_KEY);
+            if (lsRaw) candidates.push(lsRaw);
+        }
+    } catch (_) {}
+
+    for (const raw of candidates) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                return {
+                    decided: Boolean(parsed.decided),
+                    essential: true,
+                    preferences: Boolean(parsed.preferences),
+                    analytics: Boolean(parsed.analytics),
+                    marketing: Boolean(parsed.marketing),
+                    version: String(parsed.version || '1.0'),
+                    updatedAt: Number(parsed.updatedAt || 0)
+                };
+            }
+        } catch (_) {}
+    }
+
+    return fallback;
+}
+
+export function hasCookieConsentCategory(category) {
+    if (category === 'essential') return true;
+    const prefs = getCookieConsentPreferences();
+    return Boolean(prefs.decided && prefs[category]);
+}
+
+export function applyVortexCookiesByConsent(prefs = getCookieConsentPreferences()) {
+    const normalized = {
+        decided: Boolean(prefs?.decided),
+        essential: true,
+        preferences: Boolean(prefs?.preferences),
+        analytics: Boolean(prefs?.analytics),
+        marketing: Boolean(prefs?.marketing),
+        version: String(prefs?.version || '1.0'),
+        updatedAt: Number(prefs?.updatedAt || Date.now())
+    };
+
+    if (normalized.decided) {
+        setVortexCookie(VORTEX_COOKIE_CONSENT_NAME, JSON.stringify(normalized));
+        setVortexCookie(VORTEX_COOKIE_CATALOG.essential[1], 'active');
+    }
+
+    if (normalized.decided && normalized.preferences) {
+        const themeTag = typeof document !== 'undefined' && document.body?.classList?.contains('total-black')
+            ? 'total-black'
+            : 'neon';
+        setVortexCookie(VORTEX_COOKIE_CATALOG.preferences[0], themeTag);
+    } else {
+        deleteVortexCookie(VORTEX_COOKIE_CATALOG.preferences[0]);
+    }
+
+    if (normalized.decided && normalized.analytics) {
+        setVortexCookie(VORTEX_COOKIE_CATALOG.analytics[0], 'enabled');
+    } else {
+        deleteVortexCookie(VORTEX_COOKIE_CATALOG.analytics[0]);
+    }
+
+    if (normalized.decided && normalized.marketing) {
+        setVortexCookie(VORTEX_COOKIE_CATALOG.marketing[0], 'personalized');
+    } else {
+        deleteVortexCookie(VORTEX_COOKIE_CATALOG.marketing[0]);
+    }
+
+    return normalized;
+}
+
+export function updateCookiePreferencesUI(prefs = getCookieConsentPreferences()) {
+    const essentialToggle = document.getElementById('cookie-toggle-essential');
+    const prefsToggle = document.getElementById('cookie-toggle-preferences');
+    const analyticsToggle = document.getElementById('cookie-toggle-analytics');
+    const marketingToggle = document.getElementById('cookie-toggle-marketing');
+    const statusPill = document.getElementById('cookie-consent-status-pill');
+    const settingDesc = document.getElementById('cookie-setting-status-desc');
+    const summaryList = document.getElementById('cookie-active-summary-list');
+
+    if (essentialToggle) essentialToggle.checked = true;
+    if (prefsToggle) prefsToggle.checked = Boolean(prefs.preferences);
+    if (analyticsToggle) analyticsToggle.checked = Boolean(prefs.analytics);
+    if (marketingToggle) marketingToggle.checked = Boolean(prefs.marketing);
+
+    const activeCookieNames = [...VORTEX_COOKIE_CATALOG.essential];
+    const activeLabels = ['Essenciais'];
+    if (prefs.decided && prefs.preferences) {
+        activeCookieNames.push(...VORTEX_COOKIE_CATALOG.preferences);
+        activeLabels.push('Preferências');
+    }
+    if (prefs.decided && prefs.analytics) {
+        activeCookieNames.push(...VORTEX_COOKIE_CATALOG.analytics);
+        activeLabels.push('Desempenho');
+    }
+    if (prefs.decided && prefs.marketing) {
+        activeCookieNames.push(...VORTEX_COOKIE_CATALOG.marketing);
+        activeLabels.push('Anúncios');
+    }
+
+    if (statusPill) {
+        statusPill.textContent = prefs.decided
+            ? (activeLabels.length === 4 ? 'Todos aceitos' : `${activeLabels.length} categorias ativas`)
+            : 'Aguardando escolha';
+    }
+
+    if (settingDesc) {
+        settingDesc.textContent = prefs.decided
+            ? `Ativos: ${activeLabels.join(' • ')}`
+            : 'Gerencie cookies essenciais, preferências, desempenho e anúncios (LGPD)';
+    }
+
+    if (summaryList) {
+        summaryList.innerHTML = activeCookieNames
+            .map(name => `<span class="cookie-name-chip">${name}</span>`)
+            .join('');
+    }
+
+    return { activeCookieNames, activeLabels };
+}
+
+export function showCookieConsentBanner() {
+    const banner = document.getElementById('vortex-cookie-banner');
+    if (banner) {
+        banner.classList?.add('active');
+        banner.style.display = 'flex';
+        banner.setAttribute('aria-hidden', 'false');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }
+    return Boolean(banner);
+}
+
+export function hideCookieConsentBanner() {
+    const banner = document.getElementById('vortex-cookie-banner');
+    if (banner) {
+        banner.classList?.remove('active');
+        banner.style.display = 'none';
+        banner.setAttribute('aria-hidden', 'true');
+    }
+    return Boolean(banner);
+}
+
+export function openCookiePreferencesModal() {
+    const modal = document.getElementById('cookie-preferences-modal');
+    updateCookiePreferencesUI(getCookieConsentPreferences());
+    if (modal) {
+        const scrollBody = document.getElementById('cookie-preferences-scroll-body');
+        if (scrollBody) scrollBody.scrollTop = 0;
+        modal.classList?.add('active');
+        modal.style.display = 'flex';
+        modal.setAttribute('aria-hidden', 'false');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }
+    return Boolean(modal);
+}
+
+export function closeCookiePreferencesModal() {
+    const modal = document.getElementById('cookie-preferences-modal');
+    if (modal) {
+        modal.classList?.remove('active');
+        modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    return Boolean(modal);
+}
+
+export function saveCookieConsentPreferences({ preferences = false, analytics = false, marketing = false } = {}, { silent = false } = {}) {
+    const nextPrefs = {
+        decided: true,
+        essential: true,
+        preferences: Boolean(preferences),
+        analytics: Boolean(analytics),
+        marketing: Boolean(marketing),
+        version: '1.0',
+        updatedAt: Date.now()
+    };
+
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(VORTEX_COOKIE_PREFS_STORAGE_KEY, JSON.stringify(nextPrefs));
+        }
+    } catch (_) {}
+
+    applyVortexCookiesByConsent(nextPrefs);
+    hideCookieConsentBanner();
+    closeCookiePreferencesModal();
+    updateCookiePreferencesUI(nextPrefs);
+
+    if (!silent && typeof showToast === 'function') {
+        const optCount = [nextPrefs.preferences, nextPrefs.analytics, nextPrefs.marketing].filter(Boolean).length;
+        const msg = optCount === 3
+            ? 'Todos os cookies foram ativados conforme sua preferência.'
+            : (optCount === 0
+                ? 'Apenas os cookies essenciais permanecem ativos.'
+                : 'Suas preferências de cookies foram salvas.');
+        showToast('Cookies Atualizados 🍪', msg, 'green');
+    }
+
+    return nextPrefs;
+}
+
+export function acceptAllVortexCookies(options = {}) {
+    return saveCookieConsentPreferences({ preferences: true, analytics: true, marketing: true }, options);
+}
+
+export function rejectOptionalVortexCookies(options = {}) {
+    return saveCookieConsentPreferences({ preferences: false, analytics: false, marketing: false }, options);
+}
+
+export function resetCookieConsentPreferences() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem(VORTEX_COOKIE_PREFS_STORAGE_KEY);
+        }
+    } catch (_) {}
+
+    Object.values(VORTEX_COOKIE_CATALOG).flat().forEach(name => deleteVortexCookie(name));
+
+    const resetState = getCookieConsentPreferences();
+    updateCookiePreferencesUI(resetState);
+    showCookieConsentBanner();
+    return resetState;
+}
+
+export function initCookieConsentUI() {
+    if (!cookieConsentUIBound) {
+        cookieConsentUIBound = true;
+
+        document.getElementById('cookie-accept-all-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            acceptAllVortexCookies();
+        });
+        document.getElementById('cookie-reject-optional-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            rejectOptionalVortexCookies();
+        });
+        document.getElementById('cookie-customize-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            openCookiePreferencesModal();
+        });
+
+        document.getElementById('open-cookie-preferences-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            openCookiePreferencesModal();
+        });
+        document.getElementById('auth-cookies-link')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            openCookiePreferencesModal();
+        });
+        document.getElementById('close-cookie-preferences-modal')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            closeCookiePreferencesModal();
+        });
+
+        document.getElementById('cookie-modal-accept-all-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            acceptAllVortexCookies();
+        });
+        document.getElementById('cookie-modal-reject-all-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            rejectOptionalVortexCookies();
+        });
+        document.getElementById('cookie-save-preferences-btn')?.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            const preferences = Boolean(document.getElementById('cookie-toggle-preferences')?.checked);
+            const analytics = Boolean(document.getElementById('cookie-toggle-analytics')?.checked);
+            const marketing = Boolean(document.getElementById('cookie-toggle-marketing')?.checked);
+            saveCookieConsentPreferences({ preferences, analytics, marketing });
+        });
+
+        const modal = document.getElementById('cookie-preferences-modal');
+        modal?.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeCookiePreferencesModal();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal && modal.style.display !== 'none') {
+                closeCookiePreferencesModal();
+            }
+        });
+    }
+
+    const prefs = getCookieConsentPreferences();
+    if (prefs.decided) {
+        hideCookieConsentBanner();
+        applyVortexCookiesByConsent(prefs);
+        updateCookiePreferencesUI(prefs);
+    } else {
+        updateCookiePreferencesUI(prefs);
+        showCookieConsentBanner();
+    }
+
+    return prefs;
 }
 
 /* ==========================================================================
@@ -50120,6 +50511,28 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.closePrivacyPolicyModal = closePrivacyPolicyModal;
     window.closePrivacyPolicyScreen = closePrivacyPolicyModal;
     window.initPrivacyPolicyUI = initPrivacyPolicyUI;
+    window.VORTEX_COOKIE_CONSENT_NAME = VORTEX_COOKIE_CONSENT_NAME;
+    window.VORTEX_COOKIE_PREFS_STORAGE_KEY = VORTEX_COOKIE_PREFS_STORAGE_KEY;
+    window.VORTEX_COOKIE_MAX_AGE_DAYS = VORTEX_COOKIE_MAX_AGE_DAYS;
+    window.VORTEX_COOKIE_CATALOG = VORTEX_COOKIE_CATALOG;
+    window.setVortexCookie = setVortexCookie;
+    window.getVortexCookie = getVortexCookie;
+    window.deleteVortexCookie = deleteVortexCookie;
+    window.getCookieConsentPreferences = getCookieConsentPreferences;
+    window.hasCookieConsentCategory = hasCookieConsentCategory;
+    window.applyVortexCookiesByConsent = applyVortexCookiesByConsent;
+    window.updateCookiePreferencesUI = updateCookiePreferencesUI;
+    window.showCookieConsentBanner = showCookieConsentBanner;
+    window.hideCookieConsentBanner = hideCookieConsentBanner;
+    window.openCookiePreferencesModal = openCookiePreferencesModal;
+    window.openCookiePreferencesScreen = openCookiePreferencesModal;
+    window.closeCookiePreferencesModal = closeCookiePreferencesModal;
+    window.closeCookiePreferencesScreen = closeCookiePreferencesModal;
+    window.saveCookieConsentPreferences = saveCookieConsentPreferences;
+    window.acceptAllVortexCookies = acceptAllVortexCookies;
+    window.rejectOptionalVortexCookies = rejectOptionalVortexCookies;
+    window.resetCookieConsentPreferences = resetCookieConsentPreferences;
+    window.initCookieConsentUI = initCookieConsentUI;
     window.BETA_TESTER_WAIT_MS = BETA_TESTER_WAIT_MS;
     window.getBetaTesterStorageKey = getBetaTesterStorageKey;
     window.formatBetaCountdown = formatBetaCountdown;
@@ -51011,6 +51424,7 @@ if (typeof window !== 'undefined') {
     initPermissionsManager();
     initGlobalSecurityUI();
     initPrivacyPolicyUI();
+    initCookieConsentUI();
     initBetaTesterUI();
     initGroupCallUI();
     initLinkSecurityUI();
