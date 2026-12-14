@@ -39371,7 +39371,8 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 
 .admin-top-controls-strip > .admin-maintenance-banner,
 .admin-top-controls-strip > .admin-event-confetti-banner,
-.admin-top-controls-strip > .admin-env-security-banner {
+.admin-top-controls-strip > .admin-env-security-banner,
+.admin-top-controls-strip > .admin-daily-chest-banner {
     flex: 0 0 calc(100% - 28px);
     min-width: 276px;
     max-width: 340px;
@@ -39386,7 +39387,8 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 @media (min-width: 900px) {
     .admin-top-controls-strip > .admin-maintenance-banner,
     .admin-top-controls-strip > .admin-event-confetti-banner,
-    .admin-top-controls-strip > .admin-env-security-banner {
+    .admin-top-controls-strip > .admin-env-security-banner,
+    .admin-top-controls-strip > .admin-daily-chest-banner {
         flex: 0 0 320px;
         max-width: 360px;
     }
@@ -42228,28 +42230,45 @@ html.vortex-env-blocked #maintenance-screen-overlay {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-top: 10px;
-    padding: 10px 12px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    margin-top: 8px;
+    padding: 10px;
     border-radius: 12px;
     background: rgba(0, 0, 0, 0.35);
     border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .admin-daily-chest-reward-label {
-    font-size: 0.78rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    font-size: 0.76rem;
+    white-space: nowrap;
     color: #e2e8f0;
 }
 
 .admin-daily-chest-reward-label strong {
     color: #facc15;
     font-weight: 800;
+    font-size: 0.86rem;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .admin-daily-chest-reward-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(60px, 76px) minmax(0, 1fr);
+    align-items: stretch;
     gap: 6px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .admin-daily-chest-step-btn {
@@ -42257,11 +42276,19 @@ html.vortex-env-blocked #maintenance-screen-overlay {
     border: 1px solid rgba(245, 158, 11, 0.45);
     color: #fde68a;
     border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 0.76rem;
+    padding: 7px 4px;
+    min-height: 36px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    white-space: nowrap;
+    font-size: 0.72rem;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .admin-daily-chest-step-btn:hover {
@@ -42269,8 +42296,11 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 }
 
 .admin-daily-chest-reward-input {
-    width: 78px;
-    padding: 6px 8px;
+    min-width: 0;
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 6px 4px;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     background: rgba(15, 23, 42, 0.9);
@@ -42281,12 +42311,20 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 }
 
 .admin-daily-chest-save-btn {
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: 100%;
+    min-height: 38px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: linear-gradient(135deg, #00d4ff, #0284c7);
     border: none;
     color: #ffffff;
     border-radius: 8px;
-    padding: 6px 12px;
-    font-size: 0.76rem;
+    padding: 8px 12px;
+    font-size: 0.82rem;
     font-weight: 800;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -42299,6 +42337,12 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 .admin-daily-chest-actions {
     display: flex;
     align-items: center;
+    width: 100%;
+}
+
+.admin-daily-chest-actions .admin-maint-toggle-btn {
+    width: 100%;
+    justify-content: center;
 }
 
 /* Jogo Roleta de Natal 🎄🎁 e Distintivo Feliz Natal (v1.0.374) */

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.390",
-  "build": 390,
+  "version": "1.0.391",
+  "build": 391,
   "releaseDate": "2026-12-14",
-  "notes": "Botao icone VORTEX NEON na barra inferior com redirecionamento para https://dx-vortex.web.app/ (v1.0.390)"
+  "notes": "Layout responsivo mobile organizado para o card Bau Diario e Moedas no Painel ADM (v1.0.391)"
 }
