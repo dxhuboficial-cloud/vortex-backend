@@ -1,6 +1,6 @@
 {
-  "version": "1.0.389",
-  "build": 389,
-  "releaseDate": "2026-12-08",
-  "notes": "Sistema completo de Cookies e gerenciamento de consentimento LGPD na VORTEX VIP (v1.0.389)"
+  "version": "1.0.390",
+  "build": 390,
+  "releaseDate": "2026-12-14",
+  "notes": "Botao icone VORTEX NEON na barra inferior com redirecionamento para https://dx-vortex.web.app/ (v1.0.390)"
 }

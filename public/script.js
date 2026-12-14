@@ -25410,7 +25410,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.389';
+export const CURRENT_APP_VERSION = '1.0.390';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -43889,6 +43889,38 @@ const feedNavItem = document.getElementById('feed-btn');
 const galleryNavItem = document.getElementById('gallery-btn');
 const newPostNavItem = document.getElementById('new-post-nav-btn');
 const channelNavItem = document.getElementById('channel-nav-btn');
+const vortexNeonNavItem = document.getElementById('vortex-neon-nav-btn');
+
+export const VORTEX_NEON_URL = 'https://dx-vortex.web.app/';
+
+export function openVortexNeonPlatform() {
+    try {
+        if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
+            playSound(clickSound);
+        }
+    } catch (_) {}
+    if (typeof window !== 'undefined') {
+        try {
+            const opened = typeof window.open === 'function'
+                ? window.open(VORTEX_NEON_URL, '_blank', 'noopener,noreferrer')
+                : null;
+            if (!opened && window.location) {
+                window.location.href = VORTEX_NEON_URL;
+            }
+        } catch (_) {
+            if (window.location) window.location.href = VORTEX_NEON_URL;
+        }
+    }
+    return VORTEX_NEON_URL;
+}
+
+vortexNeonNavItem?.addEventListener('click', () => {
+    try {
+        if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
+            playSound(clickSound);
+        }
+    } catch (_) {}
+});
 
 function setBottomNavActive(itemId) {
     [feedNavItem, galleryNavItem, newPostNavItem, channelNavItem].forEach((item) => item?.classList.toggle('active', item && item.id === itemId));
@@ -50582,6 +50614,8 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.adminRestrictLink = adminRestrictLink;
     window.adminRequestLastJustification = adminRequestLastJustification;
     window.initLinkSecurityUI = initLinkSecurityUI;
+    window.VORTEX_NEON_URL = VORTEX_NEON_URL;
+    window.openVortexNeonPlatform = openVortexNeonPlatform;
     window.setupCompanyButtonLinkValidation = setupCompanyButtonLinkValidation;
     window.setupProfileWebsitesLinkValidation = setupProfileWebsitesLinkValidation;
     window.simpleStringHash = simpleStringHash;
