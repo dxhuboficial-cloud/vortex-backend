@@ -45505,6 +45505,368 @@ body.games-screen-active #main-fab-btn {
     }
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - TELA PRÓPRIA COPIAR DE SEGURANÇA (GOOGLE DRIVE & ZIP - v1.0.401)
+   ========================================================================== */
+.backup-security-setting-row {
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(57, 255, 20, 0.06));
+}
+
+.backup-security-setting-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.backup-inline-icon {
+    width: 16px;
+    height: 16px;
+    color: #38bdf8;
+}
+
+.backup-setting-status-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    color: #7dd3fc;
+}
+
+.backup-security-open-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+    color: #04131c;
+    font-weight: 800;
+    border: none;
+}
+
+#backup-security-panel.backup-security-screen {
+    z-index: 1360;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.12), transparent 45%), #07090f;
+}
+
+#backup-security-panel.backup-security-screen.active {
+    display: flex;
+}
+
+.backup-screen-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(9, 12, 20, 0.96);
+    flex-shrink: 0;
+}
+
+.backup-screen-back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.backup-screen-title-wrap {
+    min-width: 0;
+    flex: 1;
+}
+
+.backup-screen-title {
+    margin: 0 0 2px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.backup-screen-subtitle {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #94a3b8;
+    line-height: 1.35;
+}
+
+.backup-screen-scroll-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 14px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.backup-card {
+    border-radius: 16px;
+    padding: 14px 16px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.backup-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.backup-card-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.backup-card-title-wrap h4 {
+    margin: 0 0 2px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.backup-card-title-wrap small {
+    display: block;
+    font-size: 0.76rem;
+    color: #94a3b8;
+    line-height: 1.4;
+}
+
+.backup-card-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #38bdf8;
+}
+
+.backup-card-icon.is-backup { color: #39ff14; border-color: rgba(57, 255, 20, 0.35); background: rgba(57, 255, 20, 0.1); }
+.backup-card-icon.is-config { color: #facc15; border-color: rgba(250, 204, 21, 0.35); background: rgba(250, 204, 21, 0.1); }
+.backup-card-icon.is-folders { color: #c084fc; border-color: rgba(192, 132, 252, 0.35); background: rgba(192, 132, 252, 0.1); }
+
+.backup-gdrive-status-pill {
+    font-size: 0.74rem;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+}
+
+.backup-gdrive-status-pill.is-connected {
+    border-color: rgba(57, 255, 20, 0.5);
+    background: rgba(57, 255, 20, 0.14);
+    color: #86efac;
+}
+
+.backup-gdrive-actions-row,
+.backup-config-save-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.backup-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px;
+}
+
+.backup-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.backup-action-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+
+.backup-action-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.backup-action-btn.is-drive {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(14, 165, 233, 0.25));
+    border-color: rgba(56, 189, 248, 0.52);
+    color: #bae6fd;
+}
+
+.backup-action-btn.is-config {
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(245, 158, 11, 0.16));
+    border-color: rgba(250, 204, 21, 0.45);
+    color: #fef08a;
+}
+
+.backup-action-btn.is-backup {
+    background: linear-gradient(135deg, rgba(57, 255, 20, 0.25), rgba(16, 185, 129, 0.22));
+    border-color: rgba(57, 255, 20, 0.55);
+    color: #bbf7d0;
+}
+
+.backup-action-btn.is-restore {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.24), rgba(99, 102, 241, 0.22));
+    border-color: rgba(192, 132, 252, 0.5);
+    color: #e9d5ff;
+}
+
+.backup-action-btn.is-zip {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(14, 165, 233, 0.2));
+    border-color: rgba(34, 211, 238, 0.5);
+    color: #a5f3fc;
+}
+
+.backup-action-btn.is-zip-restore {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(148, 163, 184, 0.4);
+    color: #e2e8f0;
+}
+
+.backup-progress-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.backup-progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: #bae6fd;
+}
+
+.backup-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+}
+
+.backup-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #39ff14);
+    transition: width 0.2s ease;
+}
+
+.backup-config-fields-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.backup-config-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+.backup-text-input,
+.backup-select-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+    font-size: 0.82rem;
+    outline: none;
+}
+
+.backup-config-checks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px;
+}
+
+.backup-config-check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.78rem;
+    color: #e2e8f0;
+    cursor: pointer;
+}
+
+.backup-folders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+}
+
+.backup-folder-pill-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 0.76rem;
+    color: #e2e8f0;
+}
+
+.backup-folder-pill-card strong {
+    color: #7dd3fc;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
 
 
 

@@ -15189,9 +15189,130 @@ export function getPathSegments(collectionPath) {
     return [collectionPath];
 }
 
+export const CLOUDINARY_CONFIG = {
+    cloudName: 'z8yathnf',
+    uploadPreset: 'vortex_vip_media',
+    folder: 'vortex_vip',
+    enabled: true
+};
+
+export function isCloudinaryUploadEligible(mediaPayload) {
+    if (!CLOUDINARY_CONFIG.enabled || typeof mediaPayload !== 'string') return false;
+    return /^data:(image|video|audio)\//i.test(mediaPayload.trim());
+}
+
+export function resolveCloudinaryFolder(collectionName = '') {
+    const col = String(collectionName || '').toLowerCase();
+    if (col === 'posts' || col === 'post_covers' || col === 'post_slides' || col === 'post_audio') {
+        return `${CLOUDINARY_CONFIG.folder}/posts`;
+    }
+    if (col === 'stories' || col === 'story_audio') {
+        return `${CLOUDINARY_CONFIG.folder}/stories`;
+    }
+    if (col.startsWith('chats/') || col.includes('/messages')) {
+        return `${CLOUDINARY_CONFIG.folder}/chats`;
+    }
+    return `${CLOUDINARY_CONFIG.folder}/media`;
+}
+
+export async function uploadMediaToCloudinary(mediaPayload, options = {}) {
+    if (!isCloudinaryUploadEligible(mediaPayload)) {
+        return { ok: false, skipped: true, reason: 'not_eligible' };
+    }
+    const isTestEnv = typeof navigator !== 'undefined' && navigator?.userAgent === 'test';
+    const allowTest = Boolean(options.allowInTestEnv || (typeof window !== 'undefined' && window.__VORTEX_TEST_CLOUDINARY_ENABLED__));
+    if (isTestEnv && !allowTest) {
+        return { ok: false, skipped: true, reason: 'test_env' };
+    }
+
+    const fetchFn = options.fetchImpl || (typeof fetch === 'function' ? fetch : (typeof window !== 'undefined' && typeof window.fetch === 'function' ? window.fetch : null));
+    const FormDataCtor = options.FormDataImpl || (typeof FormData === 'function' ? FormData : (typeof window !== 'undefined' && typeof window.FormData === 'function' ? window.FormData : null));
+    if (!fetchFn || !FormDataCtor) {
+        return { ok: false, skipped: true, reason: 'no_fetch_or_formdata' };
+    }
+
+    const rawStr = mediaPayload.trim();
+    const timeMatch = rawStr.match(/(#t=[0-9,.]+)$/);
+    const timeSuffix = timeMatch ? timeMatch[1] : '';
+    const cleanDataUri = timeSuffix ? rawStr.slice(0, -timeSuffix.length) : rawStr;
+
+    let fileField = cleanDataUri;
+    if (!isTestEnv && typeof Blob === 'function' && typeof atob === 'function') {
+        try {
+            const commaIdx = cleanDataUri.indexOf(',');
+            if (commaIdx > 0) {
+                const header = cleanDataUri.slice(0, commaIdx);
+                const b64 = cleanDataUri.slice(commaIdx + 1);
+                const mimeMatch = header.match(/^data:([^;]+)/i);
+                const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+                const binStr = atob(b64);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) {
+                    bytes[i] = binStr.charCodeAt(i);
+                }
+                fileField = new Blob([bytes], { type: mime });
+            }
+        } catch (_) {
+            fileField = cleanDataUri;
+        }
+    }
+
+    try {
+        const fd = new FormDataCtor();
+        fd.append('file', fileField);
+        fd.append('upload_preset', CLOUDINARY_CONFIG.uploadPreset);
+        fd.append('folder', options.folder || resolveCloudinaryFolder(options.collectionName));
+
+        const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CONFIG.cloudName}/auto/upload`;
+        const res = await fetchFn(endpoint, { method: 'POST', body: fd });
+        const data = res && typeof res.json === 'function' ? await res.json().catch(() => null) : null;
+        if (!res || !res.ok || !data?.secure_url) {
+            const errMsg = data?.error?.message || `HTTP ${res?.status || 'erro'}`;
+            console.warn('[Cloudinary] Upload falhou, ativando fallback Firestore:', errMsg);
+            return { ok: false, error: errMsg };
+        }
+        return {
+            ok: true,
+            url: String(data.secure_url) + timeSuffix,
+            publicId: data.public_id || '',
+            bytes: Number(data.bytes) || 0,
+            resourceType: data.resource_type || 'auto',
+            provider: 'cloudinary'
+        };
+    } catch (err) {
+        console.warn('[Cloudinary] Exceção no upload, ativando fallback Firestore:', err?.message || err);
+        return { ok: false, error: err?.message || 'network_error' };
+    }
+}
+
 export async function saveMediaWithChunks(collectionName, docData, mediaFieldName, mediaPayload, customDocId = null) {
     const pathSegments = getPathSegments(collectionName);
     const colRef = collection(db, ...pathSegments);
+
+    if (isCloudinaryUploadEligible(mediaPayload)) {
+        const cloudRes = await uploadMediaToCloudinary(mediaPayload, { collectionName });
+        if (cloudRes?.ok && cloudRes.url) {
+            const cloudDoc = {
+                ...docData,
+                [mediaFieldName]: cloudRes.url,
+                hasChunks: false,
+                storageProvider: 'cloudinary',
+                cloudinaryPublicId: cloudRes.publicId || null,
+                cloudinaryResourceType: cloudRes.resourceType || null
+            };
+            let docRef;
+            if (customDocId) {
+                docRef = doc(db, ...pathSegments, customDocId);
+                await setDoc(docRef, cloudDoc);
+            } else {
+                docRef = await addDoc(colRef, cloudDoc);
+            }
+            if (docRef && docRef.id) {
+                setMediaChunkCacheEntry(`${collectionName}_${docRef.id}`, cloudRes.url);
+            }
+            return docRef;
+        }
+    }
 
     if (!mediaPayload || typeof mediaPayload !== 'string' || mediaPayload.length <= MAX_DIRECT_PAYLOAD_CHARS) {
         const fullDoc = {
@@ -15261,6 +15382,21 @@ export async function updateMessageMediaWithChunks(chatId, msgId, updateFields, 
     const colPath = `chats/${chatId}/messages`;
     const cacheKey = `${colPath}_${msgId}`;
     const targetDocRef = doc(db, 'chats', chatId, 'messages', msgId);
+
+    if (isCloudinaryUploadEligible(mediaPayload)) {
+        const cloudRes = await uploadMediaToCloudinary(mediaPayload, { collectionName: colPath });
+        if (cloudRes?.ok && cloudRes.url) {
+            await updateDoc(targetDocRef, {
+                ...updateFields,
+                fileData: cloudRes.url,
+                hasChunks: false,
+                storageProvider: 'cloudinary',
+                cloudinaryPublicId: cloudRes.publicId || null
+            });
+            setMediaChunkCacheEntry(cacheKey, cloudRes.url);
+            return;
+        }
+    }
 
     const cleanPayload = (typeof mediaPayload === 'string') ? mediaPayload.replace(/#t=[0-9,.]+$/, '') : mediaPayload;
 
@@ -25484,7 +25620,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.399';
+export const CURRENT_APP_VERSION = '1.0.401';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -50001,6 +50137,17 @@ export function closeTopmostActiveLayer() {
         return true;
     }
 
+    const backupSecurityPanel = document.getElementById('backup-security-panel');
+    if (backupSecurityPanel && backupSecurityPanel.classList && backupSecurityPanel.classList.contains('active')) {
+        if (typeof closeBackupSecurityScreen === 'function') {
+            closeBackupSecurityScreen();
+        } else {
+            backupSecurityPanel.classList.remove('active');
+            backupSecurityPanel.setAttribute?.('aria-hidden', 'true');
+        }
+        return true;
+    }
+
     const settingsPanel = document.getElementById('settings-panel');
     if (settingsPanel && settingsPanel.classList && settingsPanel.classList.contains('active')) {
         const closeBtn = document.getElementById('close-settings');
@@ -50651,6 +50798,10 @@ if (typeof window !== 'undefined') {
     window.getPendingPostMediaData = getPendingPostMediaData;
     window.getPendingPostMediaInfo = getPendingPostMediaInfo;
     window.getPendingStatusMediaInfo = () => pendingStatusMediaInfo;
+    window.CLOUDINARY_CONFIG = CLOUDINARY_CONFIG;
+    window.isCloudinaryUploadEligible = isCloudinaryUploadEligible;
+    window.resolveCloudinaryFolder = resolveCloudinaryFolder;
+    window.uploadMediaToCloudinary = uploadMediaToCloudinary;
     window.saveMediaWithChunks = saveMediaWithChunks;
     window.loadMediaWithChunks = loadMediaWithChunks;
     window.mediaChunkCache = mediaChunkCache;
@@ -78264,6 +78415,1305 @@ if (typeof window !== 'undefined') {
     window.handleAppReleaseChannelSnapshot = handleAppReleaseChannelSnapshot;
     window.startAppReleaseChannelListener = startAppReleaseChannelListener;
     window.stopAppReleaseChannelListener = stopAppReleaseChannelListener;
+}
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - TELA PRÓPRIA COPIAR DE SEGURANÇA (GOOGLE DRIVE & ZIP - v1.0.401)
+   ========================================================================== */
+export const VORTEX_BACKUP_DEFAULT_FOLDER = 'backup vortex1';
+export const VORTEX_BACKUP_SUBFOLDERS = {
+    profile: '01_Perfil_e_Configuracoes',
+    textMessages: '02_Mensagens_de_Texto',
+    chatMedia: '03_Audios_Fotos_e_Videos_Chat',
+    posts: '04_Postagens_Fotos_e_Videos',
+    stories: '05_Stories',
+    products: '06_Produtos_e_Catalogo',
+    contacts: '07_Contatos_e_Extras'
+};
+const VORTEX_BACKUP_GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const VORTEX_BACKUP_CONFIG_STORAGE_PREFIX = 'vortex_backup_config_';
+const VORTEX_BACKUP_META_STORAGE_PREFIX = 'vortex_backup_meta_';
+const VORTEX_BACKUP_GDRIVE_SESSION_KEY = 'vortex_gdrive_backup_session';
+
+let gdriveBackupMemorySession = null;
+let lastCollectedBackupCounts = {
+    profile: 0,
+    textMessages: 0,
+    chatMedia: 0,
+    posts: 0,
+    stories: 0,
+    products: 0,
+    contacts: 0
+};
+
+function getBackupUid() {
+    return currentUser?.uid || currentProfile?.uid || 'guest';
+}
+
+export function getVortexBackupConfig() {
+    const defaults = {
+        folderName: VORTEX_BACKUP_DEFAULT_FOLDER,
+        frequency: 'manual',
+        includeProfile: true,
+        includeMessages: true,
+        includeChatMedia: true,
+        includePosts: true,
+        includeStories: true,
+        includeProducts: true,
+        includeContacts: true,
+        updatedAt: 0
+    };
+    let localParsed = null;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(`${VORTEX_BACKUP_CONFIG_STORAGE_PREFIX}${getBackupUid()}`);
+            if (raw) localParsed = JSON.parse(raw);
+        }
+    } catch (_) {}
+    const profCfg = currentProfile?.backupConfig && typeof currentProfile.backupConfig === 'object' ? currentProfile.backupConfig : {};
+    const merged = { ...defaults, ...profCfg, ...(localParsed && typeof localParsed === 'object' ? localParsed : {}) };
+    merged.folderName = String(merged.folderName || VORTEX_BACKUP_DEFAULT_FOLDER).trim().replace(/[\\/:*?"<>|]/g, '_') || VORTEX_BACKUP_DEFAULT_FOLDER;
+    return merged;
+}
+
+export async function saveVortexBackupConfig(partial = {}, options = {}) {
+    const prev = getVortexBackupConfig();
+    const rawFolder = partial.folderName !== undefined ? partial.folderName : prev.folderName;
+    const cleanFolder = String(rawFolder || VORTEX_BACKUP_DEFAULT_FOLDER).trim().replace(/[\\/:*?"<>|]/g, '_') || VORTEX_BACKUP_DEFAULT_FOLDER;
+    const next = {
+        ...prev,
+        ...partial,
+        folderName: cleanFolder,
+        updatedAt: Date.now()
+    };
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(`${VORTEX_BACKUP_CONFIG_STORAGE_PREFIX}${getBackupUid()}`, JSON.stringify(next));
+        }
+    } catch (_) {}
+    if (currentProfile) currentProfile.backupConfig = next;
+    try {
+        if (currentUser?.uid && typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            await setDoc(doc(db, 'users', currentUser.uid), { backupConfig: next }, { merge: true });
+        }
+    } catch (_) {}
+    renderBackupSecurityUI();
+    if (!options.silent && typeof showToast === 'function') {
+        showToast('Configuração Salva! ⚙️', `Pasta configurada como "${next.folderName}".`, 'green');
+    }
+    return next;
+}
+
+function getLastBackupMeta() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(`${VORTEX_BACKUP_META_STORAGE_PREFIX}${getBackupUid()}`);
+            if (raw) return JSON.parse(raw);
+        }
+    } catch (_) {}
+    return currentProfile?.lastBackupMeta || null;
+}
+
+function saveLastBackupMeta(meta = {}) {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(`${VORTEX_BACKUP_META_STORAGE_PREFIX}${getBackupUid()}`, JSON.stringify(meta));
+        }
+    } catch (_) {}
+    if (currentProfile) currentProfile.lastBackupMeta = meta;
+    if (meta?.counts) lastCollectedBackupCounts = { ...lastCollectedBackupCounts, ...meta.counts };
+}
+
+export function getGoogleDriveBackupSession() {
+    let sess = gdriveBackupMemorySession;
+    if (!sess) {
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                const raw = sessionStorage.getItem(VORTEX_BACKUP_GDRIVE_SESSION_KEY);
+                if (raw) sess = JSON.parse(raw);
+            }
+        } catch (_) {}
+    }
+    if (!sess || !sess.accessToken) return null;
+    if (sess.expiresAt && Date.now() > Number(sess.expiresAt)) {
+        gdriveBackupMemorySession = null;
+        return null;
+    }
+    gdriveBackupMemorySession = sess;
+    return sess;
+}
+
+function setGoogleDriveBackupSession(sess) {
+    gdriveBackupMemorySession = sess || null;
+    try {
+        if (typeof sessionStorage !== 'undefined') {
+            if (sess) sessionStorage.setItem(VORTEX_BACKUP_GDRIVE_SESSION_KEY, JSON.stringify(sess));
+            else sessionStorage.removeItem(VORTEX_BACKUP_GDRIVE_SESSION_KEY);
+        }
+    } catch (_) {}
+    renderBackupSecurityUI();
+}
+
+export async function connectGoogleDriveForBackup(options = {}) {
+    try {
+        const ProviderCtor = options.ProviderImpl || (typeof GoogleAuthProvider === 'function' ? GoogleAuthProvider : null);
+        const popupFn = options.signInPopupImpl || (typeof signInWithPopup === 'function' ? signInWithPopup : null);
+        if (!ProviderCtor || !popupFn || typeof auth === 'undefined') {
+            throw new Error('Autenticação Google Drive indisponível neste navegador.');
+        }
+
+        const provider = new ProviderCtor();
+        if (typeof provider.addScope === 'function') {
+            provider.addScope(VORTEX_BACKUP_GDRIVE_SCOPE);
+        }
+        if (typeof provider.setCustomParameters === 'function') {
+            provider.setCustomParameters({ prompt: 'consent select_account' });
+        }
+
+        const result = await popupFn(auth, provider);
+        const credential = typeof ProviderCtor.credentialFromResult === 'function'
+            ? ProviderCtor.credentialFromResult(result)
+            : null;
+        const accessToken = credential?.accessToken || result?.accessToken || result?._tokenResponse?.oauthAccessToken || '';
+        if (!accessToken) {
+            throw new Error('Permissão do Google Drive não concedida pelo usuário.');
+        }
+
+        const session = {
+            accessToken,
+            email: result?.user?.email || currentUser?.email || currentProfile?.email || 'Conta Google conectada',
+            connectedAt: Date.now(),
+            expiresAt: Date.now() + (50 * 60 * 1000)
+        };
+        setGoogleDriveBackupSession(session);
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Google Drive Conectado! ☁️', `Conta ${session.email} pronta para a pasta "${getVortexBackupConfig().folderName}".`, 'green');
+        }
+        return { ok: true, session };
+    } catch (err) {
+        console.warn('[Backup Drive] Erro ao conectar Google Drive:', err);
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Conexão Google Drive', err?.message || 'Não foi possível conectar ao Google Drive.', 'red');
+        }
+        return { ok: false, error: err?.message || 'connect_error' };
+    }
+}
+
+export function disconnectGoogleDriveForBackup(options = {}) {
+    setGoogleDriveBackupSession(null);
+    if (!options.silent && typeof showToast === 'function') {
+        showToast('Google Drive Desconectado', 'Sua sessão com o Google Drive foi encerrada neste dispositivo.', 'yellow');
+    }
+    return true;
+}
+
+function updateBackupProgressUI(percent, text, visible = true) {
+    if (typeof document === 'undefined') return;
+    const box = document.getElementById('backup-progress-box');
+    const fill = document.getElementById('backup-progress-bar-fill');
+    const txt = document.getElementById('backup-progress-status-text');
+    const pct = document.getElementById('backup-progress-percent-text');
+    const p = Math.min(100, Math.max(0, Math.round(Number(percent) || 0)));
+    if (box) box.style.display = visible ? 'flex' : 'none';
+    if (fill && fill.style) fill.style.width = `${p}%`;
+    if (txt && text !== undefined) txt.textContent = String(text);
+    if (pct) pct.textContent = `${p}%`;
+}
+
+function utf8ToBytes(str) {
+    const s = String(str ?? '');
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    const out = [];
+    for (let i = 0; i < s.length; i++) {
+        let c = s.charCodeAt(i);
+        if (c < 128) out.push(c);
+        else if (c < 2048) out.push((c >> 6) | 192, (c & 63) | 128);
+        else out.push((c >> 12) | 224, ((c >> 6) & 63) | 128, (c & 63) | 128);
+    }
+    return new Uint8Array(out);
+}
+
+function bytesToUtf8(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(u8);
+    let str = '';
+    for (let i = 0; i < u8.length; i++) str += String.fromCharCode(u8[i]);
+    return str;
+}
+
+function bytesToBase64(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    if (typeof Buffer !== 'undefined') return Buffer.from(u8).toString('base64');
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < u8.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+}
+
+function decodeDataUriToBytes(dataUri) {
+    if (typeof dataUri !== 'string' || !dataUri.startsWith('data:')) return null;
+    const clean = dataUri.replace(/#t=[0-9,.]+$/, '');
+    const commaIdx = clean.indexOf(',');
+    if (commaIdx < 0) return null;
+    const header = clean.slice(0, commaIdx);
+    const body = clean.slice(commaIdx + 1);
+    const mimeMatch = header.match(/^data:([^;]+)/i);
+    const mime = mimeMatch ? mimeMatch[1].toLowerCase() : 'application/octet-stream';
+    const isB64 = /;base64/i.test(header);
+    try {
+        if (!isB64) {
+            return { mime, bytes: utf8ToBytes(decodeURIComponent(body)) };
+        }
+        if (typeof Buffer !== 'undefined') {
+            return { mime, bytes: new Uint8Array(Buffer.from(body, 'base64')) };
+        }
+        const bin = atob(body);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return { mime, bytes };
+    } catch (_) {
+        return null;
+    }
+}
+
+function detectExtFromMime(mime = '') {
+    const m = String(mime || '').toLowerCase();
+    if (m.includes('png')) return 'png';
+    if (m.includes('webp')) return 'webp';
+    if (m.includes('gif')) return 'gif';
+    if (m.includes('svg')) return 'svg';
+    if (m.includes('jpeg') || m.includes('jpg')) return 'jpg';
+    if (m.includes('mp4')) return 'mp4';
+    if (m.includes('webm')) return 'webm';
+    if (m.includes('ogg')) return 'ogg';
+    if (m.includes('mp3') || m.includes('mpeg')) return 'mp3';
+    if (m.includes('wav')) return 'wav';
+    return 'bin';
+}
+
+let cachedCrc32Table = null;
+function getCrc32Table() {
+    if (cachedCrc32Table) return cachedCrc32Table;
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        table[i] = c >>> 0;
+    }
+    cachedCrc32Table = table;
+    return table;
+}
+
+function computeCrc32(bytes) {
+    const table = getCrc32Table();
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+        crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+export function buildVortexBackupZipUint8Array(entries = []) {
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+
+    for (const entry of entries) {
+        if (!entry || !entry.path) continue;
+        const nameBytes = utf8ToBytes(String(entry.path).replace(/^\/+/, ''));
+        const dataBytes = entry.bytes instanceof Uint8Array ? entry.bytes : utf8ToBytes(entry.bytes || '');
+        const crc = computeCrc32(dataBytes);
+        const size = dataBytes.length;
+
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHeader.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, dosTime, true);
+        lv.setUint16(12, dosDate, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, size, true);
+        lv.setUint32(22, size, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        localHeader.set(nameBytes, 30);
+
+        localParts.push(localHeader, dataBytes);
+
+        const centralHeader = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(centralHeader.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, dosTime, true);
+        cv.setUint16(14, dosDate, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, size, true);
+        cv.setUint32(24, size, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        centralHeader.set(nameBytes, 46);
+        centralParts.push(centralHeader);
+
+        offset += localHeader.length + size;
+    }
+
+    const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, centralParts.length, true);
+    ev.setUint16(10, centralParts.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    const totalSize = offset + cdSize + eocd.length;
+    const output = new Uint8Array(totalSize);
+    let pos = 0;
+    for (const part of localParts) {
+        output.set(part, pos);
+        pos += part.length;
+    }
+    for (const part of centralParts) {
+        output.set(part, pos);
+        pos += part.length;
+    }
+    output.set(eocd, pos);
+    return output;
+}
+
+export function parseVortexBackupZipUint8Array(zipBytes) {
+    const u8 = zipBytes instanceof Uint8Array ? zipBytes : new Uint8Array(zipBytes || []);
+    const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocdOffset = -1;
+    const minOff = Math.max(0, u8.length - 65557);
+    for (let i = u8.length - 22; i >= minOff; i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+            eocdOffset = i;
+            break;
+        }
+    }
+    if (eocdOffset < 0) {
+        throw new Error('Arquivo ZIP inválido ou corrompido.');
+    }
+
+    const totalEntries = view.getUint16(eocdOffset + 10, true);
+    const cdOffset = view.getUint32(eocdOffset + 16, true);
+    const filesMap = {};
+    let ptr = cdOffset;
+
+    for (let i = 0; i < totalEntries && ptr + 46 <= u8.length; i++) {
+        if (view.getUint32(ptr, true) !== 0x02014b50) break;
+        const compMethod = view.getUint16(ptr + 10, true);
+        const compSize = view.getUint32(ptr + 20, true);
+        const uncompSize = view.getUint32(ptr + 24, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commentLen = view.getUint16(ptr + 32, true);
+        const localOffset = view.getUint32(ptr + 42, true);
+        const fileName = bytesToUtf8(u8.subarray(ptr + 46, ptr + 46 + nameLen));
+        ptr += 46 + nameLen + extraLen + commentLen;
+
+        if (!fileName || fileName.endsWith('/') || compMethod !== 0) continue;
+        if (localOffset + 30 <= u8.length && view.getUint32(localOffset, true) === 0x04034b50) {
+            const lNameLen = view.getUint16(localOffset + 26, true);
+            const lExtraLen = view.getUint16(localOffset + 28, true);
+            const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+            const dataLen = compSize || uncompSize;
+            filesMap[fileName] = u8.slice(dataStart, dataStart + dataLen);
+        }
+    }
+    return filesMap;
+}
+
+export async function collectUserFullBackupPackage(options = {}) {
+    const uid = getBackupUid();
+    if (!uid || uid === 'guest') {
+        throw new Error('Faça login na sua conta VORTEX VIP antes de fazer backup.');
+    }
+    const config = { ...getVortexBackupConfig(), ...(options.configOverride || {}) };
+    const folderName = String(config.folderName || VORTEX_BACKUP_DEFAULT_FOLDER).trim() || VORTEX_BACKUP_DEFAULT_FOLDER;
+    const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
+    const hasFirestore = typeof db !== 'undefined' && db && typeof collection === 'function' && typeof getDocs === 'function';
+
+    onProgress(8, 'Coletando perfil e configurações...');
+    let userProfileData = currentProfile ? { ...currentProfile } : { uid };
+    if (hasFirestore && typeof doc === 'function' && typeof getDoc === 'function') {
+        try {
+            const userSnap = await getDoc(doc(db, 'users', uid));
+            if (userSnap && userSnap.exists()) {
+                userProfileData = { uid, ...userSnap.data() };
+            }
+        } catch (_) {}
+    }
+
+    const localSettings = {};
+    try {
+        if (typeof localStorage !== 'undefined') {
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k) continue;
+                if (k.startsWith('vortex_') || k.includes(uid)) {
+                    if (k === VORTEX_BACKUP_GDRIVE_SESSION_KEY) continue;
+                    localSettings[k] = localStorage.getItem(k);
+                }
+            }
+        }
+    } catch (_) {}
+
+    const entries = [];
+    const pushJson = (subfolder, fileName, data) => {
+        const jsonStr = JSON.stringify(data, null, 2);
+        const path = subfolder ? `${folderName}/${subfolder}/${fileName}` : `${folderName}/${fileName}`;
+        entries.push({
+            path,
+            subfolder: subfolder || '',
+            fileName,
+            mimeType: 'application/json',
+            bytes: utf8ToBytes(jsonStr)
+        });
+    };
+    const pushBinaryDataUri = (subfolder, baseName, dataUri) => {
+        const decoded = decodeDataUriToBytes(dataUri);
+        if (!decoded) return null;
+        const ext = detectExtFromMime(decoded.mime);
+        const fileName = `${baseName}.${ext}`;
+        entries.push({
+            path: `${folderName}/${subfolder}/${fileName}`,
+            subfolder,
+            fileName,
+            mimeType: decoded.mime,
+            bytes: decoded.bytes
+        });
+        return fileName;
+    };
+
+    const readSubcolDocs = async (colSegments) => {
+        if (!hasFirestore) return [];
+        try {
+            const snap = await getDocs(collection(db, ...colSegments));
+            return (snap?.docs || []).map((d) => ({ id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) }));
+        } catch (_) {
+            return [];
+        }
+    };
+
+    onProgress(22, 'Coletando contatos, grupos e listas...');
+    const contacts = await readSubcolDocs(['users', uid, 'contacts']);
+    const groups = await readSubcolDocs(['users', uid, 'groups']);
+    const blocked = await readSubcolDocs(['users', uid, 'blocked']);
+    const muted = await readSubcolDocs(['users', uid, 'muted']);
+
+    const chatIdsToScan = new Set();
+    contacts.forEach((c) => {
+        const cid = c.uid || c.id;
+        if (cid) chatIdsToScan.add([uid, cid].sort().join('_'));
+    });
+    groups.forEach((g) => {
+        const gid = g.id || g.groupId;
+        if (gid) chatIdsToScan.add(gid);
+    });
+
+    onProgress(40, 'Coletando mensagens de texto, áudios, fotos e vídeos...');
+    const textChats = [];
+    const chatMediaIndex = [];
+    let totalTextMsgs = 0;
+    let totalChatMedia = 0;
+
+    if (hasFirestore && (config.includeMessages || config.includeChatMedia)) {
+        for (const chatId of chatIdsToScan) {
+            const msgs = await readSubcolDocs(['chats', chatId, 'messages']);
+            if (msgs.length === 0) continue;
+            const resolvedMsgs = [];
+            for (const m of msgs) {
+                const msgCopy = { ...m };
+                if (msgCopy.hasChunks && typeof loadMediaWithChunks === 'function' && (!msgCopy.fileData || msgCopy.fileData === '')) {
+                    const loaded = await loadMediaWithChunks(`chats/${chatId}/messages`, m.id).catch(() => '');
+                    if (loaded) msgCopy.fileData = loaded;
+                }
+                if (config.includeChatMedia && (msgCopy.fileData || msgCopy.audioData || msgCopy.mediaData || msgCopy.type === 'audio' || msgCopy.type === 'image' || msgCopy.type === 'video')) {
+                    const payload = msgCopy.fileData || msgCopy.audioData || msgCopy.mediaData || '';
+                    if (payload) {
+                        const extractedFile = pushBinaryDataUri(VORTEX_BACKUP_SUBFOLDERS.chatMedia, `msg_${chatId}_${m.id}`, payload);
+                        chatMediaIndex.push({
+                            chatId,
+                            messageId: m.id,
+                            type: msgCopy.type || 'media',
+                            senderUid: msgCopy.senderUid || msgCopy.sender || '',
+                            createdAt: msgCopy.createdAt || null,
+                            extractedFile,
+                            mediaPayload: payload
+                        });
+                        totalChatMedia++;
+                    }
+                }
+                resolvedMsgs.push(msgCopy);
+                totalTextMsgs++;
+            }
+            textChats.push({ chatId, messages: resolvedMsgs });
+        }
+    }
+
+    onProgress(60, 'Coletando postagens, stories e catálogo...');
+    let userPosts = [];
+    let userStories = [];
+    let userCatalog = [];
+    let userOrders = [];
+
+    if (hasFirestore && typeof query === 'function' && typeof where === 'function') {
+        if (config.includePosts) {
+            try {
+                const pSnap = await getDocs(query(collection(db, 'posts'), where('authorUid', '==', uid)));
+                for (const d of (pSnap?.docs || [])) {
+                    const p = { id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) };
+                    if (p.hasChunks && typeof loadMediaWithChunks === 'function' && !p.mediaData) {
+                        const loaded = await loadMediaWithChunks('posts', p.id).catch(() => '');
+                        if (loaded) p.mediaData = loaded;
+                    }
+                    if (p.mediaData) {
+                        p._backupExtractedFile = pushBinaryDataUri(VORTEX_BACKUP_SUBFOLDERS.posts, `post_${p.id}`, p.mediaData);
+                    }
+                    userPosts.push(p);
+                }
+            } catch (_) {}
+        }
+
+        if (config.includeStories) {
+            try {
+                const sSnap = await getDocs(query(collection(db, 'stories'), where('authorUid', '==', uid)));
+                for (const d of (sSnap?.docs || [])) {
+                    const st = { id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) };
+                    if (st.src) {
+                        st._backupExtractedFile = pushBinaryDataUri(VORTEX_BACKUP_SUBFOLDERS.stories, `story_${st.id}`, st.src);
+                    }
+                    userStories.push(st);
+                }
+            } catch (_) {}
+        }
+
+        if (config.includeProducts) {
+            userCatalog = await readSubcolDocs(['users', uid, 'catalog']);
+            try {
+                const seenOrders = new Set();
+                const buyerSnap = await getDocs(query(collection(db, 'orders'), where('buyerUid', '==', uid)));
+                const sellerSnap = await getDocs(query(collection(db, 'orders'), where('sellerUid', '==', uid)));
+                [...(buyerSnap?.docs || []), ...(sellerSnap?.docs || [])].forEach((d) => {
+                    if (!seenOrders.has(d.id)) {
+                        seenOrders.add(d.id);
+                        userOrders.push({ id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) });
+                    }
+                });
+            } catch (_) {}
+        }
+    }
+
+    onProgress(80, 'Organizando pastas separadas do backup...');
+    if (config.includeProfile) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.profile, 'perfil_e_configuracoes.json', {
+            uid,
+            exportedAt: Date.now(),
+            appVersion: getEffectiveAppVersion(),
+            profile: userProfileData,
+            localSettings,
+            backupConfig: config
+        });
+    }
+    if (config.includeMessages) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.textMessages, 'conversas_e_mensagens.json', {
+            uid,
+            totalMessages: totalTextMsgs,
+            chats: textChats
+        });
+    }
+    if (config.includeChatMedia) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.chatMedia, 'indice_midias_chat.json', {
+            uid,
+            totalMedia: totalChatMedia,
+            items: chatMediaIndex
+        });
+    }
+    if (config.includePosts) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.posts, 'postagens.json', {
+            uid,
+            totalPosts: userPosts.length,
+            posts: userPosts
+        });
+    }
+    if (config.includeStories) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.stories, 'stories.json', {
+            uid,
+            totalStories: userStories.length,
+            stories: userStories
+        });
+    }
+    if (config.includeProducts) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.products, 'produtos_e_pedidos.json', {
+            uid,
+            totalProducts: userCatalog.length,
+            totalOrders: userOrders.length,
+            products: userCatalog,
+            orders: userOrders
+        });
+    }
+    if (config.includeContacts) {
+        pushJson(VORTEX_BACKUP_SUBFOLDERS.contacts, 'contatos_e_extras.json', {
+            uid,
+            contacts,
+            groups,
+            blocked,
+            muted
+        });
+    }
+
+    const counts = {
+        profile: config.includeProfile ? 1 : 0,
+        textMessages: totalTextMsgs,
+        chatMedia: totalChatMedia,
+        posts: userPosts.length,
+        stories: userStories.length,
+        products: userCatalog.length,
+        contacts: contacts.length + groups.length
+    };
+    lastCollectedBackupCounts = { ...counts };
+
+    const manifestData = {
+        platform: 'VORTEX VIP',
+        appVersion: getEffectiveAppVersion(),
+        folderName,
+        uid,
+        createdAt: Date.now(),
+        subfolders: VORTEX_BACKUP_SUBFOLDERS,
+        counts,
+        files: entries.map((e) => e.path)
+    };
+    pushJson('', 'manifesto_backup_vortex1.json', manifestData);
+
+    return {
+        folderName,
+        uid,
+        createdAt: manifestData.createdAt,
+        counts,
+        manifest: manifestData,
+        entries
+    };
+}
+
+async function gdriveFetchJson(url, token, init = {}, fetchFn = fetch) {
+    const headers = {
+        Authorization: `Bearer ${token}`,
+        ...(init.headers || {})
+    };
+    const res = await fetchFn(url, { ...init, headers });
+    const text = typeof res.text === 'function' ? await res.text() : '';
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch (_) {}
+    if (!res.ok) {
+        throw new Error(json?.error?.message || `Google Drive HTTP ${res.status}`);
+    }
+    return json;
+}
+
+async function gdriveFindOrCreateFolder(token, name, parentId = null, fetchFn = fetch) {
+    const escaped = String(name).replace(/'/g, "\\'");
+    const qParts = [
+        `name = '${escaped}'`,
+        `mimeType = 'application/vnd.google-apps.folder'`,
+        'trashed = false'
+    ];
+    if (parentId) qParts.push(`'${parentId}' in parents`);
+    const searchUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(qParts.join(' and '))}&fields=files(id,name)&spaces=drive`;
+    const found = await gdriveFetchJson(searchUrl, token, { method: 'GET' }, fetchFn);
+    if (found?.files?.length > 0) {
+        return found.files[0].id;
+    }
+    const created = await gdriveFetchJson('https://www.googleapis.com/drive/v3/files?fields=id,name', token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name,
+            mimeType: 'application/vnd.google-apps.folder',
+            ...(parentId ? { parents: [parentId] } : {})
+        })
+    }, fetchFn);
+    return created.id;
+}
+
+async function gdriveUploadFileMultipart(token, { name, mimeType, parentId, bytes }, fetchFn = fetch) {
+    const escaped = String(name).replace(/'/g, "\\'");
+    const q = `name = '${escaped}' and '${parentId}' in parents and trashed = false`;
+    const listRes = await gdriveFetchJson(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&spaces=drive`,
+        token,
+        { method: 'GET' },
+        fetchFn
+    );
+    const existingId = listRes?.files?.[0]?.id || null;
+    const boundary = `vortex_backup_boundary_${Date.now()}`;
+    const metaObj = existingId ? { name, mimeType } : { name, mimeType, parents: [parentId] };
+    const b64 = bytesToBase64(bytes instanceof Uint8Array ? bytes : utf8ToBytes(bytes || ''));
+    const body =
+        `--${boundary}\r\n` +
+        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+        `${JSON.stringify(metaObj)}\r\n` +
+        `--${boundary}\r\n` +
+        `Content-Type: ${mimeType || 'application/octet-stream'}\r\n` +
+        `Content-Transfer-Encoding: base64\r\n\r\n` +
+        `${b64}\r\n` +
+        `--${boundary}--`;
+
+    const uploadUrl = existingId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart&fields=id,name`
+        : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name`;
+
+    return gdriveFetchJson(uploadUrl, token, {
+        method: existingId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body
+    }, fetchFn);
+}
+
+export async function uploadVortexBackupToGoogleDrive(options = {}) {
+    const session = getGoogleDriveBackupSession();
+    if (!session?.accessToken) {
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Conecte ao Google Drive', 'Clique primeiro em "Conectar com o Google Drive".', 'yellow');
+        }
+        return { ok: false, error: 'not_connected' };
+    }
+
+    const fetchFn = options.fetchImpl || (typeof fetch === 'function' ? fetch : (typeof window !== 'undefined' && typeof window.fetch === 'function' ? window.fetch : null));
+    if (!fetchFn) return { ok: false, error: 'no_fetch' };
+
+    updateBackupProgressUI(5, 'Iniciando backup para o Google Drive...', true);
+    try {
+        const pkg = await collectUserFullBackupPackage({
+            onProgress: (p, msg) => updateBackupProgressUI(Math.min(50, Math.round(p * 0.5)), msg, true)
+        });
+
+        updateBackupProgressUI(55, `Criando pasta "${pkg.folderName}" no Google Drive...`, true);
+        const rootFolderId = await gdriveFindOrCreateFolder(session.accessToken, pkg.folderName, null, fetchFn);
+
+        const subfolderIds = { '': rootFolderId };
+        const neededSubfolders = [...new Set(pkg.entries.map((e) => e.subfolder).filter(Boolean))];
+        for (const sub of neededSubfolders) {
+            subfolderIds[sub] = await gdriveFindOrCreateFolder(session.accessToken, sub, rootFolderId, fetchFn);
+        }
+
+        const total = Math.max(1, pkg.entries.length);
+        for (let i = 0; i < pkg.entries.length; i++) {
+            const entry = pkg.entries[i];
+            const parentId = subfolderIds[entry.subfolder || ''] || rootFolderId;
+            await gdriveUploadFileMultipart(session.accessToken, {
+                name: entry.fileName,
+                mimeType: entry.mimeType,
+                parentId,
+                bytes: entry.bytes
+            }, fetchFn);
+            const pct = 60 + Math.round(((i + 1) / total) * 38);
+            updateBackupProgressUI(pct, `Enviando ${entry.fileName} (${i + 1}/${total})...`, true);
+        }
+
+        saveLastBackupMeta({
+            provider: 'gdrive',
+            folderName: pkg.folderName,
+            rootFolderId,
+            createdAt: pkg.createdAt,
+            counts: pkg.counts
+        });
+        updateBackupProgressUI(100, `Backup salvo em "${pkg.folderName}"!`, true);
+        renderBackupSecurityUI();
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Backup Concluído no Drive! ☁️', `Tudo salvo na pasta "${pkg.folderName}" com pastas separadas.`, 'green');
+        }
+        return { ok: true, folderName: pkg.folderName, rootFolderId, subfolderIds, counts: pkg.counts, filesCount: pkg.entries.length };
+    } catch (err) {
+        console.warn('[Backup Drive] Erro ao enviar backup:', err);
+        updateBackupProgressUI(0, `Erro: ${err?.message || 'Falha no Google Drive'}`, true);
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Erro no Backup', err?.message || 'Falha ao enviar para o Google Drive.', 'red');
+        }
+        return { ok: false, error: err?.message || 'upload_error' };
+    }
+}
+
+export async function applyRestoredVortexBackupData(bundle = {}, options = {}) {
+    const uid = getBackupUid();
+    if (!uid || uid === 'guest') {
+        throw new Error('Faça login na sua conta VORTEX VIP antes de restaurar o backup.');
+    }
+    const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
+    const hasFirestore = typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function';
+    const restoredCounts = { profile: 0, messages: 0, posts: 0, stories: 0, products: 0, contacts: 0 };
+
+    onProgress(55, 'Restaurando perfil e configurações...');
+    if (bundle.profileData?.profile && typeof bundle.profileData.profile === 'object') {
+        const prof = { ...bundle.profileData.profile, uid };
+        currentProfile = { ...(currentProfile || {}), ...prof };
+        if (hasFirestore) {
+            await setDoc(doc(db, 'users', uid), prof, { merge: true });
+        }
+        restoredCounts.profile = 1;
+    }
+    if (bundle.profileData?.localSettings && typeof bundle.profileData.localSettings === 'object') {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                Object.entries(bundle.profileData.localSettings).forEach(([k, v]) => {
+                    if (k && v !== null && v !== undefined) localStorage.setItem(k, String(v));
+                });
+            }
+        } catch (_) {}
+    }
+
+    onProgress(68, 'Restaurando contatos, grupos, bloqueados e silenciados...');
+    if (bundle.contactsData && hasFirestore) {
+        const subSets = [
+            ['contacts', bundle.contactsData.contacts],
+            ['groups', bundle.contactsData.groups],
+            ['blocked', bundle.contactsData.blocked],
+            ['muted', bundle.contactsData.muted]
+        ];
+        for (const [subName, list] of subSets) {
+            for (const item of (Array.isArray(list) ? list : [])) {
+                const docId = item?.id || item?.uid || item?.groupId;
+                if (!docId) continue;
+                await setDoc(doc(db, 'users', uid, subName, String(docId)), item, { merge: true });
+                restoredCounts.contacts++;
+            }
+        }
+    }
+
+    onProgress(78, 'Restaurando mensagens, áudios, fotos e vídeos...');
+    if (bundle.messagesData?.chats && hasFirestore) {
+        for (const ch of bundle.messagesData.chats) {
+            const chatId = ch?.chatId;
+            if (!chatId || !Array.isArray(ch.messages)) continue;
+            for (const m of ch.messages) {
+                const msgId = m?.id || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                const msgClone = { ...m };
+                delete msgClone.id;
+                const payload = msgClone.fileData || '';
+                if (payload && typeof saveMediaWithChunks === 'function') {
+                    await saveMediaWithChunks(`chats/${chatId}/messages`, msgClone, 'fileData', payload, String(msgId));
+                } else {
+                    await setDoc(doc(db, 'chats', chatId, 'messages', String(msgId)), msgClone, { merge: true });
+                }
+                restoredCounts.messages++;
+            }
+        }
+    }
+
+    onProgress(88, 'Restaurando postagens e stories...');
+    if (bundle.postsData?.posts && hasFirestore) {
+        for (const p of bundle.postsData.posts) {
+            const pid = p?.id;
+            if (!pid) continue;
+            const postClone = { ...p, authorUid: p.authorUid || uid };
+            delete postClone.id;
+            delete postClone._backupExtractedFile;
+            if (postClone.mediaData && typeof saveMediaWithChunks === 'function') {
+                await saveMediaWithChunks('posts', postClone, 'mediaData', postClone.mediaData, String(pid));
+            } else {
+                await setDoc(doc(db, 'posts', String(pid)), postClone, { merge: true });
+            }
+            restoredCounts.posts++;
+        }
+    }
+    if (bundle.storiesData?.stories && hasFirestore) {
+        for (const s of bundle.storiesData.stories) {
+            const sid = s?.id;
+            if (!sid) continue;
+            const storyClone = { ...s, authorUid: s.authorUid || uid };
+            delete storyClone.id;
+            delete storyClone._backupExtractedFile;
+            if (storyClone.src && typeof saveMediaWithChunks === 'function') {
+                await saveMediaWithChunks('stories', storyClone, 'src', storyClone.src, String(sid));
+            } else {
+                await setDoc(doc(db, 'stories', String(sid)), storyClone, { merge: true });
+            }
+            restoredCounts.stories++;
+        }
+    }
+
+    onProgress(95, 'Restaurando produtos do catálogo...');
+    if (bundle.productsData?.products && hasFirestore) {
+        for (const prod of bundle.productsData.products) {
+            const prodId = prod?.id;
+            if (!prodId) continue;
+            const prodClone = { ...prod };
+            delete prodClone.id;
+            await setDoc(doc(db, 'users', uid, 'catalog', String(prodId)), prodClone, { merge: true });
+            restoredCounts.products++;
+        }
+    }
+
+    if (typeof applyUserTheme === 'function') try { applyUserTheme(); } catch (_) {}
+    if (typeof updateProfileDOM === 'function') try { updateProfileDOM(); } catch (_) {}
+    if (typeof updateBetaTesterUI === 'function') try { updateBetaTesterUI(); } catch (_) {}
+    if (typeof applyPinnedSortToChatList === 'function') try { applyPinnedSortToChatList(); } catch (_) {}
+    onProgress(100, 'Restauração concluída com sucesso!');
+    renderBackupSecurityUI();
+    return { ok: true, restoredCounts };
+}
+
+export async function restoreVortexBackupFromGoogleDrive(options = {}) {
+    const session = getGoogleDriveBackupSession();
+    if (!session?.accessToken) {
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Conecte ao Google Drive', 'Conecte sua conta do Google Drive antes de restaurar.', 'yellow');
+        }
+        return { ok: false, error: 'not_connected' };
+    }
+    const fetchFn = options.fetchImpl || (typeof fetch === 'function' ? fetch : (typeof window !== 'undefined' && typeof window.fetch === 'function' ? window.fetch : null));
+    if (!fetchFn) return { ok: false, error: 'no_fetch' };
+
+    const config = getVortexBackupConfig();
+    const folderName = String(options.folderName || config.folderName || VORTEX_BACKUP_DEFAULT_FOLDER).trim();
+    updateBackupProgressUI(10, `Localizando pasta "${folderName}" no Google Drive...`, true);
+
+    try {
+        const escapedRoot = folderName.replace(/'/g, "\\'");
+        const rootSearch = await gdriveFetchJson(
+            `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name = '${escapedRoot}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`)}&fields=files(id,name)&spaces=drive`,
+            session.accessToken,
+            { method: 'GET' },
+            fetchFn
+        );
+        const rootId = rootSearch?.files?.[0]?.id;
+        if (!rootId) {
+            throw new Error(`Pasta "${folderName}" não encontrada no Google Drive.`);
+        }
+
+        const subRes = await gdriveFetchJson(
+            `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`)}&fields=files(id,name)&spaces=drive`,
+            session.accessToken,
+            { method: 'GET' },
+            fetchFn
+        );
+        const subFolderMap = new Map((subRes?.files || []).map((f) => [f.name, f.id]));
+
+        const readJsonFromFolder = async (folderId, fileName) => {
+            if (!folderId) return null;
+            const escapedFile = fileName.replace(/'/g, "\\'");
+            const fList = await gdriveFetchJson(
+                `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name = '${escapedFile}' and '${folderId}' in parents and trashed = false`)}&fields=files(id,name)&spaces=drive`,
+                session.accessToken,
+                { method: 'GET' },
+                fetchFn
+            );
+            const fid = fList?.files?.[0]?.id;
+            if (!fid) return null;
+            return gdriveFetchJson(`https://www.googleapis.com/drive/v3/files/${fid}?alt=media`, session.accessToken, { method: 'GET' }, fetchFn);
+        };
+
+        updateBackupProgressUI(30, 'Baixando arquivos do backup no Google Drive...', true);
+        const bundle = {
+            profileData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.profile), 'perfil_e_configuracoes.json'),
+            messagesData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.textMessages), 'conversas_e_mensagens.json'),
+            chatMediaData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.chatMedia), 'indice_midias_chat.json'),
+            postsData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.posts), 'postagens.json'),
+            storiesData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.stories), 'stories.json'),
+            productsData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.products), 'produtos_e_pedidos.json'),
+            contactsData: await readJsonFromFolder(subFolderMap.get(VORTEX_BACKUP_SUBFOLDERS.contacts), 'contatos_e_extras.json')
+        };
+
+        const res = await applyRestoredVortexBackupData(bundle, {
+            onProgress: (p, msg) => updateBackupProgressUI(p, msg, true)
+        });
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Backup Restaurado! ✅', `Tudo da pasta "${folderName}" foi restaurado na VORTEX VIP.`, 'green');
+        }
+        return res;
+    } catch (err) {
+        console.warn('[Backup Drive] Erro ao restaurar:', err);
+        updateBackupProgressUI(0, `Erro: ${err?.message || 'Falha ao restaurar'}`, true);
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Erro na Restauração', err?.message || 'Não foi possível restaurar o backup do Google Drive.', 'red');
+        }
+        return { ok: false, error: err?.message || 'restore_error' };
+    }
+}
+
+export async function downloadVortexBackupZipToPc(options = {}) {
+    updateBackupProgressUI(10, 'Gerando pacote ZIP completo...', true);
+    try {
+        const pkg = await collectUserFullBackupPackage({
+            onProgress: (p, msg) => updateBackupProgressUI(Math.min(85, p), msg, true)
+        });
+        updateBackupProgressUI(92, `Compactando ${pkg.entries.length} arquivo(s) em .ZIP...`, true);
+        const zipBytes = buildVortexBackupZipUint8Array(pkg.entries);
+        const fileName = `${pkg.folderName}.zip`;
+
+        if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob === 'function') {
+            try {
+                const blob = new Blob([zipBytes], { type: 'application/zip' });
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = fileName;
+                a.style.display = 'none';
+                document.body?.appendChild?.(a);
+                a.click?.();
+                setTimeout(() => {
+                    a.remove?.();
+                    try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+                }, 1500);
+            } catch (_) {}
+        }
+
+        saveLastBackupMeta({
+            provider: 'zip',
+            folderName: pkg.folderName,
+            createdAt: pkg.createdAt,
+            counts: pkg.counts
+        });
+        updateBackupProgressUI(100, `ZIP "${fileName}" pronto para download!`, true);
+        renderBackupSecurityUI();
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('ZIP Gerado! 📦', `Arquivo "${fileName}" baixado com todas as pastas separadas.`, 'green');
+        }
+        return { ok: true, fileName, zipBytes, byteLength: zipBytes.length, counts: pkg.counts, entries: pkg.entries };
+    } catch (err) {
+        console.warn('[Backup ZIP] Erro ao gerar ZIP:', err);
+        updateBackupProgressUI(0, `Erro: ${err?.message || 'Falha ao gerar ZIP'}`, true);
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Erro no ZIP', err?.message || 'Não foi possível gerar o arquivo ZIP.', 'red');
+        }
+        return { ok: false, error: err?.message || 'zip_error' };
+    }
+}
+
+export async function restoreVortexBackupFromZipFile(fileOrBytes, options = {}) {
+    updateBackupProgressUI(15, 'Lendo arquivo .ZIP do backup...', true);
+    try {
+        let u8;
+        if (fileOrBytes instanceof Uint8Array) u8 = fileOrBytes;
+        else if (fileOrBytes instanceof ArrayBuffer) u8 = new Uint8Array(fileOrBytes);
+        else if (fileOrBytes && typeof fileOrBytes.arrayBuffer === 'function') u8 = new Uint8Array(await fileOrBytes.arrayBuffer());
+        else throw new Error('Selecione um arquivo .zip válido.');
+
+        const filesMap = parseVortexBackupZipUint8Array(u8);
+        const findJson = (suffix) => {
+            const matchedKey = Object.keys(filesMap).find((k) => k.endsWith(suffix));
+            if (!matchedKey) return null;
+            try { return JSON.parse(bytesToUtf8(filesMap[matchedKey])); } catch (_) { return null; }
+        };
+
+        const bundle = {
+            profileData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.profile}/perfil_e_configuracoes.json`),
+            messagesData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.textMessages}/conversas_e_mensagens.json`),
+            chatMediaData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.chatMedia}/indice_midias_chat.json`),
+            postsData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.posts}/postagens.json`),
+            storiesData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.stories}/stories.json`),
+            productsData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.products}/produtos_e_pedidos.json`),
+            contactsData: findJson(`/${VORTEX_BACKUP_SUBFOLDERS.contacts}/contatos_e_extras.json`)
+        };
+        const res = await applyRestoredVortexBackupData(bundle, {
+            onProgress: (p, msg) => updateBackupProgressUI(p, msg, true)
+        });
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Backup ZIP Restaurado! ✅', 'Todos os seus dados do arquivo .ZIP foram restaurados.', 'green');
+        }
+        return res;
+    } catch (err) {
+        console.warn('[Backup ZIP] Erro ao restaurar ZIP:', err);
+        updateBackupProgressUI(0, `Erro: ${err?.message || 'ZIP inválido'}`, true);
+        if (!options.silent && typeof showToast === 'function') {
+            showToast('Erro ao Restaurar ZIP', err?.message || 'Não foi possível ler o arquivo ZIP.', 'red');
+        }
+        return { ok: false, error: err?.message || 'zip_restore_error' };
+    }
+}
+
+export function renderBackupSecurityUI() {
+    if (typeof document === 'undefined') return;
+    const cfg = getVortexBackupConfig();
+    const sess = getGoogleDriveBackupSession();
+    const meta = getLastBackupMeta();
+
+    const statusPill = document.getElementById('backup-gdrive-status-pill');
+    const accountLabel = document.getElementById('backup-gdrive-account-label');
+    const connectBtn = document.getElementById('backup-connect-gdrive-btn');
+    const disconnectBtn = document.getElementById('backup-disconnect-gdrive-btn');
+    const rootPreviewSpan = document.getElementById('backup-preview-root-folder-name');
+    const lastSummary = document.getElementById('backup-last-summary-text');
+    const settingsBadge = document.getElementById('backup-setting-status-badge');
+
+    if (statusPill) {
+        statusPill.textContent = sess ? 'Conectado ✓' : 'Desconectado';
+        statusPill.classList?.toggle('is-connected', Boolean(sess));
+    }
+    if (accountLabel) {
+        accountLabel.textContent = sess
+            ? `Conectado como ${sess.email} • Pasta alvo: ${cfg.folderName}`
+            : `Não conectado • Pasta alvo: ${cfg.folderName}`;
+    }
+    if (connectBtn) connectBtn.style.display = sess ? 'none' : 'inline-flex';
+    if (disconnectBtn) disconnectBtn.style.display = sess ? 'inline-flex' : 'none';
+    if (rootPreviewSpan) rootPreviewSpan.textContent = cfg.folderName;
+    if (settingsBadge) settingsBadge.textContent = sess ? 'Drive Conectado ✓' : 'Google Drive & ZIP';
+
+    if (lastSummary && meta?.createdAt) {
+        const dtStr = new Date(meta.createdAt).toLocaleString('pt-BR');
+        lastSummary.textContent = `Último backup (${meta.provider === 'zip' ? 'PC .ZIP' : 'Google Drive'}) em ${dtStr} na pasta "${meta.folderName}".`;
+    }
+
+    const folderInput = document.getElementById('backup-folder-name-input');
+    const freqSelect = document.getElementById('backup-frequency-select');
+    if (folderInput) folderInput.value = cfg.folderName;
+    if (freqSelect) freqSelect.value = cfg.frequency || 'manual';
+
+    const checkMap = [
+        ['backup-opt-profile', 'includeProfile'],
+        ['backup-opt-messages', 'includeMessages'],
+        ['backup-opt-chat-media', 'includeChatMedia'],
+        ['backup-opt-posts', 'includePosts'],
+        ['backup-opt-stories', 'includeStories'],
+        ['backup-opt-products', 'includeProducts'],
+        ['backup-opt-contacts', 'includeContacts']
+    ];
+    checkMap.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = cfg[key] !== false;
+    });
+
+    const foldersList = document.getElementById('backup-folders-preview-list');
+    if (foldersList) {
+        const counts = meta?.counts || lastCollectedBackupCounts;
+        const rows = [
+            { name: VORTEX_BACKUP_SUBFOLDERS.profile, label: 'Perfil & Configurações', count: `${counts.profile || 0} conta` },
+            { name: VORTEX_BACKUP_SUBFOLDERS.textMessages, label: 'Mensagens de Texto', count: `${counts.textMessages || 0} msgs` },
+            { name: VORTEX_BACKUP_SUBFOLDERS.chatMedia, label: 'Áudios, Fotos & Vídeos', count: `${counts.chatMedia || 0} mídias` },
+            { name: VORTEX_BACKUP_SUBFOLDERS.posts, label: 'Postagens (Fotos/Vídeos)', count: `${counts.posts || 0} posts` },
+            { name: VORTEX_BACKUP_SUBFOLDERS.stories, label: 'Stories', count: `${counts.stories || 0} stories` },
+            { name: VORTEX_BACKUP_SUBFOLDERS.products, label: 'Produtos & Catálogo', count: `${counts.products || 0} itens` },
+            { name: VORTEX_BACKUP_SUBFOLDERS.contacts, label: 'Contatos & Grupos', count: `${counts.contacts || 0} regs` }
+        ];
+        foldersList.innerHTML = rows.map((r) => `
+            <div class="backup-folder-pill-card">
+                <span>📁 ${escapeHTML(cfg.folderName)}/${escapeHTML(r.name)}</span>
+                <strong>${escapeHTML(r.count)}</strong>
+            </div>
+        `).join('');
+    }
+}
+
+export function openBackupSecurityScreen() {
+    if (!currentUser) {
+        if (typeof showToast === 'function') showToast('Conta Necessária', 'Entre na sua conta VORTEX VIP para acessar Copiar de Segurança.', 'yellow');
+        return false;
+    }
+    const panel = document.getElementById('backup-security-panel');
+    if (!panel) return false;
+    panel.classList?.add('active');
+    panel.setAttribute?.('aria-hidden', 'false');
+    renderBackupSecurityUI();
+    if (typeof window !== 'undefined' && window.lucide) {
+        try { window.lucide.createIcons(); } catch (_) {}
+    }
+    return true;
+}
+
+export function closeBackupSecurityScreen() {
+    const panel = document.getElementById('backup-security-panel');
+    if (!panel) return false;
+    panel.classList?.remove('active');
+    panel.setAttribute?.('aria-hidden', 'true');
+    return true;
+}
+
+export function initBackupSecurityUI() {
+    if (typeof document === 'undefined') return;
+    const bindClick = (id, fn) => {
+        const el = document.getElementById(id);
+        if (el && !el.dataset?.boundBackup) {
+            if (el.dataset) el.dataset.boundBackup = 'true';
+            el.addEventListener('click', fn);
+        }
+    };
+
+    bindClick('open-backup-security-btn', () => {
+        try { if (typeof playSound === 'function' && typeof clickSound !== 'undefined') playSound(clickSound); } catch (_) {}
+        openBackupSecurityScreen();
+    });
+    bindClick('close-backup-security-btn', () => closeBackupSecurityScreen());
+    bindClick('backup-connect-gdrive-btn', () => connectGoogleDriveForBackup());
+    bindClick('backup-disconnect-gdrive-btn', () => disconnectGoogleDriveForBackup());
+    bindClick('backup-toggle-config-btn', () => {
+        const drawer = document.getElementById('backup-config-drawer');
+        if (drawer) drawer.style.display = (drawer.style.display === 'none' || !drawer.style.display) ? 'flex' : 'none';
+    });
+    bindClick('backup-save-config-btn', () => {
+        saveVortexBackupConfig({
+            folderName: document.getElementById('backup-folder-name-input')?.value || VORTEX_BACKUP_DEFAULT_FOLDER,
+            frequency: document.getElementById('backup-frequency-select')?.value || 'manual',
+            includeProfile: Boolean(document.getElementById('backup-opt-profile')?.checked),
+            includeMessages: Boolean(document.getElementById('backup-opt-messages')?.checked),
+            includeChatMedia: Boolean(document.getElementById('backup-opt-chat-media')?.checked),
+            includePosts: Boolean(document.getElementById('backup-opt-posts')?.checked),
+            includeStories: Boolean(document.getElementById('backup-opt-stories')?.checked),
+            includeProducts: Boolean(document.getElementById('backup-opt-products')?.checked),
+            includeContacts: Boolean(document.getElementById('backup-opt-contacts')?.checked)
+        });
+    });
+    bindClick('backup-run-gdrive-btn', () => uploadVortexBackupToGoogleDrive());
+    bindClick('backup-restore-gdrive-btn', () => restoreVortexBackupFromGoogleDrive());
+    bindClick('backup-download-zip-btn', () => downloadVortexBackupZipToPc());
+    bindClick('backup-restore-zip-btn', () => document.getElementById('backup-restore-zip-input')?.click?.());
+
+    const zipInput = document.getElementById('backup-restore-zip-input');
+    if (zipInput && !zipInput.dataset?.boundBackup) {
+        if (zipInput.dataset) zipInput.dataset.boundBackup = 'true';
+        zipInput.addEventListener('change', async (e) => {
+            const file = e?.target?.files?.[0];
+            if (file) await restoreVortexBackupFromZipFile(file);
+            if (e?.target) e.target.value = '';
+        });
+    }
+}
+
+if (typeof document !== 'undefined') {
+    initBackupSecurityUI();
+}
+
+if (typeof window !== 'undefined') {
+    window.VORTEX_BACKUP_DEFAULT_FOLDER = VORTEX_BACKUP_DEFAULT_FOLDER;
+    window.VORTEX_BACKUP_SUBFOLDERS = VORTEX_BACKUP_SUBFOLDERS;
+    window.getVortexBackupConfig = getVortexBackupConfig;
+    window.saveVortexBackupConfig = saveVortexBackupConfig;
+    window.getGoogleDriveBackupSession = getGoogleDriveBackupSession;
+    window.connectGoogleDriveForBackup = connectGoogleDriveForBackup;
+    window.disconnectGoogleDriveForBackup = disconnectGoogleDriveForBackup;
+    window.collectUserFullBackupPackage = collectUserFullBackupPackage;
+    window.buildVortexBackupZipUint8Array = buildVortexBackupZipUint8Array;
+    window.parseVortexBackupZipUint8Array = parseVortexBackupZipUint8Array;
+    window.uploadVortexBackupToGoogleDrive = uploadVortexBackupToGoogleDrive;
+    window.restoreVortexBackupFromGoogleDrive = restoreVortexBackupFromGoogleDrive;
+    window.downloadVortexBackupZipToPc = downloadVortexBackupZipToPc;
+    window.restoreVortexBackupFromZipFile = restoreVortexBackupFromZipFile;
+    window.applyRestoredVortexBackupData = applyRestoredVortexBackupData;
+    window.openBackupSecurityScreen = openBackupSecurityScreen;
+    window.closeBackupSecurityScreen = closeBackupSecurityScreen;
+    window.renderBackupSecurityUI = renderBackupSecurityUI;
+    window.initBackupSecurityUI = initBackupSecurityUI;
 }
 
 

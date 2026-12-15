@@ -1,6 +1,6 @@
 {
-  "version": "1.0.399",
-  "build": 399,
+  "version": "1.0.401",
+  "build": 401,
   "releaseDate": "2026-12-15",
-  "notes": "Giro de icones ADM somente ao clicar (sem loop infinito) e nova aba Tela Propria Controles para os 5 cards gerais do Painel ADM (v1.0.399)"
+  "notes": "Tela propria Copiar de Segurança em Configuracoes com Google Drive (pasta backup vortex1 com subpastas separadas), Configurar Backup, Restaurar Backup e Download/Restauracao ZIP no PC (v1.0.401)"
 }

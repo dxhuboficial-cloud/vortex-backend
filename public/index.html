@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.399">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.399">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.399">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.399">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.401">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.401">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.401">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.401">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.399" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.399" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.399"></noscript>
+    <link rel="preload" href="style.css?v=1.0.401" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.401" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.401"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.399" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.401" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.399">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.399">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.401">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.401">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.399</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.401</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -3642,6 +3642,22 @@
                     </button>
                 </div>
 
+                <!-- Item de Configuração: Copiar de Segurança (Google Drive & ZIP - v1.0.401) -->
+                <div class="setting-item backup-security-setting-row" id="backup-security-setting-item">
+                    <div class="setting-info">
+                        <div class="beta-tester-setting-header-row">
+                            <span class="setting-title backup-security-setting-title">
+                                <i data-lucide="hard-drive-download" class="backup-inline-icon"></i> Copiar de Segurança
+                            </span>
+                            <span class="backup-setting-status-badge" id="backup-setting-status-badge">Google Drive &amp; ZIP</span>
+                        </div>
+                        <small id="backup-setting-desc">Salve e restaure mensagens, mídias, postagens, produtos, perfil e configurações</small>
+                    </div>
+                    <button id="open-backup-security-btn" type="button" class="action-btn backup-security-open-btn" title="Abrir Copiar de Segurança">
+                        <i data-lucide="cloud"></i> <span>Copiar de Segurança</span>
+                    </button>
+                </div>
+
                 <!-- Item de Configuração: Programa Tester Beta VORTEX VIP ⚡ (v1.0.281) -->
                 <div class="setting-item beta-tester-setting-row" id="beta-tester-setting-item">
                     <div class="setting-info">
@@ -3702,6 +3718,172 @@
                 </div>
 
                 <button id="close-settings" class="close-btn drawer-cancel-btn">Voltar</button>
+            </div>
+        </div>
+
+        <!-- Tela Própria: Copiar de Segurança (Google Drive "backup vortex1" + ZIP PC - v1.0.401) -->
+        <div id="backup-security-panel" class="settings-panel backup-security-screen" aria-hidden="true">
+            <div class="backup-screen-topbar">
+                <button type="button" id="close-backup-security-btn" class="backup-screen-back-btn" title="Voltar para Configurações" aria-label="Voltar para Configurações">
+                    <i data-lucide="arrow-left"></i>
+                </button>
+                <div class="backup-screen-title-wrap">
+                    <h3 class="backup-screen-title">Copiar de Segurança ☁️</h3>
+                    <p class="backup-screen-subtitle">Backup completo da sua conta VORTEX VIP na pasta <strong>backup vortex1</strong> do Google Drive e no PC (.ZIP)</p>
+                </div>
+            </div>
+
+            <div id="backup-security-scroll-body" class="backup-screen-scroll-body">
+                <!-- Card 1: Conexão com o Google Drive -->
+                <section class="backup-card" id="backup-gdrive-card">
+                    <div class="backup-card-header">
+                        <div class="backup-card-title-wrap">
+                            <span class="backup-card-icon is-drive"><i data-lucide="hard-drive"></i></span>
+                            <div>
+                                <h4>Google Drive Pessoal</h4>
+                                <small id="backup-gdrive-account-label">Não conectado • Pasta alvo: backup vortex1</small>
+                            </div>
+                        </div>
+                        <span class="backup-gdrive-status-pill" id="backup-gdrive-status-pill">Desconectado</span>
+                    </div>
+                    <div class="backup-gdrive-actions-row">
+                        <button type="button" id="backup-connect-gdrive-btn" class="backup-action-btn is-drive">
+                            <i data-lucide="link"></i>
+                            <span>Conectar com o Google Drive</span>
+                        </button>
+                        <button type="button" id="backup-disconnect-gdrive-btn" class="backup-action-btn is-secondary" style="display: none;">
+                            <i data-lucide="unlink"></i>
+                            <span>Desconectar</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Card 2: Ações de Backup, Restauração e Download ZIP -->
+                <section class="backup-card" id="backup-actions-card">
+                    <div class="backup-card-header">
+                        <div class="backup-card-title-wrap">
+                            <span class="backup-card-icon is-backup"><i data-lucide="shield-check"></i></span>
+                            <div>
+                                <h4>Backup &amp; Recuperação Completa</h4>
+                                <small id="backup-last-summary-text">Salva mensagens, áudios, fotos, vídeos, postagens, stories, produtos, perfil e todas as configurações.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="backup-progress-box" class="backup-progress-box" style="display: none;">
+                        <div class="backup-progress-meta">
+                            <span id="backup-progress-status-text">Preparando backup...</span>
+                            <strong id="backup-progress-percent-text">0%</strong>
+                        </div>
+                        <div class="backup-progress-track">
+                            <div class="backup-progress-fill" id="backup-progress-bar-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="backup-actions-grid">
+                        <button type="button" id="backup-toggle-config-btn" class="backup-action-btn is-config">
+                            <i data-lucide="sliders-horizontal"></i>
+                            <span>Configurar Backup</span>
+                        </button>
+                        <button type="button" id="backup-run-gdrive-btn" class="backup-action-btn is-backup">
+                            <i data-lucide="cloud-upload"></i>
+                            <span>Fazer Backup</span>
+                        </button>
+                        <button type="button" id="backup-restore-gdrive-btn" class="backup-action-btn is-restore">
+                            <i data-lucide="rotate-ccw"></i>
+                            <span>Restaurar Backup</span>
+                        </button>
+                        <button type="button" id="backup-download-zip-btn" class="backup-action-btn is-zip">
+                            <i data-lucide="file-archive"></i>
+                            <span>Baixar Backup no PC (.ZIP)</span>
+                        </button>
+                        <button type="button" id="backup-restore-zip-btn" class="backup-action-btn is-zip-restore">
+                            <i data-lucide="upload"></i>
+                            <span>Restaurar de arquivo .ZIP do PC</span>
+                        </button>
+                        <input type="file" id="backup-restore-zip-input" accept=".zip,application/zip" style="display: none;">
+                    </div>
+                </section>
+
+                <!-- Painel Expansível: Configurar Backup -->
+                <section class="backup-card backup-config-drawer" id="backup-config-drawer" style="display: none;">
+                    <div class="backup-card-header">
+                        <div class="backup-card-title-wrap">
+                            <span class="backup-card-icon is-config"><i data-lucide="settings-2"></i></span>
+                            <div>
+                                <h4>Configurar Backup</h4>
+                                <small>Escolha o nome da pasta e tudo que será copiado e restaurado</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="backup-config-fields-row">
+                        <label class="backup-config-field">
+                            <span>Nome da pasta no Google Drive e ZIP</span>
+                            <input type="text" id="backup-folder-name-input" class="backup-text-input" value="backup vortex1" maxlength="60" placeholder="backup vortex1">
+                        </label>
+                        <label class="backup-config-field">
+                            <span>Frequência / Lembrete</span>
+                            <select id="backup-frequency-select" class="backup-select-input">
+                                <option value="manual">Manual (Quando eu clicar)</option>
+                                <option value="daily">Diário (Lembrete a cada 24h)</option>
+                                <option value="weekly">Semanal (Lembrete a cada 7 dias)</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div class="backup-config-checks-grid">
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-profile" checked>
+                            <span>01. Perfil e Todas as Configurações</span>
+                        </label>
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-messages" checked>
+                            <span>02. Mensagens de Texto (Conversas &amp; Grupos)</span>
+                        </label>
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-chat-media" checked>
+                            <span>03. Áudios, Fotos e Vídeos das Mensagens</span>
+                        </label>
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-posts" checked>
+                            <span>04. Postagens (Fotos, Vídeos, Reels &amp; Áudios)</span>
+                        </label>
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-stories" checked>
+                            <span>05. Stories</span>
+                        </label>
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-products" checked>
+                            <span>06. Produtos do Catálogo &amp; Pedidos</span>
+                        </label>
+                        <label class="backup-config-check-item">
+                            <input type="checkbox" id="backup-opt-contacts" checked>
+                            <span>07. Contatos, Grupos, Bloqueados &amp; Extras</span>
+                        </label>
+                    </div>
+
+                    <div class="backup-config-save-row">
+                        <button type="button" id="backup-save-config-btn" class="backup-action-btn is-backup">
+                            <i data-lucide="save"></i>
+                            <span>Salvar Configuração</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Card 3: Pastas Separadas dentro de backup vortex1 -->
+                <section class="backup-card" id="backup-folders-preview-card">
+                    <div class="backup-card-header">
+                        <div class="backup-card-title-wrap">
+                            <span class="backup-card-icon is-folders"><i data-lucide="folder-tree"></i></span>
+                            <div>
+                                <h4>Estrutura das Pastas (<span id="backup-preview-root-folder-name">backup vortex1</span>)</h4>
+                                <small>Cada categoria da VORTEX VIP ganha sua pasta separada no Google Drive e dentro do .ZIP</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="backup-folders-preview-list" class="backup-folders-grid"></div>
+                </section>
             </div>
         </div>
 
@@ -4644,7 +4826,7 @@
                     </div>
                 </div>
 
-                <!-- 14. Aba Tela Própria de Controles Gerais & Sistema ADM (v1.0.399) -->
+                <!-- 14. Aba Tela Própria de Controles Gerais & Sistema ADM (v1.0.401) -->
                 <div id="admin-view-controls" class="admin-view">
                     <div class="admin-controls-screen-header">
                         <div>
@@ -9850,6 +10032,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.399" defer></script>
+    <script type="module" src="script.js?v=1.0.401" defer></script>
 </body>
 </html>
