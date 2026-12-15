@@ -25460,7 +25460,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.394';
+export const CURRENT_APP_VERSION = '1.0.395';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -39801,37 +39801,45 @@ export function filterFeedPosts(posts = [], query = '') {
     });
 }
 
+export function submitFeedReelsSearch() {
+    const searchInput = document.getElementById('feed-search-input');
+    const queryVal = String(searchInput?.value || '');
+    currentFeedSearchQuery = queryVal;
+    renderPostsFeed(cachedFeedPosts);
+    if (queryVal.trim().length >= 2 && typeof trackFeedReelsSearchQuery === 'function') {
+        trackFeedReelsSearchQuery(queryVal, { fromSearchButton: true });
+    }
+    return queryVal;
+}
+
 export function setupFeedSearchListeners() {
     const searchInput = document.getElementById('feed-search-input');
     const clearBtn = document.getElementById('feed-search-clear-btn');
+    const submitBtn = document.getElementById('feed-search-submit-btn');
 
     if (searchInput && !searchInput.dataset.bound) {
         searchInput.dataset.bound = 'true';
-        let feedSearchTrackTimer = null;
         searchInput.addEventListener('input', () => {
             currentFeedSearchQuery = searchInput.value;
             renderPostsFeed(cachedFeedPosts);
-            if (feedSearchTrackTimer) clearTimeout(feedSearchTrackTimer);
-            const termSnapshot = searchInput.value;
-            if (String(termSnapshot || '').trim().length >= 2) {
-                feedSearchTrackTimer = setTimeout(() => {
-                    if (typeof trackFeedReelsSearchQuery === 'function') {
-                        trackFeedReelsSearchQuery(termSnapshot);
-                    }
-                }, 1200);
-            }
         });
         searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && typeof trackFeedReelsSearchQuery === 'function') {
-                if (feedSearchTrackTimer) clearTimeout(feedSearchTrackTimer);
-                trackFeedReelsSearchQuery(searchInput.value);
-            }
             if (e.key === 'Escape') {
-                if (feedSearchTrackTimer) clearTimeout(feedSearchTrackTimer);
                 searchInput.value = '';
                 currentFeedSearchQuery = '';
                 renderPostsFeed(cachedFeedPosts);
             }
+        });
+    }
+
+    if (submitBtn && !submitBtn.dataset.bound) {
+        submitBtn.dataset.bound = 'true';
+        submitBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
+                try { playSound(clickSound); } catch (_) {}
+            }
+            submitFeedReelsSearch();
         });
     }
 
@@ -75429,6 +75437,7 @@ export async function trackPlatformBehaviorEvent(eventKey, options = {}) {
 }
 
 export async function trackFeedReelsSearchQuery(rawQuery, options = {}) {
+    if (!options?.fromSearchButton && !options?.force) return false;
     const normalized = normalizeFeedSearchTermKey(rawQuery);
     if (!normalized) return false;
     const now = Number(options.now) || Date.now();
@@ -75457,6 +75466,98 @@ export async function trackFeedReelsSearchQuery(rawQuery, options = {}) {
         }
     } catch (_) {}
     return true;
+}
+
+export function isLikelyFakePartialSearchTerm(slug = '', allSlugs = []) {
+    const s = String(slug || '').trim().toLowerCase();
+    if (!s) return true;
+    if (s.length <= 2) return true;
+    const list = Array.isArray(allSlugs) ? allSlugs : [];
+    return list.some((other) => {
+        const o = String(other || '').trim().toLowerCase();
+        return o && o !== s && o.length > s.length && o.startsWith(s);
+    });
+}
+
+export async function adminDeleteFeedSearchTerm(slug) {
+    if (!isUserAdmin()) return false;
+    const targetSlug = String(slug || '').trim().toLowerCase();
+    if (!targetSlug) return false;
+
+    localFeedSearchTermsMap.delete(targetSlug);
+    localFeedSearchLastAt.delete(targetSlug);
+
+    if (typeof deleteDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+        try {
+            await deleteDoc(doc(db, PLATFORM_SEARCH_TERMS_COLLECTION, targetSlug));
+        } catch (err) {
+            console.warn('Erro ao apagar termo de pesquisa:', err);
+        }
+    }
+
+    if (adminPlatformAnalyticsCache?.feedSearches) {
+        const nextDocs = (adminPlatformAnalyticsCache.feedSearches.topTerms || []).filter((t) => t.slug !== targetSlug);
+        adminPlatformAnalyticsCache.feedSearches = computeFeedReelsSearchAnalytics(nextDocs);
+        renderAdminPlatformAnalytics(adminPlatformAnalyticsCache);
+    }
+    return true;
+}
+
+export async function adminCleanFakeFeedSearches() {
+    if (!isUserAdmin()) return { deletedCount: 0, remainingCount: 0 };
+    const docSlugs = new Set();
+    let allDocs = [];
+
+    localFeedSearchTermsMap.forEach((v, k) => {
+        docSlugs.add(k);
+        allDocs.push({ slug: k, ...v });
+    });
+
+    if (typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined' && db) {
+        try {
+            const snap = await getDocs(collection(db, PLATFORM_SEARCH_TERMS_COLLECTION));
+            snap?.docs?.forEach?.((d) => {
+                const s = String(d.id || '').trim().toLowerCase();
+                if (!s) return;
+                docSlugs.add(s);
+                allDocs.push({ slug: s, ...(typeof d.data === 'function' ? d.data() : {}) });
+            });
+        } catch (err) {
+            console.warn('Erro ao listar pesquisas para limpeza:', err);
+        }
+    }
+
+    const slugList = Array.from(docSlugs);
+    const fakeSlugs = slugList.filter((s) => isLikelyFakePartialSearchTerm(s, slugList));
+
+    for (const fakeSlug of fakeSlugs) {
+        localFeedSearchTermsMap.delete(fakeSlug);
+        localFeedSearchLastAt.delete(fakeSlug);
+        if (typeof deleteDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+            try {
+                await deleteDoc(doc(db, PLATFORM_SEARCH_TERMS_COLLECTION, fakeSlug));
+            } catch (_) {}
+        }
+    }
+
+    await loadAdminPlatformAnalytics();
+    renderAdminPlatformAnalytics();
+
+    if (typeof showToast === 'function') {
+        showToast(
+            'Pesquisas Limpas! 🧹',
+            fakeSlugs.length > 0
+                ? `${fakeSlugs.length} pesquisa(s) falsa(s)/incompleta(s) removida(s) do gráfico.`
+                : 'Nenhuma pesquisa falsa ou parcial encontrada.',
+            fakeSlugs.length > 0 ? 'green' : 'cyan'
+        );
+    }
+
+    return {
+        deletedCount: fakeSlugs.length,
+        deletedSlugs: fakeSlugs,
+        remainingCount: Math.max(0, slugList.length - fakeSlugs.length)
+    };
 }
 
 function resolveAnalyticsCountField(obj) {
@@ -76775,7 +76876,7 @@ function renderRankedBarsHTML(rows = [], options = {}) {
                                 <span class="analytics-rank-badge${rankClass}">#${rank}</span>
                                 <span>${escapeHTML(row.label || '')}</span>
                             </span>
-                            <span class="analytics-bar-row-val">${escapeHTML(String(row.valueLabel ?? val))}</span>
+                            <span class="analytics-bar-row-val">${escapeHTML(String(row.valueLabel ?? val))}${row.actionHTML || ''}</span>
                         </div>
                         <div class="analytics-bar-track">
                             <div class="analytics-bar-fill" style="width:${pct}%;background:${row.color || '#22d3ee'};"></div>
@@ -77112,10 +77213,19 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
                 value: t.count,
                 barPercent: t.barPercent,
                 valueLabel: `${t.count} busca(s) • ${t.percent}%`,
+                actionHTML: `<button type="button" class="analytics-search-delete-btn" data-delete-search-slug="${escapeHTML(t.slug)}" title="Apagar esta pesquisa do gráfico" aria-label="Apagar pesquisa ${escapeHTML(t.term)}">&times;</button>`,
                 color: '#c084fc'
             })),
-            { emptyText: 'Nenhuma pesquisa no Feed Reels registrada ainda. As buscas aparecerão aqui automaticamente.' }
+            { emptyText: 'Nenhuma pesquisa no Feed Reels registrada ainda. Só salva quando o usuário clicar na lupa.' }
         );
+        searchesEl.querySelectorAll?.('[data-delete-search-slug]')?.forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e?.preventDefault?.();
+                e?.stopPropagation?.();
+                const slugToDelete = btn.dataset?.deleteSearchSlug || btn.getAttribute?.('data-delete-search-slug');
+                if (slugToDelete) adminDeleteFeedSearchTerm(slugToDelete);
+            });
+        });
     }
 
     // 3. Canais em Alta
@@ -77547,6 +77657,14 @@ export function initAdminAnalyticsUI() {
         });
     }
 
+    const cleanFakeSearchesBtn = document.getElementById('admin-clean-fake-searches-btn');
+    if (cleanFakeSearchesBtn && !cleanFakeSearchesBtn.dataset.boundAnalytics) {
+        cleanFakeSearchesBtn.dataset.boundAnalytics = 'true';
+        cleanFakeSearchesBtn.addEventListener('click', () => {
+            adminCleanFakeFeedSearches();
+        });
+    }
+
     document.querySelectorAll?.('#admin-analytics-section-filters [data-analytics-section]')?.forEach((pill) => {
         if (!pill.dataset.boundAnalytics) {
             pill.dataset.boundAnalytics = 'true';
@@ -77566,6 +77684,10 @@ if (typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
     window.trackPlatformBehaviorEvent = trackPlatformBehaviorEvent;
     window.trackFeedReelsSearchQuery = trackFeedReelsSearchQuery;
+    window.submitFeedReelsSearch = submitFeedReelsSearch;
+    window.isLikelyFakePartialSearchTerm = isLikelyFakePartialSearchTerm;
+    window.adminDeleteFeedSearchTerm = adminDeleteFeedSearchTerm;
+    window.adminCleanFakeFeedSearches = adminCleanFakeFeedSearches;
     window.trackCatalogStoreInterest = trackCatalogStoreInterest;
     window.trackCatalogProductInterest = trackCatalogProductInterest;
     window.trackCatalogSearchQuery = trackCatalogSearchQuery;

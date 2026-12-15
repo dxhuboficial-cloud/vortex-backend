@@ -45217,6 +45217,84 @@ body.games-screen-active #main-fab-btn {
     color: #fda4af;
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - LUPA CLICÁVEL FEED REELS & LIMPEZA PESQUISAS FALSAS (v1.0.395)
+   ========================================================================== */
+.feed-search-submit-btn {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.feed-search-submit-btn:hover {
+    background: rgba(255, 240, 31, 0.14);
+    transform: scale(1.06);
+}
+
+.feed-search-submit-btn:active {
+    transform: scale(0.95);
+}
+
+.analytics-card-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.analytics-clean-fake-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.analytics-clean-fake-btn:hover {
+    background: rgba(239, 68, 68, 0.26);
+    color: #ffffff;
+}
+
+.analytics-search-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-size: 0.78rem;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.15s ease;
+}
+
+.analytics-search-delete-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+
 
 
 

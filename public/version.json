@@ -1,6 +1,6 @@
 {
-  "version": "1.0.394",
-  "build": 394,
+  "version": "1.0.395",
+  "build": 395,
   "releaseDate": "2026-12-15",
-  "notes": "Expansao da Central de Graficos ADM: Lucro VIP + Armazenamento, Loja de Moedas, Planos PRO/VIP vs Gratis, Lives Ao Vivo, Catalogo/Lojas e Perdas em Saques Pagos do Bau (v1.0.394)"
+  "notes": "Pesquisa do Feed Reels salva somente ao clicar na lupa (#feed-search-submit-btn), limpeza de termos falsos no Firestore e botoes ADM de exclusao no grafico (v1.0.395)"
 }
