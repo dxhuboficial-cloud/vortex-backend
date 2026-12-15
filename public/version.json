@@ -1,6 +1,6 @@
 {
-  "version": "1.0.395",
-  "build": 395,
+  "version": "1.0.399",
+  "build": 399,
   "releaseDate": "2026-12-15",
-  "notes": "Pesquisa do Feed Reels salva somente ao clicar na lupa (#feed-search-submit-btn), limpeza de termos falsos no Firestore e botoes ADM de exclusao no grafico (v1.0.395)"
+  "notes": "Giro de icones ADM somente ao clicar (sem loop infinito) e nova aba Tela Propria Controles para os 5 cards gerais do Painel ADM (v1.0.399)"
 }

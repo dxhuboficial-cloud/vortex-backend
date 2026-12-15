@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.395">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.395">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.395">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.395">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.399">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.399">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.399">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.399">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.395" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.395" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.395"></noscript>
+    <link rel="preload" href="style.css?v=1.0.399" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.399" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.399"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.395" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.399" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.395">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.395">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.399">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.399">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.395</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.399</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -3756,181 +3756,6 @@
                 </button>
             </div>
 
-            <!-- Faixa Horizontal com Barra de Rolagem para os 3 Controles do Painel ADM (v1.0.345) -->
-            <div class="admin-top-controls-strip" id="admin-top-controls-strip" role="region" aria-label="Controles rápidos do Painel ADM">
-            <!-- Banner de Controle de Manutenção Geral VORTEX VIP (v1.0.343) -->
-            <div class="admin-maintenance-banner" id="admin-maintenance-banner">
-                <div class="admin-maint-banner-left">
-                    <div class="admin-maint-header-row">
-                        <div class="admin-maint-icon-badge" id="admin-maint-icon-badge">
-                            <i data-lucide="wrench"></i>
-                        </div>
-                        <div class="admin-maint-title-row">
-                            <span class="admin-maint-title">Modo de Manutenção do VORTEX VIP</span>
-                            <span class="admin-maint-status-pill online" id="admin-maint-status-pill">
-                                <span class="maint-pulse-dot"></span>
-                                <span id="admin-maint-status-label">Online</span>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="admin-maint-text-box">
-                        <p class="admin-maint-description">
-                            Quando ativado, a tela amarela bloqueia todos os usuários comuns e visitantes.
-                            <strong>Administradores possuem bypass total e não são bloqueados.</strong>
-                        </p>
-                    </div>
-                </div>
-                <div class="admin-maint-banner-right">
-                    <button type="button" class="admin-maint-toggle-btn btn-activate" id="admin-toggle-maintenance-btn">
-                        <i data-lucide="power"></i>
-                        <span id="admin-toggle-maintenance-label">Ativar Manutenção</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Card de Controle do Evento🍀 Global com Confete Lateral e Chuva Brilhante Dinâmica (v1.0.343) -->
-            <div class="admin-event-confetti-banner" id="admin-event-confetti-banner">
-                <div class="admin-maint-banner-left">
-                    <div class="admin-maint-header-row">
-                        <div class="admin-maint-icon-badge" id="admin-event-icon-badge">
-                            <i data-lucide="sparkles"></i>
-                        </div>
-                        <div class="admin-maint-title-row">
-                            <span class="admin-maint-title">Evento🍀 — Confete &amp; Brilho Global</span>
-                            <span class="admin-event-status-pill off" id="admin-event-status-pill">
-                                <span class="maint-pulse-dot"></span>
-                                <span id="admin-event-status-label">Desativado</span>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="admin-maint-text-box">
-                        <p class="admin-maint-description">
-                            Ao ativar, confetes disparam das laterais da plataforma VORTEX VIP e depois chovem do topo com brilho mudando entre <strong>✨ ⚡ 🌟 💥 🎊 🎉 💫 🍀 🌲</strong>, exibindo o aviso <strong>Evento🍀</strong> para todos os usuários.
-                        </p>
-                    </div>
-                </div>
-                <div class="admin-event-actions-row">
-                    <button type="button" class="admin-event-toggle-btn btn-activate" id="admin-toggle-event-confetti-btn">
-                        <i data-lucide="party-popper"></i>
-                        <span id="admin-toggle-event-confetti-label">Ativar Evento🍀</span>
-                    </button>
-                    <button type="button" class="admin-event-retrigger-btn" id="admin-retrigger-event-confetti-btn" style="display:none;">
-                        <i data-lucide="sparkles"></i>
-                        <span>Disparar Laterais 🎊</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Escudo Anti-Clone, Anti-Gerador de APK, Anti-WebView & Bloqueio ADM de Navegadores Externos (v1.0.344) -->
-            <div class="admin-env-security-banner" id="admin-env-security-banner">
-                <div class="admin-maint-banner-left">
-                    <div class="admin-maint-header-row">
-                        <div class="admin-maint-icon-badge" id="admin-env-security-icon-badge">
-                            <i data-lucide="shield-ban"></i>
-                        </div>
-                        <div class="admin-maint-title-row">
-                            <span class="admin-maint-title">Escudo Anti-Clone &amp; Navegadores</span>
-                            <span class="admin-env-security-status-pill protected" id="admin-env-security-status-pill">
-                                <span class="maint-pulse-dot"></span>
-                                <span id="admin-env-security-status-label">Escudo Ativo</span>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="admin-maint-text-box">
-                        <p class="admin-maint-description">
-                            WebViews terceiros, geradores de APK/app, iframes, clones e navegadores falsos já são bloqueados automaticamente. Ative abaixo se quiser bloquear também navegadores externos (liberando apenas o App oficial <strong>VortexApp</strong>).
-                        </p>
-                        <div class="admin-env-security-badges">
-                            <span class="admin-env-sec-chip">Anti-APK</span>
-                            <span class="admin-env-sec-chip">Anti-WebView</span>
-                            <span class="admin-env-sec-chip">Anti-Iframe</span>
-                            <span class="admin-env-sec-chip">Anti-Clone</span>
-                            <span class="admin-env-sec-chip">Anti-Navegador Falso</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="admin-maint-banner-right">
-                    <button type="button" class="admin-maint-toggle-btn btn-activate" id="admin-toggle-external-browser-block-btn">
-                        <i data-lucide="shield-alert"></i>
-                        <span id="admin-toggle-external-browser-block-label">Bloquear Navegadores Externos</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Controle Global do Baú Diário e Valor da Moeda (ADM - v1.0.374) -->
-            <div class="admin-daily-chest-banner" id="admin-daily-chest-config-banner">
-                <div class="admin-maint-banner-left">
-                    <div class="admin-maint-header-row">
-                        <div class="admin-maint-icon-badge" id="admin-daily-chest-icon-badge">
-                            <i data-lucide="gift"></i>
-                        </div>
-                        <div class="admin-maint-title-row">
-                            <span class="admin-maint-title">Baú Diário &amp; Moedas</span>
-                            <span class="admin-daily-chest-status-pill live" id="admin-daily-chest-status-pill">
-                                <span class="maint-pulse-dot"></span>
-                                <span id="admin-daily-chest-status-label">Ativo 🎁</span>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="admin-maint-text-box">
-                        <p class="admin-maint-description">
-                            Ative ou desative o Baú Diário para os usuários e ajuste o valor diário da moeda coletada no baú.
-                        </p>
-                        <div class="admin-daily-chest-reward-row">
-                            <span class="admin-daily-chest-reward-label">Valor da moeda diária: <strong id="admin-daily-chest-reward-display">R$ 0,10</strong></span>
-                            <div class="admin-daily-chest-reward-controls">
-                                <button type="button" id="admin-daily-chest-decrease-btn" class="admin-daily-chest-step-btn" title="Baixar valor da moeda do baú">− R$ 0,05</button>
-                                <input type="number" id="admin-daily-chest-reward-input" class="admin-daily-chest-reward-input" min="0.01" max="10.00" step="0.05" value="0.10" aria-label="Valor da moeda diária do baú">
-                                <button type="button" id="admin-daily-chest-increase-btn" class="admin-daily-chest-step-btn" title="Aumentar valor da moeda do baú">+ R$ 0,05</button>
-                                <button type="button" id="admin-daily-chest-save-reward-btn" class="admin-daily-chest-save-btn">Aplicar</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="admin-maint-banner-right admin-daily-chest-actions">
-                    <button type="button" class="admin-maint-toggle-btn btn-deactivate" id="admin-toggle-daily-chest-btn">
-                        <i data-lucide="gift"></i>
-                        <span id="admin-toggle-daily-chest-label">Desativar Baú</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Card Rápido ADM: Tester Beta & Central de Gráficos VORTEX VIP (v1.0.393) -->
-            <div class="admin-beta-analytics-banner" id="admin-beta-analytics-banner">
-                <div class="admin-maint-banner-left">
-                    <div class="admin-maint-header-row">
-                        <div class="admin-maint-icon-badge admin-beta-icon-badge">
-                            <i data-lucide="flask-conical"></i>
-                        </div>
-                        <div class="admin-maint-title-row">
-                            <span class="admin-maint-title">Beta &amp; Gráficos VORTEX 📈</span>
-                            <span class="admin-beta-quick-pill" id="admin-beta-quick-pill">0 Beta ativos</span>
-                        </div>
-                    </div>
-                    <div class="admin-maint-text-box">
-                        <p class="admin-maint-description">
-                            Acompanhe quem está no Teste Beta, saídas e retornos, mais gráficos completos de comportamento, pesquisas, anúncios e monetização.
-                        </p>
-                        <div class="admin-beta-quick-stats">
-                            <span class="admin-beta-quick-stat active-stat">No Beta: <strong id="admin-quick-beta-active">0</strong></span>
-                            <span class="admin-beta-quick-stat exited-stat">Saíram: <strong id="admin-quick-beta-exited">0</strong></span>
-                            <span class="admin-beta-quick-stat returned-stat">Retornaram: <strong id="admin-quick-beta-returned">0</strong></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="admin-beta-quick-actions">
-                    <button type="button" class="admin-beta-quick-btn primary" id="admin-open-analytics-quick-btn">
-                        <i data-lucide="trending-up"></i>
-                        <span>Abrir Gráficos 📈</span>
-                    </button>
-                    <button type="button" class="admin-beta-quick-btn secondary" id="admin-open-beta-quick-btn">
-                        <i data-lucide="flask-conical"></i>
-                        <span>Painel Beta 🧪</span>
-                    </button>
-                </div>
-            </div>
-            </div>
-
             <!-- Abas de Navegação do Painel ADM -->
             <div class="admin-tabs-bar">
                 <button type="button" class="admin-tab-btn active" data-tab="reports" id="admin-tab-reports-btn">
@@ -3996,6 +3821,10 @@
                 <button type="button" class="admin-tab-btn admin-tab-analytics" data-tab="analytics" id="admin-tab-analytics-btn">
                     <i data-lucide="trending-up" class="admin-tab-icon"></i>
                     <span>Gráficos 📈</span>
+                </button>
+                <button type="button" class="admin-tab-btn admin-tab-controls" data-tab="controls" id="admin-tab-controls-btn">
+                    <i data-lucide="sliders-horizontal" class="admin-tab-icon"></i>
+                    <span>Controles ⚙️</span>
                 </button>
             </div>
 
@@ -4457,12 +4286,28 @@
                         <div class="admin-beta-hero-header">
                             <div>
                                 <h3 class="admin-beta-hero-title"><i data-lucide="flask-conical"></i> Programa Tester Beta — Métricas &amp; Usuários 🧪</h3>
-                                <p class="admin-beta-hero-subtitle">Acompanhe quantos usuários estão ativos no Teste Beta, quantos saíram pelo botão "Sair do Beta" e quantos retornaram.</p>
+                                <p class="admin-beta-hero-subtitle">Acompanhe em tempo real quem está no Teste Beta, quem saiu ou retornou, e envie atualizações exclusivas para Beta ou para Produção.</p>
                             </div>
-                            <button type="button" id="admin-beta-refresh-btn" class="admin-analytics-refresh-btn">
-                                <i data-lucide="refresh-cw"></i>
-                                <span>Atualizar Beta</span>
-                            </button>
+                            <div class="admin-beta-hero-actions">
+                                <span id="admin-beta-updated-at" class="admin-analytics-updated-badge">Aguardando...</span>
+                                <button type="button" id="admin-beta-refresh-btn" class="admin-analytics-refresh-btn admin-beta-release-btn" title="Enviar atualização somente para os Testadores Beta ativos">
+                                    <i data-lucide="refresh-cw"></i>
+                                    <span>Atualizar Beta</span>
+                                </button>
+                                <button type="button" id="admin-beta-push-prod-btn" class="admin-beta-prod-btn" title="Enviar atualização para todos os usuários em Produção">
+                                    <i data-lucide="rocket"></i>
+                                    <span>Enviar para Produção</span>
+                                </button>
+                                <button type="button" id="admin-beta-chart-refresh-btn" class="admin-analytics-refresh-btn" title="Atualizar gráfico e métricas do Tester Beta em tempo real">
+                                    <i data-lucide="refresh-cw"></i>
+                                    <span>Atualizar Gráfico</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="admin-beta-release-status-bar" class="admin-beta-release-status-bar">
+                            <span class="admin-beta-release-chip is-beta" id="admin-beta-last-release-label">🧪 Último envio Beta: Nenhum envio ainda</span>
+                            <span class="admin-beta-release-chip is-prod" id="admin-prod-last-release-label">🚀 Último envio Produção: Nenhum envio ainda</span>
                         </div>
 
                         <div class="admin-beta-kpi-grid" id="admin-beta-kpi-grid">
@@ -4796,6 +4641,190 @@
                             </div>
                             <div id="analytics-chart-withdrawals-loss" class="analytics-chart-body"></div>
                         </article>
+                    </div>
+                </div>
+
+                <!-- 14. Aba Tela Própria de Controles Gerais & Sistema ADM (v1.0.399) -->
+                <div id="admin-view-controls" class="admin-view">
+                    <div class="admin-controls-screen-header">
+                        <div>
+                            <h3 class="admin-controls-screen-title"><i data-lucide="sliders-horizontal"></i> Controles Gerais &amp; Sistema ADM ⚙️</h3>
+                            <p class="admin-controls-screen-subtitle">Gerencie Manutenção, Evento Global, Escudo Anti-Clone, Baú Diário &amp; Moedas e atalhos Beta/Gráficos em uma tela dedicada.</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-top-controls-strip admin-controls-screen-grid" id="admin-top-controls-strip" role="region" aria-label="Controles gerais do Painel ADM">
+                        <!-- Banner de Controle de Manutenção Geral VORTEX VIP (v1.0.343) -->
+                        <div class="admin-maintenance-banner" id="admin-maintenance-banner">
+                            <div class="admin-maint-banner-left">
+                                <div class="admin-maint-header-row">
+                                    <div class="admin-maint-icon-badge" id="admin-maint-icon-badge">
+                                        <i data-lucide="wrench"></i>
+                                    </div>
+                                    <div class="admin-maint-title-row">
+                                        <span class="admin-maint-title">Modo de Manutenção do VORTEX VIP</span>
+                                        <span class="admin-maint-status-pill online" id="admin-maint-status-pill">
+                                            <span class="maint-pulse-dot"></span>
+                                            <span id="admin-maint-status-label">Online</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="admin-maint-text-box">
+                                    <p class="admin-maint-description">
+                                        Quando ativado, a tela amarela bloqueia todos os usuários comuns e visitantes.
+                                        <strong>Administradores possuem bypass total e não são bloqueados.</strong>
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="admin-maint-banner-right">
+                                <button type="button" class="admin-maint-toggle-btn btn-activate" id="admin-toggle-maintenance-btn">
+                                    <i data-lucide="power"></i>
+                                    <span id="admin-toggle-maintenance-label">Ativar Manutenção</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Card de Controle do Evento🍀 Global com Confete Lateral e Chuva Brilhante Dinâmica (v1.0.343) -->
+                        <div class="admin-event-confetti-banner" id="admin-event-confetti-banner">
+                            <div class="admin-maint-banner-left">
+                                <div class="admin-maint-header-row">
+                                    <div class="admin-maint-icon-badge" id="admin-event-icon-badge">
+                                        <i data-lucide="sparkles"></i>
+                                    </div>
+                                    <div class="admin-maint-title-row">
+                                        <span class="admin-maint-title">Evento🍀 — Confete &amp; Brilho Global</span>
+                                        <span class="admin-event-status-pill off" id="admin-event-status-pill">
+                                            <span class="maint-pulse-dot"></span>
+                                            <span id="admin-event-status-label">Desativado</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="admin-maint-text-box">
+                                    <p class="admin-maint-description">
+                                        Ao ativar, confetes disparam das laterais da plataforma VORTEX VIP e depois chovem do topo com brilho mudando entre <strong>✨ ⚡ 🌟 💥 🎊 🎉 💫 🍀 🌲</strong>, exibindo o aviso <strong>Evento🍀</strong> para todos os usuários.
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="admin-event-actions-row">
+                                <button type="button" class="admin-event-toggle-btn btn-activate" id="admin-toggle-event-confetti-btn">
+                                    <i data-lucide="party-popper"></i>
+                                    <span id="admin-toggle-event-confetti-label">Ativar Evento🍀</span>
+                                </button>
+                                <button type="button" class="admin-event-retrigger-btn" id="admin-retrigger-event-confetti-btn" style="display:none;">
+                                    <i data-lucide="sparkles"></i>
+                                    <span>Disparar Laterais 🎊</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Escudo Anti-Clone, Anti-Gerador de APK, Anti-WebView & Bloqueio ADM de Navegadores Externos (v1.0.344) -->
+                        <div class="admin-env-security-banner" id="admin-env-security-banner">
+                            <div class="admin-maint-banner-left">
+                                <div class="admin-maint-header-row">
+                                    <div class="admin-maint-icon-badge" id="admin-env-security-icon-badge">
+                                        <i data-lucide="shield-ban"></i>
+                                    </div>
+                                    <div class="admin-maint-title-row">
+                                        <span class="admin-maint-title">Escudo Anti-Clone &amp; Navegadores</span>
+                                        <span class="admin-env-security-status-pill protected" id="admin-env-security-status-pill">
+                                            <span class="maint-pulse-dot"></span>
+                                            <span id="admin-env-security-status-label">Escudo Ativo</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="admin-maint-text-box">
+                                    <p class="admin-maint-description">
+                                        WebViews terceiros, geradores de APK/app, iframes, clones e navegadores falsos já são bloqueados automaticamente. Ative abaixo se quiser bloquear também navegadores externos (liberando apenas o App oficial <strong>VortexApp</strong>).
+                                    </p>
+                                    <div class="admin-env-security-badges">
+                                        <span class="admin-env-sec-chip">Anti-APK</span>
+                                        <span class="admin-env-sec-chip">Anti-WebView</span>
+                                        <span class="admin-env-sec-chip">Anti-Iframe</span>
+                                        <span class="admin-env-sec-chip">Anti-Clone</span>
+                                        <span class="admin-env-sec-chip">Anti-Navegador Falso</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="admin-maint-banner-right">
+                                <button type="button" class="admin-maint-toggle-btn btn-activate" id="admin-toggle-external-browser-block-btn">
+                                    <i data-lucide="shield-alert"></i>
+                                    <span id="admin-toggle-external-browser-block-label">Bloquear Navegadores Externos</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Controle Global do Baú Diário e Valor da Moeda (ADM - v1.0.374) -->
+                        <div class="admin-daily-chest-banner" id="admin-daily-chest-config-banner">
+                            <div class="admin-maint-banner-left">
+                                <div class="admin-maint-header-row">
+                                    <div class="admin-maint-icon-badge" id="admin-daily-chest-icon-badge">
+                                        <i data-lucide="gift"></i>
+                                    </div>
+                                    <div class="admin-maint-title-row">
+                                        <span class="admin-maint-title">Baú Diário &amp; Moedas</span>
+                                        <span class="admin-daily-chest-status-pill live" id="admin-daily-chest-status-pill">
+                                            <span class="maint-pulse-dot"></span>
+                                            <span id="admin-daily-chest-status-label">Ativo 🎁</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="admin-maint-text-box">
+                                    <p class="admin-maint-description">
+                                        Ative ou desative o Baú Diário para os usuários e ajuste o valor diário da moeda coletada no baú.
+                                    </p>
+                                    <div class="admin-daily-chest-reward-row">
+                                        <span class="admin-daily-chest-reward-label">Valor da moeda diária: <strong id="admin-daily-chest-reward-display">R$ 0,10</strong></span>
+                                        <div class="admin-daily-chest-reward-controls">
+                                            <button type="button" id="admin-daily-chest-decrease-btn" class="admin-daily-chest-step-btn" title="Baixar valor da moeda do baú">− R$ 0,05</button>
+                                            <input type="number" id="admin-daily-chest-reward-input" class="admin-daily-chest-reward-input" min="0.01" max="10.00" step="0.05" value="0.10" aria-label="Valor da moeda diária do baú">
+                                            <button type="button" id="admin-daily-chest-increase-btn" class="admin-daily-chest-step-btn" title="Aumentar valor da moeda do baú">+ R$ 0,05</button>
+                                            <button type="button" id="admin-daily-chest-save-reward-btn" class="admin-daily-chest-save-btn">Aplicar</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="admin-maint-banner-right admin-daily-chest-actions">
+                                <button type="button" class="admin-maint-toggle-btn btn-deactivate" id="admin-toggle-daily-chest-btn">
+                                    <i data-lucide="gift"></i>
+                                    <span id="admin-toggle-daily-chest-label">Desativar Baú</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Card Rápido ADM: Tester Beta & Central de Gráficos VORTEX VIP (v1.0.393) -->
+                        <div class="admin-beta-analytics-banner" id="admin-beta-analytics-banner">
+                            <div class="admin-maint-banner-left">
+                                <div class="admin-maint-header-row">
+                                    <div class="admin-maint-icon-badge admin-beta-icon-badge">
+                                        <i data-lucide="flask-conical"></i>
+                                    </div>
+                                    <div class="admin-maint-title-row">
+                                        <span class="admin-maint-title">Beta &amp; Gráficos VORTEX 📈</span>
+                                        <span class="admin-beta-quick-pill" id="admin-beta-quick-pill">0 Beta ativos</span>
+                                    </div>
+                                </div>
+                                <div class="admin-maint-text-box">
+                                    <p class="admin-maint-description">
+                                        Acompanhe quem está no Teste Beta, saídas e retornos, mais gráficos completos de comportamento, pesquisas, anúncios e monetização.
+                                    </p>
+                                    <div class="admin-beta-quick-stats">
+                                        <span class="admin-beta-quick-stat active-stat">No Beta: <strong id="admin-quick-beta-active">0</strong></span>
+                                        <span class="admin-beta-quick-stat exited-stat">Saíram: <strong id="admin-quick-beta-exited">0</strong></span>
+                                        <span class="admin-beta-quick-stat returned-stat">Retornaram: <strong id="admin-quick-beta-returned">0</strong></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="admin-beta-quick-actions">
+                                <button type="button" class="admin-beta-quick-btn primary" id="admin-open-analytics-quick-btn">
+                                    <i data-lucide="trending-up"></i>
+                                    <span>Abrir Gráficos 📈</span>
+                                </button>
+                                <button type="button" class="admin-beta-quick-btn secondary" id="admin-open-beta-quick-btn">
+                                    <i data-lucide="flask-conical"></i>
+                                    <span>Painel Beta 🧪</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -9821,6 +9850,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.395" defer></script>
+    <script type="module" src="script.js?v=1.0.399" defer></script>
 </body>
 </html>

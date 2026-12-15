@@ -45295,6 +45295,216 @@ body.games-screen-active #main-fab-btn {
     color: #ffffff;
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - BOTÃO ATUALIZAR GRÁFICOS EM TEMPO REAL + GIRO (v1.0.396)
+   ========================================================================== */
+@keyframes vortexAnalyticsSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.admin-analytics-refresh-btn svg,
+.admin-analytics-refresh-btn i {
+    transform-origin: center;
+    will-change: transform;
+}
+
+.admin-analytics-refresh-btn.is-realtime-active {
+    border-color: rgba(57, 255, 20, 0.52);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.16), rgba(57, 255, 20, 0.14));
+    color: #a7f3d0;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.22);
+}
+
+.admin-analytics-refresh-btn.is-refreshing {
+    border-color: rgba(0, 240, 255, 0.85);
+    background: rgba(0, 240, 255, 0.26);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.45);
+}
+
+.admin-analytics-refresh-btn.is-refreshing svg,
+.admin-analytics-refresh-btn.is-refreshing i {
+    animation: vortexAnalyticsSpin 0.65s linear infinite;
+}
+
+.admin-analytics-updated-badge.is-realtime-live {
+    border-color: rgba(57, 255, 20, 0.45);
+    background: rgba(57, 255, 20, 0.12);
+    color: #86efac;
+}
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - AUDITORIA IA GIRANDO + TESTER BETA TEMPO REAL & CANAIS (v1.0.398)
+   ========================================================================== */
+.admin-ai-scan-btn svg,
+.admin-ai-scan-btn i {
+    transform-origin: center;
+    will-change: transform;
+}
+
+.admin-ai-scan-btn.is-scanning {
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.55);
+    filter: brightness(1.08);
+}
+
+.admin-ai-scan-btn.is-scanning svg,
+.admin-ai-scan-btn.is-scanning i {
+    animation: vortexAnalyticsSpin 0.65s linear infinite;
+}
+
+.admin-beta-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-beta-release-btn {
+    border-color: rgba(168, 85, 247, 0.55);
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(0, 212, 255, 0.16));
+    color: #e9d5ff;
+}
+
+.admin-beta-release-btn:hover {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(0, 212, 255, 0.26));
+}
+
+.admin-beta-prod-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(57, 255, 20, 0.52);
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(57, 255, 20, 0.18));
+    color: #bbf7d0;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.admin-beta-prod-btn:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.36), rgba(57, 255, 20, 0.28));
+    box-shadow: 0 0 14px rgba(57, 255, 20, 0.25);
+}
+
+.admin-beta-prod-btn svg,
+.admin-beta-prod-btn i {
+    transform-origin: center;
+    will-change: transform;
+}
+
+.admin-beta-prod-btn.is-refreshing svg,
+.admin-beta-prod-btn.is-refreshing i {
+    animation: vortexAnalyticsSpin 0.65s linear infinite;
+}
+
+.admin-beta-release-status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-beta-release-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+}
+
+.admin-beta-release-chip.is-beta {
+    border-color: rgba(168, 85, 247, 0.42);
+    background: rgba(168, 85, 247, 0.12);
+    color: #e9d5ff;
+}
+
+.admin-beta-release-chip.is-prod {
+    border-color: rgba(57, 255, 20, 0.42);
+    background: rgba(57, 255, 20, 0.12);
+    color: #bbf7d0;
+}
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - TELA PRÓPRIA DE CONTROLES GERAIS DO PAINEL ADM (v1.0.399)
+   ========================================================================== */
+.admin-tab-btn.admin-tab-controls {
+    border-color: rgba(250, 204, 21, 0.32);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.08), rgba(0, 240, 255, 0.08));
+}
+
+.admin-tab-btn.admin-tab-controls.active {
+    border-color: rgba(250, 204, 21, 0.72);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(0, 240, 255, 0.18));
+    color: #fef08a;
+}
+
+.admin-controls-screen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(250, 204, 21, 0.28);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.08), rgba(15, 23, 42, 0.85));
+}
+
+.admin-controls-screen-title {
+    margin: 0 0 4px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-controls-screen-subtitle {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+}
+
+#admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+    padding: 4px 0 18px;
+    overflow-x: visible;
+    overflow-y: visible;
+    scroll-snap-type: none;
+}
+
+#admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid > .admin-maintenance-banner,
+#admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid > .admin-event-confetti-banner,
+#admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid > .admin-env-security-banner,
+#admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid > .admin-daily-chest-banner,
+#admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid > .admin-beta-analytics-banner {
+    flex: initial;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    height: 100%;
+}
+
+@media (max-width: 768px) {
+    #admin-view-controls .admin-top-controls-strip.admin-controls-screen-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+}
+
 
 
 

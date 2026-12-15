@@ -3114,6 +3114,7 @@ onAuthStateChanged(auth, async (user) => {
         updateProfileDOM();
         if (typeof checkBetaTesterAutoApproval === 'function') checkBetaTesterAutoApproval({ silent: true });
         if (typeof updateBetaTesterUI === 'function') updateBetaTesterUI();
+        if (typeof startAppReleaseChannelListener === 'function') startAppReleaseChannelListener();
         if (typeof updateChatPinUI === 'function') updateChatPinUI();
     if (typeof updateActiveChatMuteUI === 'function') updateActiveChatMuteUI();
         if (typeof applyPinnedSortToChatList === 'function') applyPinnedSortToChatList();
@@ -3194,6 +3195,7 @@ onAuthStateChanged(auth, async (user) => {
         if (photoBanner) photoBanner.style.display = 'none';
         if (typeof syncAuthReactivateEntryButtonUI === 'function') syncAuthReactivateEntryButtonUI(null);
         detachListeners();
+        if (typeof stopAppReleaseChannelListener === 'function') stopAppReleaseChannelListener();
         updateAdminUIVisibility();
         if (typeof hideWithdrawalUnderReviewScreen === 'function') hideWithdrawalUnderReviewScreen();
         if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
@@ -23262,6 +23264,7 @@ export function openAdminPanel() {
 }
 
 export function closeAdminPanel() {
+    if (typeof stopAdminAnalyticsRealtime === 'function') stopAdminAnalyticsRealtime();
     document.getElementById('admin-panel')?.classList.remove('active');
 }
 
@@ -23273,6 +23276,10 @@ export function switchAdminTab(tabName) {
     document.querySelectorAll('.admin-view').forEach(view => {
         view.classList.toggle('active', view.id === `admin-view-${tabName}`);
     });
+
+    if (tabName !== 'analytics' && tabName !== 'beta-testers' && typeof stopAdminAnalyticsRealtime === 'function') {
+        stopAdminAnalyticsRealtime();
+    }
 
     if (tabName === 'reports') renderAdminReports();
     if (tabName === 'users') {
@@ -23316,7 +23323,10 @@ export function switchAdminTab(tabName) {
         renderAdminAISecurityDashboard();
     }
     if (tabName === 'beta-testers') {
-        if (typeof loadAdminPlatformAnalytics === 'function') {
+        if (typeof startAdminAnalyticsRealtime === 'function') startAdminAnalyticsRealtime();
+        if (typeof triggerAdminAnalyticsRefresh === 'function') {
+            triggerAdminAnalyticsRefresh({ buttonId: 'admin-beta-chart-refresh-btn', auto: true });
+        } else if (typeof loadAdminPlatformAnalytics === 'function') {
             loadAdminPlatformAnalytics().then(() => {
                 if (typeof renderAdminBetaTesters === 'function') renderAdminBetaTesters();
             });
@@ -23325,13 +23335,27 @@ export function switchAdminTab(tabName) {
         }
     }
     if (tabName === 'analytics') {
-        if (typeof loadAdminPlatformAnalytics === 'function') {
+        if (typeof startAdminAnalyticsRealtime === 'function') startAdminAnalyticsRealtime();
+        if (typeof triggerAdminAnalyticsRefresh === 'function') {
+            triggerAdminAnalyticsRefresh({ buttonId: 'admin-analytics-refresh-btn', auto: true });
+        } else if (typeof loadAdminPlatformAnalytics === 'function') {
             loadAdminPlatformAnalytics().then(() => {
                 if (typeof renderAdminPlatformAnalytics === 'function') renderAdminPlatformAnalytics();
             });
         } else if (typeof renderAdminPlatformAnalytics === 'function') {
             renderAdminPlatformAnalytics();
         }
+    }
+    if (tabName === 'controls') {
+        if (adminPlatformAnalyticsCache?.beta && typeof syncAdminBetaQuickCounters === 'function') {
+            syncAdminBetaQuickCounters(adminPlatformAnalyticsCache.beta);
+        } else if (typeof loadAdminPlatformAnalytics === 'function') {
+            loadAdminPlatformAnalytics();
+        }
+        if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
+        if (typeof applyPlatformEventConfettiState === 'function') applyPlatformEventConfettiState();
+        if (typeof applyEnvironmentSecurityGuard === 'function') applyEnvironmentSecurityGuard();
+        if (typeof applyDailyChestAdminConfig === 'function') applyDailyChestAdminConfig();
     }
     if (window.lucide) lucide.createIcons();
 }
@@ -25460,7 +25484,14 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.395';
+export const CURRENT_APP_VERSION = '1.0.399';
+const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
+const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
+const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
+let pendingReleaseChannelUpdate = null;
+let appReleaseChannelUnsubscribe = null;
+let latestReleaseChannelSnapshot = null;
+const notifiedReleaseChannelIds = new Set();
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -25734,11 +25765,20 @@ export async function triggerPwaUpdate() {
     let workerToActivate = pwaWaitingWorker || (pwaRegistration && pwaRegistration.waiting) || null;
     pwaWaitingWorker = null;
 
-    let targetVer = latestRemoteVersion || getEffectiveAppVersion();
+    let targetVer = pendingReleaseChannelUpdate?.version || latestRemoteVersion || getEffectiveAppVersion();
     try {
-        if (typeof localStorage !== 'undefined' && targetVer) {
-            localStorage.setItem('vortex_applied_version', targetVer);
+        if (typeof localStorage !== 'undefined') {
+            if (targetVer) {
+                localStorage.setItem('vortex_applied_version', targetVer);
+            }
+            if (pendingReleaseChannelUpdate?.releaseId) {
+                const storageKey = pendingReleaseChannelUpdate.channel === 'beta'
+                    ? STORAGE_KEY_APPLIED_BETA_RELEASE
+                    : STORAGE_KEY_APPLIED_PROD_RELEASE;
+                localStorage.setItem(storageKey, pendingReleaseChannelUpdate.releaseId);
+            }
         }
+        pendingReleaseChannelUpdate = null;
         if (typeof sessionStorage !== 'undefined') {
             sessionStorage.setItem('vortex_just_updated', String(Date.now()));
         }
@@ -25835,7 +25875,7 @@ export async function checkForAppUpdates(manual = false) {
                     showToast('Nova Versão Encontrada! ⚡', 'Versão ' + data.version + ' disponível. Toque em Atualizar!', 'yellow');
                 }
                 return true;
-            } else if ((!pwaWaitingWorker && !(pwaRegistration && pwaRegistration.waiting)) || wasRecentlyUpdated()) {
+            } else if (!pendingReleaseChannelUpdate && ((!pwaWaitingWorker && !(pwaRegistration && pwaRegistration.waiting)) || wasRecentlyUpdated())) {
                 // Já está na versão mais recente: garantir que o botão Atualizar suma
                 pwaUpdateAvailable = false;
                 updateInstallUIVisibility();
@@ -25849,6 +25889,114 @@ export async function checkForAppUpdates(manual = false) {
         showToast('Aplicativo Atualizado ✅', 'Você já está utilizando a versão mais recente do VORTEX VIP (v' + getEffectiveAppVersion() + ').', 'green');
     }
     return false;
+}
+
+export function isCurrentUserEligibleForBetaRelease() {
+    try {
+        if (typeof getBetaTesterState === 'function') {
+            const state = getBetaTesterState();
+            return Boolean(state && state.isBetaTester === true && state.status === 'approved');
+        }
+    } catch (_) {}
+    return Boolean(currentProfile?.isBetaTester || currentProfile?.betaTesterStatus === 'approved');
+}
+
+export function handleAppReleaseChannelSnapshot(releaseData, options = {}) {
+    if (!releaseData || typeof releaseData !== 'object') {
+        return { notified: false, reason: 'empty' };
+    }
+    latestReleaseChannelSnapshot = releaseData;
+
+    let appliedProdId = null;
+    let appliedBetaId = null;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            appliedProdId = localStorage.getItem(STORAGE_KEY_APPLIED_PROD_RELEASE);
+            appliedBetaId = localStorage.getItem(STORAGE_KEY_APPLIED_BETA_RELEASE);
+        }
+    } catch (_) {}
+
+    const candidates = [];
+    const prod = releaseData.production;
+    if (prod && prod.releaseId && prod.releaseId !== appliedProdId) {
+        candidates.push({ channel: 'production', entry: prod, releasedAt: Number(prod.releasedAt) || 0 });
+    }
+
+    const beta = releaseData.beta;
+    if (isCurrentUserEligibleForBetaRelease() && beta && beta.releaseId && beta.releaseId !== appliedBetaId) {
+        candidates.push({ channel: 'beta', entry: beta, releasedAt: Number(beta.releasedAt) || 0 });
+    }
+
+    if (candidates.length === 0) {
+        return { notified: false, reason: 'not_eligible_or_applied' };
+    }
+
+    candidates.sort((a, b) => b.releasedAt - a.releasedAt);
+    const chosen = candidates[0];
+    const targetVersion = chosen.entry.version || getEffectiveAppVersion();
+
+    pendingReleaseChannelUpdate = {
+        channel: chosen.channel,
+        releaseId: chosen.entry.releaseId,
+        version: targetVersion,
+        releasedAt: chosen.releasedAt || Date.now()
+    };
+    latestRemoteVersion = targetVersion;
+    pwaUpdateAvailable = true;
+    updateInstallUIVisibility();
+
+    if (!options.silent && !notifiedReleaseChannelIds.has(chosen.entry.releaseId) && typeof showToast === 'function') {
+        notifiedReleaseChannelIds.add(chosen.entry.releaseId);
+        if (chosen.channel === 'beta') {
+            showToast(
+                'Atualização Beta Disponível 🧪',
+                `Nova versão Beta (v${targetVersion}) liberada exclusivamente para testadores Beta. Clique em Atualizar quando quiser aplicar!`,
+                'cyan'
+            );
+        } else {
+            showToast(
+                'Nova Atualização Oficial ⚡',
+                `Versão v${targetVersion} liberada em Produção para todos os usuários. Clique em Atualizar!`,
+                'green'
+            );
+        }
+    }
+
+    return {
+        notified: true,
+        channel: chosen.channel,
+        releaseId: chosen.entry.releaseId,
+        version: targetVersion
+    };
+}
+
+export function stopAppReleaseChannelListener() {
+    if (typeof appReleaseChannelUnsubscribe === 'function') {
+        try { appReleaseChannelUnsubscribe(); } catch (_) {}
+        appReleaseChannelUnsubscribe = null;
+    }
+    pendingReleaseChannelUpdate = null;
+    return true;
+}
+
+export function startAppReleaseChannelListener() {
+    if (typeof appReleaseChannelUnsubscribe === 'function') {
+        try { appReleaseChannelUnsubscribe(); } catch (_) {}
+        appReleaseChannelUnsubscribe = null;
+    }
+    if (typeof onSnapshot !== 'function' || typeof doc !== 'function' || typeof db === 'undefined' || !db) {
+        return false;
+    }
+    try {
+        appReleaseChannelUnsubscribe = onSnapshot(doc(db, 'system', PLATFORM_RELEASE_CHANNEL_DOC), (snap) => {
+            if (snap && snap.exists && snap.exists()) {
+                handleAppReleaseChannelSnapshot(snap.data());
+            }
+        });
+        return true;
+    } catch (_) {
+        return false;
+    }
 }
 
 export async function triggerPwaInstall() {
@@ -26893,6 +27041,10 @@ document.getElementById('admin-tab-beta-testers-btn')?.addEventListener('click',
 
 document.getElementById('admin-tab-analytics-btn')?.addEventListener('click', () => {
     switchAdminTab('analytics');
+});
+
+document.getElementById('admin-tab-controls-btn')?.addEventListener('click', () => {
+    switchAdminTab('controls');
 });
 
 document.getElementById('admin-open-analytics-quick-btn')?.addEventListener('click', () => {
@@ -36842,6 +36994,9 @@ export function applyChatFilter(filter = currentChatFilter, options = {}) {
         }
         if (emptyState) emptyState.style.display = 'none';
         if (!wasAlreadyInGamesScreen) {
+            if (typeof trackPlatformBehaviorEvent === 'function') {
+                trackPlatformBehaviorEvent('game');
+            }
             if (typeof showGamesLobby === 'function') {
                 showGamesLobby();
             }
@@ -36935,7 +37090,7 @@ document.querySelectorAll('.filter-pill').forEach(pill => {
         }
         document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
         pill.classList.add('active');
-        applyChatFilter(pill.dataset.filter);
+        applyChatFilter(pill.dataset.filter, { fromUserClick: true });
     });
 });
 
@@ -55410,6 +55565,7 @@ export function showGamesLobby(options = {}) {
 }
 
 export function openGameFromLobby(gameId) {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('game');
     gamesStageHardLock = true;
     gamesStageLockedGameId = gameId;
     gamesScreenViewMode = 'stage';
@@ -60906,21 +61062,56 @@ export function renderAdminAISecurityDashboard() {
 /**
  * Inicializa os eventos e controles da aba IA Segurança ✨ no Painel ADM.
  */
-export function initAdminAISecurityUI() {
-    document.getElementById('admin-ai-scan-btn')?.addEventListener('click', async () => {
+export async function triggerAdminAIScan(options = {}) {
+    const scanBtn = document.getElementById('admin-ai-scan-btn');
+    const labelSpan = scanBtn?.querySelector?.('span');
+    if (scanBtn && labelSpan && !scanBtn.dataset?.originalLabel) {
+        if (scanBtn.dataset) scanBtn.dataset.originalLabel = labelSpan.textContent || 'Auditoria IA Agora ✨';
+    }
+    if (scanBtn) {
+        scanBtn.classList?.add('is-scanning');
+        if (labelSpan) labelSpan.textContent = 'Auditando IA...';
+    }
+    if (typeof playSound === 'function' && typeof clickSound !== 'undefined' && !options.silent) {
+        try { playSound(clickSound); } catch (_) {}
+    }
+
+    const startedAt = Date.now();
+    let dupRes = { removedCount: 0, cleanedPosts: 0 };
+    try {
         if (typeof loadAdminStoriesForAI === 'function') {
             await loadAdminStoriesForAI().catch(() => {});
         }
-        const dupRes = (typeof purgeAllDuplicateCommentsByAI === 'function')
+        dupRes = (typeof purgeAllDuplicateCommentsByAI === 'function')
             ? await purgeAllDuplicateCommentsByAI({ fetchFromFirestore: true, persist: true }).catch(() => ({ removedCount: 0, cleanedPosts: 0 }))
             : { removedCount: 0, cleanedPosts: 0 };
         runAdminAIPlatformScan();
-        if (typeof showToast === 'function') {
-            const extraDup = dupRes.removedCount > 0
-                ? ` ${dupRes.removedCount} comentário(s) repetido(s)/spam foram apagados pela IA.`
-                : '';
-            showToast('Auditoria IA Concluída ✨', `Sistema analisou contas, chats, comentários, produtos, anúncios (Feed e Story) e recomendações.${extraDup}`, 'blue');
+    } finally {
+        const elapsed = Date.now() - startedAt;
+        const minDelay = options.skipMinDelay ? 0 : 550;
+        if (elapsed < minDelay) {
+            await new Promise((r) => setTimeout(r, minDelay - elapsed));
         }
+        if (scanBtn) {
+            scanBtn.classList?.remove('is-scanning');
+            if (labelSpan) {
+                labelSpan.textContent = scanBtn.dataset?.originalLabel || 'Auditoria IA Agora ✨';
+            }
+        }
+    }
+
+    if (!options.silent && typeof showToast === 'function') {
+        const extraDup = dupRes.removedCount > 0
+            ? ` ${dupRes.removedCount} comentário(s) repetido(s)/spam foram apagados pela IA.`
+            : '';
+        showToast('Auditoria IA Concluída ✨', `Sistema analisou contas, chats, comentários, produtos, anúncios (Feed e Story) e recomendações.${extraDup}`, 'blue');
+    }
+    return { dupRes };
+}
+
+export function initAdminAISecurityUI() {
+    document.getElementById('admin-ai-scan-btn')?.addEventListener('click', () => {
+        triggerAdminAIScan();
     });
 
     document.getElementById('admin-ai-strictness-select')?.addEventListener('change', (e) => {
@@ -75738,7 +75929,6 @@ export function computeFeedReelsSearchAnalytics(searchDocs = []) {
 export function computeTrendingChannelsAnalytics(users = [], posts = [], lives = [], payments = [], now = Date.now()) {
     const channelMap = new Map();
     const userByUid = new Map();
-    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
 
     (Array.isArray(users) ? users : []).forEach((u) => {
         if (!u || isUserAccountDeleted(u.id || u.uid) || u.isDeleted || u.deleted) return;
@@ -75758,10 +75948,12 @@ export function computeTrendingChannelsAnalytics(users = [], posts = [], lives =
                 communityPostsCount: communityPosts,
                 postsCount: 0,
                 viewsCount: 0,
+                likesCount: 0,
+                commentsCount: 0,
                 engagementCount: 0,
                 livesCount: 0,
                 paidMembersCount: 0,
-                score: (subscribers * 4) + (communityPosts * 3)
+                score: 0
             });
         }
     });
@@ -75779,6 +75971,8 @@ export function computeTrendingChannelsAnalytics(users = [], posts = [], lives =
                 communityPostsCount: Array.isArray(u.channelCommunityPosts) ? u.channelCommunityPosts.length : 0,
                 postsCount: 0,
                 viewsCount: 0,
+                likesCount: 0,
+                commentsCount: 0,
                 engagementCount: 0,
                 livesCount: 0,
                 paidMembersCount: 0,
@@ -75795,21 +75989,18 @@ export function computeTrendingChannelsAnalytics(users = [], posts = [], lives =
         const views = Math.max(resolveAnalyticsCountField(p.viewedBy), resolveAnalyticsCountField(p.viewers), Number(p.views) || 0);
         const likes = resolveAnalyticsCountField(p.likes) || Number(p.likesCount) || 0;
         const comments = Array.isArray(p.comments) ? p.comments.length : (Number(p.commentsCount) || 0);
-        const isRecent = p.createdAt && (now - Number(p.createdAt)) <= sevenDaysMs;
-        const boost = isRecent ? 1.5 : 1;
         entry.postsCount++;
         entry.viewsCount += views;
+        entry.likesCount += likes;
+        entry.commentsCount += comments;
         entry.engagementCount += likes + comments;
-        entry.score += Math.round((views + (likes * 3) + (comments * 4)) * boost);
     });
 
     (Array.isArray(lives) ? lives : []).forEach((l) => {
         if (!l || !l.hostUid) return;
         const entry = ensureEntry(l.hostUid, l.hostName);
         if (!entry) return;
-        const viewers = Math.max(Number(l.viewersCount) || 0, Array.isArray(l.viewerUids) ? l.viewerUids.length : 0);
         entry.livesCount++;
-        entry.score += 12 + (viewers * 2) + (Number(l.likesCount) || 0);
     });
 
     (Array.isArray(payments) ? payments : []).forEach((pay) => {
@@ -75817,7 +76008,10 @@ export function computeTrendingChannelsAnalytics(users = [], posts = [], lives =
         const entry = ensureEntry(pay.channelOwnerUid, pay.channelName);
         if (!entry) return;
         entry.paidMembersCount++;
-        entry.score += 10;
+    });
+
+    channelMap.forEach((c) => {
+        c.score = c.subscribersCount + c.viewsCount + c.likesCount + c.commentsCount + c.livesCount + c.paidMembersCount;
     });
 
     const ranked = Array.from(channelMap.values())
@@ -75855,7 +76049,7 @@ export function computeBestContentAnalytics(posts = [], users = []) {
         const likes = resolveAnalyticsCountField(p.likes) || Number(p.likesCount) || 0;
         const comments = Array.isArray(p.comments) ? p.comments.length : (Number(p.commentsCount) || 0);
         const favorites = resolveAnalyticsCountField(p.favorites) || Number(p.favoritesCount) || 0;
-        const score = views + (likes * 4) + (comments * 5) + (favorites * 3);
+        const score = views + likes + comments + favorites;
 
         let formatKey = 'images';
         if (isAdFeedPost(p)) formatKey = 'ads';
@@ -75865,7 +76059,7 @@ export function computeBestContentAnalytics(posts = [], users = []) {
         else if (p.type === 'video') formatKey = 'videos';
 
         formatTotals[formatKey].count++;
-        formatTotals[formatKey].score += Math.max(1, score);
+        formatTotals[formatKey].score += score;
 
         const authorUser = userByUid.get(p.authorUid) || {};
         scoredPosts.push({
@@ -76046,7 +76240,7 @@ export function computeBusinessAdsAnalytics(posts = [], stories = [], users = []
         const comments = Array.isArray(item.comments) ? item.comments.length : (Number(item.commentsCount) || 0);
         const clicks = Math.max(Number(item.clicksCount) || 0, Number(item.adClicks) || 0, Number(item.linkClicks) || 0);
         const favorites = resolveAnalyticsCountField(item.favorites) || Number(item.favoritesCount) || 0;
-        const highlightScore = views + (likes * 4) + (comments * 5) + (clicks * 6) + (favorites * 3);
+        const highlightScore = views + likes + comments + clicks + favorites;
 
         allAds.push({
             id: item.id || id,
@@ -76061,6 +76255,7 @@ export function computeBusinessAdsAnalytics(posts = [], stories = [], users = []
             likes,
             comments,
             clicks,
+            favorites,
             highlightScore,
             createdAt: Number(item.createdAt) || 0
         });
@@ -76622,7 +76817,7 @@ export function computeCatalogAnalytics(orders = [], catalogProducts = [], users
 
     const allTrackedProducts = Array.from(productSalesMap.values()).map((p) => {
         const views = Math.max(p.views || 0, mergedProdStats.get(p.productId)?.views || 0);
-        const trendScore = (views * 2) + (p.recentUnitsSold * 6) + (p.unitsSold * 3);
+        const trendScore = views + p.unitsSold;
         return { ...p, views, trendScore };
     });
 
@@ -76649,7 +76844,7 @@ export function computeCatalogAnalytics(orders = [], catalogProducts = [], users
             visits: st.visits || 0,
             searches: st.searches || 0,
             ordersCount: storeSalesMap.get(uid)?.ordersCount || 0,
-            demandScore: (st.visits || 0) + ((st.searches || 0) * 2) + ((storeSalesMap.get(uid)?.ordersCount || 0) * 3)
+            demandScore: (st.visits || 0) + (st.searches || 0) + (storeSalesMap.get(uid)?.ordersCount || 0)
         });
     });
     storeSalesMap.forEach((st, uid) => {
@@ -76660,7 +76855,7 @@ export function computeCatalogAnalytics(orders = [], catalogProducts = [], users
                 visits: 0,
                 searches: 0,
                 ordersCount: st.ordersCount,
-                demandScore: st.ordersCount * 3
+                demandScore: st.ordersCount
             });
         }
     });
@@ -76913,6 +77108,7 @@ export async function loadAdminPlatformAnalytics() {
     let searchDocs = [];
     let accessCountsDoc = {};
     let betaCountersDoc = {};
+    let releaseChannel = adminPlatformAnalyticsCache?.releaseChannel || {};
 
     if (typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined' && db) {
         const snapToArr = (res) => {
@@ -76939,7 +77135,8 @@ export async function loadAdminPlatformAnalytics() {
             getDocs(collection(db, 'live_plan_payments')),
             getDocs(collection(db, 'withdrawals')),
             getDocs(collection(db, PLATFORM_CATALOG_STORE_STATS_COLLECTION)),
-            getDocs(collection(db, PLATFORM_CATALOG_PRODUCT_STATS_COLLECTION))
+            getDocs(collection(db, PLATFORM_CATALOG_PRODUCT_STATS_COLLECTION)),
+            typeof getDoc === 'function' && typeof doc === 'function' ? getDoc(doc(db, 'system', PLATFORM_RELEASE_CHANNEL_DOC)) : Promise.resolve(null)
         ]);
 
         users = snapToArr(settled[0]) || users;
@@ -76968,6 +77165,9 @@ export async function loadAdminPlatformAnalytics() {
         withdrawals = snapToArr(settled[17]) || withdrawals;
         storeStats = snapToArr(settled[18]) || storeStats;
         productStats = snapToArr(settled[19]) || productStats;
+        if (settled[20]?.status === 'fulfilled' && settled[20].value?.exists?.()) {
+            releaseChannel = settled[20].value.data() || {};
+        }
 
         const sellerUids = new Set();
         users.forEach((u) => {
@@ -77020,6 +77220,7 @@ export async function loadAdminPlatformAnalytics() {
     adminPlatformAnalyticsCache = {
         updatedAt: Date.now(),
         beta,
+        releaseChannel,
         trendingAccess,
         feedSearches,
         trendingChannels,
@@ -77060,10 +77261,136 @@ function syncAdminBetaQuickCounters(beta) {
     }
 }
 
+export function renderBetaReleaseChannelStatus(releaseData = null) {
+    const data = releaseData || adminPlatformAnalyticsCache?.releaseChannel || latestReleaseChannelSnapshot || {};
+    const betaEl = document.getElementById('admin-beta-last-release-label');
+    const prodEl = document.getElementById('admin-prod-last-release-label');
+    if (betaEl) {
+        const b = data?.beta;
+        if (b && b.releasedAt) {
+            const dt = new Date(b.releasedAt).toLocaleTimeString('pt-BR');
+            betaEl.textContent = `🧪 Último envio Beta: v${b.version || getEffectiveAppVersion()} às ${dt} (${Number(b.activeBetaCount) || 0} testers)`;
+        } else {
+            betaEl.textContent = '🧪 Último envio Beta: Nenhum envio ainda';
+        }
+    }
+    if (prodEl) {
+        const p = data?.production;
+        if (p && p.releasedAt) {
+            const dt = new Date(p.releasedAt).toLocaleTimeString('pt-BR');
+            prodEl.textContent = `🚀 Último envio Produção: v${p.version || getEffectiveAppVersion()} às ${dt} (Todos os usuários)`;
+        } else {
+            prodEl.textContent = '🚀 Último envio Produção: Nenhum envio ainda';
+        }
+    }
+}
+
+export async function pushAdminAppUpdateToChannel(channel = 'beta', options = {}) {
+    if (!isUserAdmin()) return { ok: false, error: 'not_admin' };
+    const targetChannel = channel === 'production' ? 'production' : 'beta';
+    const isProd = targetChannel === 'production';
+    const btnId = isProd ? 'admin-beta-push-prod-btn' : 'admin-beta-refresh-btn';
+    const defaultLabel = isProd ? 'Enviar para Produção' : 'Atualizar Beta';
+    const busyLabel = isProd ? 'Enviando Produção...' : 'Enviando Beta...';
+
+    const btn = document.getElementById(btnId);
+    const labelSpan = btn?.querySelector?.('span');
+    if (btn && labelSpan && !btn.dataset?.originalLabel) {
+        if (btn.dataset) btn.dataset.originalLabel = labelSpan.textContent || defaultLabel;
+    }
+    if (btn) {
+        btn.classList?.add('is-refreshing');
+        if (labelSpan) labelSpan.textContent = busyLabel;
+    }
+
+    if (typeof playSound === 'function' && typeof clickSound !== 'undefined' && !options.silent) {
+        try { playSound(clickSound); } catch (_) {}
+    }
+
+    const startedAt = Date.now();
+    const now = Number(options.now) || Date.now();
+    const version = String(options.version || getEffectiveAppVersion());
+    const releaseId = `${targetChannel}_${version}_${now}_${Math.random().toString(36).slice(2, 6)}`;
+    const activeBetaCount = Number(adminPlatformAnalyticsCache?.beta?.activeCount ?? computeBetaTesterAnalytics(adminUsers || []).activeCount) || 0;
+    const payload = {
+        version,
+        releaseId,
+        releasedAt: now,
+        releasedBy: currentProfile?.email || currentUser?.email || currentProfile?.name || 'Admin',
+        targetAudience: isProd ? 'all_production' : 'beta_testers',
+        activeBetaCount,
+        notes: options.notes || (isProd ? 'Atualização oficial liberada para todos em Produção' : 'Atualização exclusiva liberada para Testadores Beta')
+    };
+
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            await setDoc(doc(db, 'system', PLATFORM_RELEASE_CHANNEL_DOC), {
+                [targetChannel]: payload,
+                lastChannel: targetChannel,
+                updatedAt: now
+            }, { merge: true });
+        }
+        latestReleaseChannelSnapshot = {
+            ...(latestReleaseChannelSnapshot || {}),
+            [targetChannel]: payload,
+            lastChannel: targetChannel,
+            updatedAt: now
+        };
+        if (adminPlatformAnalyticsCache) {
+            adminPlatformAnalyticsCache.releaseChannel = latestReleaseChannelSnapshot;
+        }
+        renderBetaReleaseChannelStatus(latestReleaseChannelSnapshot);
+        if (!options.silent && typeof showToast === 'function') {
+            if (isProd) {
+                showToast(
+                    'Enviado para Produção! 🚀',
+                    `Atualização v${version} liberada em tempo real para todos os usuários da VORTEX VIP.`,
+                    'green'
+                );
+            } else {
+                showToast(
+                    'Atualização Enviada ao Beta! 🧪',
+                    `Atualização v${version} liberada exclusivamente para ${activeBetaCount} testador(es) Beta ativo(s).`,
+                    'cyan'
+                );
+            }
+        }
+        return { ok: true, channel: targetChannel, payload };
+    } catch (err) {
+        console.warn('Erro ao enviar atualização para canal:', err);
+        return { ok: false, error: err?.message || 'error' };
+    } finally {
+        const elapsed = Date.now() - startedAt;
+        const minDelay = options.skipMinDelay ? 0 : 600;
+        if (elapsed < minDelay) {
+            await new Promise((r) => setTimeout(r, minDelay - elapsed));
+        }
+        if (btn) {
+            btn.classList?.remove('is-refreshing');
+            if (labelSpan) {
+                labelSpan.textContent = btn.dataset?.originalLabel || defaultLabel;
+            }
+        }
+    }
+}
+
 export function renderAdminBetaTesters(snapshotOverride = null, filterOverride = null, searchOverride = null) {
     const snapshot = snapshotOverride || adminPlatformAnalyticsCache;
     const beta = snapshot?.beta || computeBetaTesterAnalytics(adminUsers || []);
     syncAdminBetaQuickCounters(beta);
+
+    const betaUpdatedEl = document.getElementById('admin-beta-updated-at');
+    if (betaUpdatedEl) {
+        const timeStr = new Date(snapshot?.updatedAt || Date.now()).toLocaleTimeString('pt-BR');
+        if (adminAnalyticsRealtimeActive) {
+            betaUpdatedEl.textContent = `● Tempo real • ${timeStr}`;
+            betaUpdatedEl.classList?.add('is-realtime-live');
+        } else {
+            betaUpdatedEl.textContent = `Atualizado ${timeStr}`;
+            betaUpdatedEl.classList?.remove('is-realtime-live');
+        }
+    }
+    renderBetaReleaseChannelStatus(snapshot?.releaseChannel);
 
     if (filterOverride) currentAdminBetaFilter = filterOverride;
     const searchVal = String(searchOverride !== null ? searchOverride : (document.getElementById('admin-beta-search-input')?.value || '')).trim().toLowerCase();
@@ -77157,7 +77484,14 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
 
     const updatedEl = document.getElementById('admin-analytics-updated-at');
     if (updatedEl) {
-        updatedEl.textContent = `Atualizado ${new Date(snapshot.updatedAt || Date.now()).toLocaleTimeString('pt-BR')}`;
+        const timeStr = new Date(snapshot.updatedAt || Date.now()).toLocaleTimeString('pt-BR');
+        if (adminAnalyticsRealtimeActive) {
+            updatedEl.textContent = `● Tempo real • ${timeStr}`;
+            updatedEl.classList?.add('is-realtime-live');
+        } else {
+            updatedEl.textContent = `Atualizado ${timeStr}`;
+            updatedEl.classList?.remove('is-realtime-live');
+        }
     }
 
     const kpiAccess = document.getElementById('analytics-kpi-total-accesses');
@@ -77238,9 +77572,16 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
                 label: `${c.channelName}${c.username ? ` (${c.username})` : ''}`,
                 value: c.score,
                 barPercent: c.barPercent,
-                valueLabel: `${c.score} pts`,
+                valueLabel: `${c.score} ${c.score === 1 ? 'pt' : 'pts'}`,
                 color: '#fb7185',
-                sub: `${c.subscribersCount} inscritos • ${c.viewsCount} views • ${c.livesCount} lives • ${c.paidMembersCount} assinantes`
+                sub: [
+                    `${c.subscribersCount} ${c.subscribersCount === 1 ? 'inscrito' : 'inscritos'}`,
+                    `${c.viewsCount} views`,
+                    ...(c.likesCount > 0 ? [`${c.likesCount} ${c.likesCount === 1 ? 'curtida' : 'curtidas'}`] : []),
+                    ...(c.commentsCount > 0 ? [`${c.commentsCount} ${c.commentsCount === 1 ? 'comentário' : 'comentários'}`] : []),
+                    `${c.livesCount} ${c.livesCount === 1 ? 'live' : 'lives'}`,
+                    `${c.paidMembersCount} ${c.paidMembersCount === 1 ? 'assinante' : 'assinantes'}`
+                ].join(' • ')
             })),
             { emptyText: 'Nenhum canal com atividade em alta no momento.' }
         );
@@ -77252,7 +77593,7 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
     const contentEl = document.getElementById('analytics-chart-best-content');
     if (contentEl) {
         const donutHTML = renderSvgDonutChart(
-            snapshot.bestContent.formatBreakdown.map((f) => ({ label: `${f.label} (${f.count})`, value: f.score, valueLabel: `${f.score} pts`, color: f.color })),
+            snapshot.bestContent.formatBreakdown.map((f) => ({ label: `${f.label} (${f.count})`, value: f.score, valueLabel: `${f.score} ${f.score === 1 ? 'pt' : 'pts'}`, color: f.color })),
             { centerValue: snapshot.bestContent.totalPostsEvaluated, centerLabel: 'Conteúdos', ariaLabel: 'Distribuição por formato' }
         );
         const topHTML = renderRankedBarsHTML(
@@ -77260,9 +77601,9 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
                 label: `${p.title} [${p.formatLabel}]`,
                 value: p.score,
                 barPercent: p.barPercent,
-                valueLabel: `${p.score} pts`,
+                valueLabel: `${p.score} ${p.score === 1 ? 'pt' : 'pts'}`,
                 color: '#facc15',
-                sub: `Por ${p.authorName} • ${p.views} views • ${p.likes} curtidas • ${p.comments} comentários`
+                sub: `Por ${p.authorName} • ${p.views} views • ${p.likes} curtidas • ${p.comments} comentários${p.favorites > 0 ? ` • ${p.favorites} salvos` : ''}`
             })),
             { emptyText: 'Nenhum conteúdo publicado para ranquear ainda.' }
         );
@@ -77301,9 +77642,9 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
                 label: `${ad.companyName} — ${ad.title}`,
                 value: ad.highlightScore,
                 barPercent: ad.barPercent,
-                valueLabel: `${ad.highlightScore} pts (${ad.statusLabel})`,
+                valueLabel: `${ad.highlightScore} ${ad.highlightScore === 1 ? 'pt' : 'pts'} (${ad.statusLabel})`,
                 color: ad.expired ? '#fb7185' : '#fbbf24',
-                sub: `${ad.sourceType}${ad.isBusinessAd ? ' • Conta Empresa' : ''} • ${ad.views} views • ${ad.likes} curtidas • ${ad.clicks} cliques`
+                sub: `${ad.sourceType}${ad.isBusinessAd ? ' • Conta Empresa' : ''} • ${ad.views} views • ${ad.likes} curtidas${ad.comments > 0 ? ` • ${ad.comments} comentários` : ''} • ${ad.clicks} cliques${ad.favorites > 0 ? ` • ${ad.favorites} salvos` : ''}`
             })),
             { emptyText: 'Nenhum anúncio publicado até o momento.' }
         );
@@ -77498,7 +77839,7 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
                             label: `${p.name} [${p.kindLabel}]`,
                             value: p.trendScore,
                             barPercent: p.barPercent,
-                            valueLabel: `${p.trendScore} pts`,
+                            valueLabel: `${p.trendScore} ${p.trendScore === 1 ? 'pt' : 'pts'}`,
                             color: '#22d3ee',
                             sub: `${p.storeName} • ${p.views} visualizações • ${p.unitsSold} vendido(s)`
                         })),
@@ -77645,7 +77986,23 @@ export function initAdminAnalyticsUI() {
     if (betaRefreshBtn && !betaRefreshBtn.dataset.boundAnalytics) {
         betaRefreshBtn.dataset.boundAnalytics = 'true';
         betaRefreshBtn.addEventListener('click', () => {
-            loadAdminPlatformAnalytics().then(() => renderAdminBetaTesters());
+            pushAdminAppUpdateToChannel('beta');
+        });
+    }
+
+    const betaPushProdBtn = document.getElementById('admin-beta-push-prod-btn');
+    if (betaPushProdBtn && !betaPushProdBtn.dataset.boundAnalytics) {
+        betaPushProdBtn.dataset.boundAnalytics = 'true';
+        betaPushProdBtn.addEventListener('click', () => {
+            pushAdminAppUpdateToChannel('production');
+        });
+    }
+
+    const betaChartRefreshBtn = document.getElementById('admin-beta-chart-refresh-btn');
+    if (betaChartRefreshBtn && !betaChartRefreshBtn.dataset.boundAnalytics) {
+        betaChartRefreshBtn.dataset.boundAnalytics = 'true';
+        betaChartRefreshBtn.addEventListener('click', () => {
+            triggerAdminAnalyticsRefresh({ buttonId: 'admin-beta-chart-refresh-btn', manual: true });
         });
     }
 
@@ -77653,7 +78010,7 @@ export function initAdminAnalyticsUI() {
     if (analyticsRefreshBtn && !analyticsRefreshBtn.dataset.boundAnalytics) {
         analyticsRefreshBtn.dataset.boundAnalytics = 'true';
         analyticsRefreshBtn.addEventListener('click', () => {
-            loadAdminPlatformAnalytics().then(() => renderAdminPlatformAnalytics());
+            triggerAdminAnalyticsRefresh({ buttonId: 'admin-analytics-refresh-btn', manual: true });
         });
     }
 
@@ -77675,6 +78032,191 @@ export function initAdminAnalyticsUI() {
             });
         }
     });
+}
+
+let adminAnalyticsRealtimeUnsubs = [];
+let adminAnalyticsRealtimeInterval = null;
+let adminAnalyticsRealtimeDebounceTimer = null;
+let adminAnalyticsRealtimeActive = false;
+let adminAnalyticsRefreshInFlight = false;
+
+export function isAdminAnalyticsRealtimeActive() {
+    return adminAnalyticsRealtimeActive;
+}
+
+function setAnalyticsRefreshButtonsClass(cls, enabled) {
+    const targets = cls === 'is-realtime-active'
+        ? ['admin-analytics-refresh-btn', 'admin-beta-refresh-btn', 'admin-beta-chart-refresh-btn']
+        : ['admin-analytics-refresh-btn', 'admin-beta-chart-refresh-btn'];
+    targets.forEach((id) => {
+        document.getElementById(id)?.classList?.toggle(cls, Boolean(enabled));
+    });
+}
+
+function syncRealtimeUpdatedBadges(active) {
+    const timeStr = new Date().toLocaleTimeString('pt-BR');
+    ['admin-analytics-updated-at', 'admin-beta-updated-at'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (active) {
+            el.classList?.add('is-realtime-live');
+            if (!String(el.textContent || '').includes('Tempo real')) {
+                el.textContent = `● Tempo real • ${timeStr}`;
+            }
+        } else {
+            el.classList?.remove('is-realtime-live');
+        }
+    });
+}
+
+function scheduleRealtimeAnalyticsSync() {
+    if (!adminAnalyticsRealtimeActive || !isUserAdmin()) return;
+    if (adminAnalyticsRealtimeDebounceTimer) clearTimeout(adminAnalyticsRealtimeDebounceTimer);
+    adminAnalyticsRealtimeDebounceTimer = setTimeout(() => {
+        if (currentAdminTab === 'analytics' || currentAdminTab === 'beta-testers') {
+            triggerAdminAnalyticsRefresh({
+                buttonId: currentAdminTab === 'beta-testers' ? 'admin-beta-chart-refresh-btn' : 'admin-analytics-refresh-btn',
+                auto: true
+            });
+        }
+    }, 450);
+}
+
+export function startAdminAnalyticsRealtime() {
+    if (!isUserAdmin()) return false;
+    if (adminAnalyticsRealtimeActive) {
+        setAnalyticsRefreshButtonsClass('is-realtime-active', true);
+        syncRealtimeUpdatedBadges(true);
+        return true;
+    }
+
+    adminAnalyticsRealtimeActive = true;
+    setAnalyticsRefreshButtonsClass('is-realtime-active', true);
+    syncRealtimeUpdatedBadges(true);
+
+    if (typeof onSnapshot === 'function' && typeof db !== 'undefined' && db) {
+        const targets = [];
+        if (typeof doc === 'function') {
+            targets.push(doc(db, 'system', PLATFORM_ANALYTICS_ACCESS_DOC));
+            targets.push(doc(db, 'system', PLATFORM_ANALYTICS_BETA_DOC));
+            targets.push(doc(db, 'system', PLATFORM_RELEASE_CHANNEL_DOC));
+        }
+        if (typeof collection === 'function') {
+            targets.push(collection(db, PLATFORM_SEARCH_TERMS_COLLECTION));
+            targets.push(collection(db, 'lives'));
+            targets.push(collection(db, 'withdrawals'));
+            targets.push(collection(db, 'orders'));
+            targets.push(collection(db, 'channel_member_payments'));
+            targets.push(collection(db, 'users'));
+        }
+        targets.forEach((targetRef) => {
+            let initialSkipped = false;
+            try {
+                const unsub = onSnapshot(targetRef, () => {
+                    if (!initialSkipped) {
+                        initialSkipped = true;
+                        return;
+                    }
+                    scheduleRealtimeAnalyticsSync();
+                });
+                if (typeof unsub === 'function') {
+                    adminAnalyticsRealtimeUnsubs.push(unsub);
+                }
+            } catch (_) {}
+        });
+    }
+
+    if (adminAnalyticsRealtimeInterval) clearInterval(adminAnalyticsRealtimeInterval);
+    adminAnalyticsRealtimeInterval = setInterval(() => {
+        const adminPanel = document.getElementById('admin-panel');
+        const panelOpen = adminPanel ? adminPanel.classList?.contains('active') : false;
+        if (!panelOpen || (currentAdminTab !== 'analytics' && currentAdminTab !== 'beta-testers')) {
+            return;
+        }
+        triggerAdminAnalyticsRefresh({
+            buttonId: currentAdminTab === 'beta-testers' ? 'admin-beta-chart-refresh-btn' : 'admin-analytics-refresh-btn',
+            auto: true
+        });
+    }, 10000);
+    if (adminAnalyticsRealtimeInterval && typeof adminAnalyticsRealtimeInterval.unref === 'function') {
+        adminAnalyticsRealtimeInterval.unref();
+    }
+    return true;
+}
+
+export function stopAdminAnalyticsRealtime() {
+    adminAnalyticsRealtimeActive = false;
+    while (adminAnalyticsRealtimeUnsubs.length > 0) {
+        const unsub = adminAnalyticsRealtimeUnsubs.pop();
+        try { if (typeof unsub === 'function') unsub(); } catch (_) {}
+    }
+    if (adminAnalyticsRealtimeInterval) {
+        clearInterval(adminAnalyticsRealtimeInterval);
+        adminAnalyticsRealtimeInterval = null;
+    }
+    if (adminAnalyticsRealtimeDebounceTimer) {
+        clearTimeout(adminAnalyticsRealtimeDebounceTimer);
+        adminAnalyticsRealtimeDebounceTimer = null;
+    }
+    setAnalyticsRefreshButtonsClass('is-realtime-active', false);
+    setAnalyticsRefreshButtonsClass('is-refreshing', false);
+    syncRealtimeUpdatedBadges(false);
+    return true;
+}
+
+export async function triggerAdminAnalyticsRefresh(options = {}) {
+    if (!isUserAdmin()) return null;
+    if (adminAnalyticsRefreshInFlight && !options.force && !options.manual) return adminPlatformAnalyticsCache;
+    adminAnalyticsRefreshInFlight = true;
+
+    const btnId = options.buttonId || (currentAdminTab === 'beta-testers' ? 'admin-beta-chart-refresh-btn' : 'admin-analytics-refresh-btn');
+    const targetBtn = document.getElementById(btnId);
+    const labelSpan = targetBtn?.querySelector?.('span');
+    if (labelSpan && !targetBtn?.dataset?.originalLabel) {
+        if (targetBtn.dataset) targetBtn.dataset.originalLabel = labelSpan.textContent || 'Atualizar Gráficos';
+    }
+
+    if (targetBtn && options.manual) {
+        targetBtn.classList?.add('is-refreshing');
+        if (labelSpan) labelSpan.textContent = 'Atualizando...';
+    }
+
+    if (options.manual && typeof playSound === 'function' && typeof clickSound !== 'undefined') {
+        try { playSound(clickSound); } catch (_) {}
+    }
+
+    const startedAt = Date.now();
+    let snap = null;
+    try {
+        if (currentAdminTab === 'analytics' || currentAdminTab === 'beta-testers') {
+            startAdminAnalyticsRealtime();
+        }
+        snap = await loadAdminPlatformAnalytics();
+        if (snap) {
+            if (currentAdminTab === 'beta-testers') {
+                renderAdminBetaTesters(snap);
+            } else {
+                renderAdminPlatformAnalytics(snap);
+            }
+        }
+    } finally {
+        const elapsed = Date.now() - startedAt;
+        const minDelay = (options.manual && !options.skipMinDelay) ? 650 : 0;
+        if (elapsed < minDelay) {
+            await new Promise((r) => setTimeout(r, minDelay - elapsed));
+        }
+        if (targetBtn) {
+            targetBtn.classList?.remove('is-refreshing');
+            if (labelSpan) {
+                const defaultLbl = btnId === 'admin-beta-refresh-btn'
+                    ? 'Atualizar Beta'
+                    : (btnId === 'admin-beta-chart-refresh-btn' ? 'Atualizar Gráfico' : 'Atualizar Gráficos');
+                labelSpan.textContent = targetBtn.dataset?.originalLabel || defaultLbl;
+            }
+        }
+        adminAnalyticsRefreshInFlight = false;
+    }
+    return snap;
 }
 
 if (typeof document !== 'undefined') {
@@ -77711,6 +78253,17 @@ if (typeof window !== 'undefined') {
     window.renderAdminBetaTesters = renderAdminBetaTesters;
     window.renderAdminPlatformAnalytics = renderAdminPlatformAnalytics;
     window.initAdminAnalyticsUI = initAdminAnalyticsUI;
+    window.triggerAdminAnalyticsRefresh = triggerAdminAnalyticsRefresh;
+    window.startAdminAnalyticsRealtime = startAdminAnalyticsRealtime;
+    window.stopAdminAnalyticsRealtime = stopAdminAnalyticsRealtime;
+    window.isAdminAnalyticsRealtimeActive = isAdminAnalyticsRealtimeActive;
+    window.triggerAdminAIScan = triggerAdminAIScan;
+    window.pushAdminAppUpdateToChannel = pushAdminAppUpdateToChannel;
+    window.renderBetaReleaseChannelStatus = renderBetaReleaseChannelStatus;
+    window.isCurrentUserEligibleForBetaRelease = isCurrentUserEligibleForBetaRelease;
+    window.handleAppReleaseChannelSnapshot = handleAppReleaseChannelSnapshot;
+    window.startAppReleaseChannelListener = startAppReleaseChannelListener;
+    window.stopAppReleaseChannelListener = stopAppReleaseChannelListener;
 }
 
 
