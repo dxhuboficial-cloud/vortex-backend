@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.392">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.392">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.392">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.392">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.393">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.393">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.393">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.393">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.392" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.392" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.392"></noscript>
+    <link rel="preload" href="style.css?v=1.0.393" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.393" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.393"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.392" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.393" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.392">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.392">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.393">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.393">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.392</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.393</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -3894,6 +3894,41 @@
                     </button>
                 </div>
             </div>
+
+            <!-- Card Rápido ADM: Tester Beta & Central de Gráficos VORTEX VIP (v1.0.393) -->
+            <div class="admin-beta-analytics-banner" id="admin-beta-analytics-banner">
+                <div class="admin-maint-banner-left">
+                    <div class="admin-maint-header-row">
+                        <div class="admin-maint-icon-badge admin-beta-icon-badge">
+                            <i data-lucide="flask-conical"></i>
+                        </div>
+                        <div class="admin-maint-title-row">
+                            <span class="admin-maint-title">Beta &amp; Gráficos VORTEX 📈</span>
+                            <span class="admin-beta-quick-pill" id="admin-beta-quick-pill">0 Beta ativos</span>
+                        </div>
+                    </div>
+                    <div class="admin-maint-text-box">
+                        <p class="admin-maint-description">
+                            Acompanhe quem está no Teste Beta, saídas e retornos, mais gráficos completos de comportamento, pesquisas, anúncios e monetização.
+                        </p>
+                        <div class="admin-beta-quick-stats">
+                            <span class="admin-beta-quick-stat active-stat">No Beta: <strong id="admin-quick-beta-active">0</strong></span>
+                            <span class="admin-beta-quick-stat exited-stat">Saíram: <strong id="admin-quick-beta-exited">0</strong></span>
+                            <span class="admin-beta-quick-stat returned-stat">Retornaram: <strong id="admin-quick-beta-returned">0</strong></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="admin-beta-quick-actions">
+                    <button type="button" class="admin-beta-quick-btn primary" id="admin-open-analytics-quick-btn">
+                        <i data-lucide="trending-up"></i>
+                        <span>Abrir Gráficos 📈</span>
+                    </button>
+                    <button type="button" class="admin-beta-quick-btn secondary" id="admin-open-beta-quick-btn">
+                        <i data-lucide="flask-conical"></i>
+                        <span>Painel Beta 🧪</span>
+                    </button>
+                </div>
+            </div>
             </div>
 
             <!-- Abas de Navegação do Painel ADM -->
@@ -3952,6 +3987,15 @@
                     <i data-lucide="sparkles" class="admin-tab-icon"></i>
                     <span>IA Segurança ✨</span>
                     <span id="admin-ai-badge" class="admin-tab-badge" style="display: none;">0</span>
+                </button>
+                <button type="button" class="admin-tab-btn admin-tab-beta" data-tab="beta-testers" id="admin-tab-beta-testers-btn">
+                    <i data-lucide="flask-conical" class="admin-tab-icon"></i>
+                    <span>Tester Beta</span>
+                    <span id="admin-beta-badge" class="admin-tab-badge" style="display: none;">0</span>
+                </button>
+                <button type="button" class="admin-tab-btn admin-tab-analytics" data-tab="analytics" id="admin-tab-analytics-btn">
+                    <i data-lucide="trending-up" class="admin-tab-icon"></i>
+                    <span>Gráficos 📈</span>
                 </button>
             </div>
 
@@ -4404,6 +4448,230 @@
                         <div id="admin-ai-recommendations-preview" class="admin-ai-rec-list">
                             <!-- Rankings gerados dinamicamente pelo Vortex AI Recommender -->
                         </div>
+                    </div>
+                </div>
+
+                <!-- 12. Aba Programa Tester Beta: Ativos, Saíram e Retornaram (v1.0.393) -->
+                <div id="admin-view-beta-testers" class="admin-view">
+                    <div class="admin-beta-hero-card">
+                        <div class="admin-beta-hero-header">
+                            <div>
+                                <h3 class="admin-beta-hero-title"><i data-lucide="flask-conical"></i> Programa Tester Beta — Métricas &amp; Usuários 🧪</h3>
+                                <p class="admin-beta-hero-subtitle">Acompanhe quantos usuários estão ativos no Teste Beta, quantos saíram pelo botão "Sair do Beta" e quantos retornaram.</p>
+                            </div>
+                            <button type="button" id="admin-beta-refresh-btn" class="admin-analytics-refresh-btn">
+                                <i data-lucide="refresh-cw"></i>
+                                <span>Atualizar Beta</span>
+                            </button>
+                        </div>
+
+                        <div class="admin-beta-kpi-grid" id="admin-beta-kpi-grid">
+                            <div class="admin-beta-kpi-card is-active">
+                                <span class="admin-beta-kpi-label">No Teste Beta (Ativos)</span>
+                                <strong class="admin-beta-kpi-value" id="admin-beta-active-count">0</strong>
+                                <small class="admin-beta-kpi-sub" id="admin-beta-active-sub">Contas aprovadas no programa</small>
+                            </div>
+                            <div class="admin-beta-kpi-card is-exited">
+                                <span class="admin-beta-kpi-label">Saíram do Beta</span>
+                                <strong class="admin-beta-kpi-value" id="admin-beta-exited-count">0</strong>
+                                <small class="admin-beta-kpi-sub" id="admin-beta-exited-sub">0 saídas registradas</small>
+                            </div>
+                            <div class="admin-beta-kpi-card is-returned">
+                                <span class="admin-beta-kpi-label">Retornaram ao Beta</span>
+                                <strong class="admin-beta-kpi-value" id="admin-beta-returned-count">0</strong>
+                                <small class="admin-beta-kpi-sub" id="admin-beta-returned-sub">0% de retorno</small>
+                            </div>
+                            <div class="admin-beta-kpi-card is-pending">
+                                <span class="admin-beta-kpi-label">Aguardando 24h</span>
+                                <strong class="admin-beta-kpi-value" id="admin-beta-pending-count">0</strong>
+                                <small class="admin-beta-kpi-sub" id="admin-beta-pending-sub">Na fila automática</small>
+                            </div>
+                        </div>
+
+                        <div id="admin-beta-lifecycle-chart" class="analytics-chart-body">
+                            <!-- Gráfico comparativo de ciclo Beta renderizado via JS -->
+                        </div>
+                    </div>
+
+                    <div class="admin-filter-bar">
+                        <div class="admin-search-wrapper">
+                            <i data-lucide="search"></i>
+                            <input type="text" id="admin-beta-search-input" placeholder="Buscar tester por nome, @username ou e-mail..." aria-label="Buscar usuários do Beta">
+                        </div>
+                        <div class="admin-status-filters" id="admin-beta-status-filters">
+                            <button type="button" class="admin-beta-pill active" data-beta-filter="all">Todos</button>
+                            <button type="button" class="admin-beta-pill" data-beta-filter="active">No Beta</button>
+                            <button type="button" class="admin-beta-pill" data-beta-filter="pending">Aguardando 24h</button>
+                            <button type="button" class="admin-beta-pill" data-beta-filter="exited">Saíram</button>
+                            <button type="button" class="admin-beta-pill" data-beta-filter="returned">Retornaram</button>
+                        </div>
+                    </div>
+
+                    <div id="admin-beta-users-list" class="admin-cards-list">
+                        <div class="admin-empty-state">
+                            <i data-lucide="flask-conical" class="empty-state-icon"></i>
+                            <p>Nenhum usuário inscrito no Programa Tester Beta ainda.</p>
+                            <small>Quando usuários solicitarem, saírem ou retornarem ao Beta, aparecerão aqui.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 13. Aba Tela de Gráficos & Comportamento VORTEX VIP (v1.0.393) -->
+                <div id="admin-view-analytics" class="admin-view">
+                    <div class="admin-analytics-hero">
+                        <div class="admin-analytics-hero-top">
+                            <div>
+                                <h3 class="admin-analytics-hero-title"><i data-lucide="trending-up"></i> Central de Gráficos &amp; Comportamento VORTEX VIP 📈</h3>
+                                <p class="admin-analytics-hero-subtitle">Visão completa em tempo real: o que está em alta, pesquisas do Feed Reels, canais em alta, melhor conteúdo, uso dos recursos, anúncios de contas empresa e lucro de monetização.</p>
+                            </div>
+                            <div class="admin-analytics-hero-actions">
+                                <span class="admin-analytics-updated-badge" id="admin-analytics-updated-at">Atualizando...</span>
+                                <button type="button" id="admin-analytics-refresh-btn" class="admin-analytics-refresh-btn">
+                                    <i data-lucide="refresh-cw"></i>
+                                    <span>Atualizar Gráficos</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="admin-analytics-section-filters" id="admin-analytics-section-filters">
+                            <button type="button" class="admin-analytics-section-pill active" data-analytics-section="all">Todos os Gráficos</button>
+                            <button type="button" class="admin-analytics-section-pill" data-analytics-section="trending">Em Alta</button>
+                            <button type="button" class="admin-analytics-section-pill" data-analytics-section="searches">Pesquisas Feed Reels</button>
+                            <button type="button" class="admin-analytics-section-pill" data-analytics-section="channels">Canais &amp; Conteúdo</button>
+                            <button type="button" class="admin-analytics-section-pill" data-analytics-section="usage">Mais Usados</button>
+                            <button type="button" class="admin-analytics-section-pill" data-analytics-section="ads">Anúncios Empresa</button>
+                            <button type="button" class="admin-analytics-section-pill" data-analytics-section="monetization">Monetização &amp; Lucro</button>
+                        </div>
+
+                        <div class="admin-analytics-kpi-strip" id="admin-analytics-kpi-strip">
+                            <div class="admin-analytics-kpi-box">
+                                <span class="kpi-label">Acessos em Alta</span>
+                                <strong class="kpi-val cyan" id="analytics-kpi-total-accesses">0</strong>
+                                <small class="kpi-sub">Cliques e aberturas rastreadas</small>
+                            </div>
+                            <div class="admin-analytics-kpi-box">
+                                <span class="kpi-label">Buscas no Feed Reels</span>
+                                <strong class="kpi-val purple" id="analytics-kpi-total-searches">0</strong>
+                                <small class="kpi-sub">Termos pesquisados pelos usuários</small>
+                            </div>
+                            <div class="admin-analytics-kpi-box">
+                                <span class="kpi-label">Anúncios (Ativos / Expirados)</span>
+                                <strong class="kpi-val amber" id="analytics-kpi-ads-summary">0 / 0</strong>
+                                <small class="kpi-sub">Publicados por Contas Empresa e Feed/Story</small>
+                            </div>
+                            <div class="admin-analytics-kpi-box">
+                                <span class="kpi-label">Lucro Taxas (Super Fã + Membro)</span>
+                                <strong class="kpi-val green" id="analytics-kpi-monetization-profit">R$ 0,00</strong>
+                                <small class="kpi-sub">Receita retida pela VORTEX VIP</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="admin-analytics-charts-grid" id="admin-analytics-charts-grid">
+                        <!-- 1. O que está em Alta (Acessos & Cliques) -->
+                        <article class="analytics-chart-card is-wide" id="analytics-card-trending-access" data-analytics-section="trending">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon cyan"><i data-lucide="flame"></i></span>
+                                    <div>
+                                        <h4>1. O que está em Alta — Acessos &amp; Cliques 📈</h4>
+                                        <small>Catálogo, Feed, Canal, Click no botão Vortex Neon, Live, Jogo e Grupo</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-trending-top">Em coleta</span>
+                            </div>
+                            <div id="analytics-chart-trending-access" class="analytics-chart-body"></div>
+                        </article>
+
+                        <!-- 2. Pesquisas em Alta no Feed Reels -->
+                        <article class="analytics-chart-card" id="analytics-card-feed-searches" data-analytics-section="searches">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon purple"><i data-lucide="search"></i></span>
+                                    <div>
+                                        <h4>2. O que mais procuram no Feed Reels 🔍</h4>
+                                        <small>Ranking dos termos mais buscados na barra de pesquisa do Feed Reels</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-searches-count">0 termos</span>
+                            </div>
+                            <div id="analytics-chart-feed-searches" class="analytics-chart-body"></div>
+                        </article>
+
+                        <!-- 3. Canais em Alta no Momento -->
+                        <article class="analytics-chart-card" id="analytics-card-trending-channels" data-analytics-section="channels">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon rose"><i data-lucide="tv"></i></span>
+                                    <div>
+                                        <h4>3. Canais em Alta no Momento 🔥</h4>
+                                        <small>Canais com maior tração recente em visualizações, inscritos, likes e lives</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-trending-channels">0 canais</span>
+                            </div>
+                            <div id="analytics-chart-trending-channels" class="analytics-chart-body"></div>
+                        </article>
+
+                        <!-- 4. Melhor Conteúdo da Plataforma Vortex VIP -->
+                        <article class="analytics-chart-card" id="analytics-card-best-content" data-analytics-section="channels">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon gold"><i data-lucide="trophy"></i></span>
+                                    <div>
+                                        <h4>4. Melhor Conteúdo da VORTEX VIP 🏆</h4>
+                                        <small>Desempenho por formato (Reels, Vídeos, Imagens, Anúncios) e Top conteúdos</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-best-content">Top Engajamento</span>
+                            </div>
+                            <div id="analytics-chart-best-content" class="analytics-chart-body"></div>
+                        </article>
+
+                        <!-- 5. O que o Pessoal Usa Mais -->
+                        <article class="analytics-chart-card" id="analytics-card-most-used" data-analytics-section="usage">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon green"><i data-lucide="activity"></i></span>
+                                    <div>
+                                        <h4>5. O que o Pessoal Usa Mais na VORTEX VIP ⚡</h4>
+                                        <small>Mensagens/Ligações, Vendas no Catálogo, Postagem no Canal, Live &amp; PK e Grupos Grandes</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-most-used">5 Pilares</span>
+                            </div>
+                            <div id="analytics-chart-most-used-features" class="analytics-chart-body"></div>
+                        </article>
+
+                        <!-- 6. Anúncios de Contas Empresa -->
+                        <article class="analytics-chart-card is-wide" id="analytics-card-business-ads" data-analytics-section="ads">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon amber"><i data-lucide="megaphone"></i></span>
+                                    <div>
+                                        <h4>6. Anúncios: Publicados, Expirados &amp; Destaques de Contas Empresa 📢</h4>
+                                        <small>Volume de anúncios ativos vs expirados e anúncios de empresas com maior destaque</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-ads-ratio">0 ativos</span>
+                            </div>
+                            <div id="analytics-chart-business-ads" class="analytics-chart-body"></div>
+                        </article>
+
+                        <!-- 7. Monetização de Canais e Lucro (Super Fã + Seja Membro) -->
+                        <article class="analytics-chart-card is-wide" id="analytics-card-monetization" data-analytics-section="monetization">
+                            <div class="analytics-chart-card-header">
+                                <div class="analytics-chart-title-wrap">
+                                    <span class="analytics-chart-icon emerald"><i data-lucide="coins"></i></span>
+                                    <div>
+                                        <h4>7. Monetização de Canais &amp; Lucro da Plataforma (Super Fã + Seja Membro) 💰</h4>
+                                        <small>Canais monetizados e ranking dos que mais geraram lucro à VORTEX VIP em taxas</small>
+                                    </div>
+                                </div>
+                                <span class="analytics-chart-badge" id="analytics-badge-monetization">R$ 0,00 lucro</span>
+                            </div>
+                            <div id="analytics-chart-channel-monetization" class="analytics-chart-body"></div>
+                        </article>
                     </div>
                 </div>
             </div>
@@ -7780,6 +8048,16 @@
                         <button type="button" class="beta-tester-request-btn" id="request-beta-tester-btn">
                             <i data-lucide="rocket"></i> <span id="request-beta-tester-btn-text">Solicitar Entrada no Teste Beta</span>
                         </button>
+                        <button type="button" class="beta-tester-leave-btn" id="leave-beta-tester-btn" style="display:none;">
+                            <i data-lucide="log-out"></i> <span id="leave-beta-tester-btn-text">Sair do Beta</span>
+                        </button>
+                        <div class="beta-tester-leave-confirm-box" id="beta-tester-leave-confirm-box" style="display:none;" role="alertdialog" aria-label="Confirmar saída do Beta">
+                            <p class="beta-tester-leave-confirm-text">Tem certeza que deseja sair do Programa Tester Beta? Você poderá solicitar sua volta depois.</p>
+                            <div class="beta-tester-leave-confirm-actions">
+                                <button type="button" class="beta-tester-confirm-exit-btn" id="confirm-leave-beta-tester-btn">Confirmar Saída do Beta</button>
+                                <button type="button" class="beta-tester-cancel-exit-btn" id="cancel-leave-beta-tester-btn">Continuar no Beta</button>
+                            </div>
+                        </div>
                         <button type="button" class="btn-secondary-glass" id="close-beta-tester-footer-btn">
                             <span>Fechar</span>
                         </button>
@@ -9417,6 +9695,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.392" defer></script>
+    <script type="module" src="script.js?v=1.0.393" defer></script>
 </body>
 </html>

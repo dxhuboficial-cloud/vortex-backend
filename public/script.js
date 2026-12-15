@@ -8,7 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { 
     getFirestore, initializeFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, 
-    deleteDoc, addDoc, onSnapshot, query, where, orderBy, limit, writeBatch, arrayUnion, arrayRemove, runTransaction
+    deleteDoc, addDoc, onSnapshot, query, where, orderBy, limit, writeBatch, arrayUnion, arrayRemove, runTransaction, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { 
     getDatabase, ref, set as rtdbSet, onValue, onDisconnect, serverTimestamp as rtdbTimestamp 
@@ -33,6 +33,16 @@ export const FIRESTORE_INIT_OPTIONS = {
     experimentalAutoDetectLongPolling: true,
     useFetchStreams: false
 };
+
+export function makeFirestoreIncrement(delta = 1) {
+    const val = Number(delta) || 0;
+    if (typeof increment === 'function') {
+        try {
+            return increment(val);
+        } catch (_) {}
+    }
+    return { _type: 'increment', value: val };
+}
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -9456,6 +9466,7 @@ export async function submitCatalogOrder() {
 
 // Navegação e Abertura do Catálogo
 export async function openCatalogOverlay(options = {}) {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('catalog');
     const overlay = document.getElementById('catalog-overlay');
     if (!overlay) return;
 
@@ -18638,6 +18649,7 @@ function updateGroupChatHeaderStatus() {
 function openGroupChat(group) {
     const groupId = group.groupId || group.id || group.uid;
     if (!groupId) return;
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('group');
 
     cleanupActiveGroupListeners();
     if (bioBubbleTimer) {
@@ -23226,6 +23238,7 @@ export function openAdminPanel() {
     if (typeof loadAdminChannelPayouts === 'function') loadAdminChannelPayouts();
     if (typeof loadAISecurityConfig === 'function') loadAISecurityConfig();
     if (typeof runAdminAIPlatformScan === 'function') runAdminAIPlatformScan();
+    if (typeof loadAdminPlatformAnalytics === 'function') loadAdminPlatformAnalytics();
     if (window.lucide) lucide.createIcons();
 }
 
@@ -23282,6 +23295,24 @@ export function switchAdminTab(tabName) {
         loadAISecurityConfig();
         runAdminAIPlatformScan();
         renderAdminAISecurityDashboard();
+    }
+    if (tabName === 'beta-testers') {
+        if (typeof loadAdminPlatformAnalytics === 'function') {
+            loadAdminPlatformAnalytics().then(() => {
+                if (typeof renderAdminBetaTesters === 'function') renderAdminBetaTesters();
+            });
+        } else if (typeof renderAdminBetaTesters === 'function') {
+            renderAdminBetaTesters();
+        }
+    }
+    if (tabName === 'analytics') {
+        if (typeof loadAdminPlatformAnalytics === 'function') {
+            loadAdminPlatformAnalytics().then(() => {
+                if (typeof renderAdminPlatformAnalytics === 'function') renderAdminPlatformAnalytics();
+            });
+        } else if (typeof renderAdminPlatformAnalytics === 'function') {
+            renderAdminPlatformAnalytics();
+        }
     }
     if (window.lucide) lucide.createIcons();
 }
@@ -25410,7 +25441,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.392';
+export const CURRENT_APP_VERSION = '1.0.393';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -26835,6 +26866,22 @@ document.getElementById('admin-tab-games-btn')?.addEventListener('click', () => 
 
 document.getElementById('admin-tab-channel-payouts-btn')?.addEventListener('click', () => {
     switchAdminTab('channel-payouts');
+});
+
+document.getElementById('admin-tab-beta-testers-btn')?.addEventListener('click', () => {
+    switchAdminTab('beta-testers');
+});
+
+document.getElementById('admin-tab-analytics-btn')?.addEventListener('click', () => {
+    switchAdminTab('analytics');
+});
+
+document.getElementById('admin-open-analytics-quick-btn')?.addEventListener('click', () => {
+    switchAdminTab('analytics');
+});
+
+document.getElementById('admin-open-beta-quick-btn')?.addEventListener('click', () => {
+    switchAdminTab('beta-testers');
 });
 
 document.getElementById('admin-cmem-save-fee-btn')?.addEventListener('click', () => {
@@ -28540,19 +28587,59 @@ export function getBetaTesterState() {
         : (currentProfile?.betaTesterStatus || 'none');
     const profileReqAt = Number(currentProfile?.betaTesterRequestedAt) || null;
     const profileAppAt = Number(currentProfile?.betaTesterApprovedAt) || null;
+    const profileExitedAt = Number(currentProfile?.betaTesterExitedAt) || null;
+    const profileReturnedAt = Number(currentProfile?.betaTesterReturnedAt) || null;
 
     const localStatus = localState?.isBetaTester
         ? 'approved'
         : (localState?.status || 'none');
     const localReqAt = Number(localState?.requestedAt) || null;
     const localAppAt = Number(localState?.approvedAt) || null;
+    const localExitedAt = Number(localState?.exitedAt) || null;
+    const localReturnedAt = Number(localState?.returnedAt) || null;
+
+    const exitCount = Math.max(Number(currentProfile?.betaTesterExitCount) || 0, Number(localState?.exitCount) || 0);
+    const returnCount = Math.max(Number(currentProfile?.betaTesterReturnCount) || 0, Number(localState?.returnCount) || 0);
+    const exitedAt = profileExitedAt || localExitedAt || null;
+    const returnedAt = profileReturnedAt || localReturnedAt || null;
+    const everExited = Boolean(currentProfile?.betaTesterEverExited || localState?.everExited || exitCount > 0 || profileStatus === 'exited' || localStatus === 'exited');
+    const returned = Boolean(currentProfile?.betaTesterReturned || localState?.returned || returnCount > 0);
+    const isReturning = Boolean(currentProfile?.betaTesterIsReturning || localState?.isReturning || (everExited && (profileStatus === 'pending' || localStatus === 'pending')));
+
+    const latestActiveTs = Math.max(profileAppAt || 0, localAppAt || 0, profileReqAt || 0, localReqAt || 0);
+    const statusDiverges = profileStatus !== localStatus;
+    const exitedNewerThanActive = statusDiverges && Boolean(exitedAt && exitedAt > latestActiveTs);
+    const profileExplicitExited = profileStatus === 'exited' && localStatus !== 'pending' && localStatus !== 'approved';
+    const localExplicitExited = localStatus === 'exited' && profileStatus !== 'pending' && profileStatus !== 'approved';
+    if ((profileStatus === 'exited' && localStatus === 'exited') || profileExplicitExited || localExplicitExited || exitedNewerThanActive) {
+        return {
+            status: 'exited',
+            isBetaTester: false,
+            requestedAt: null,
+            approvedAt: null,
+            exitedAt: exitedAt || Date.now(),
+            exitCount: Math.max(1, exitCount),
+            everExited: true,
+            returnedAt,
+            returnCount,
+            returned,
+            isReturning: false
+        };
+    }
 
     if (profileStatus === 'approved' || localStatus === 'approved') {
         return {
             status: 'approved',
             isBetaTester: true,
             requestedAt: profileReqAt || localReqAt || null,
-            approvedAt: profileAppAt || localAppAt || Date.now()
+            approvedAt: profileAppAt || localAppAt || Date.now(),
+            exitedAt,
+            exitCount,
+            everExited,
+            returnedAt,
+            returnCount,
+            returned,
+            isReturning: false
         };
     }
 
@@ -28563,7 +28650,14 @@ export function getBetaTesterState() {
             status: 'pending',
             isBetaTester: false,
             requestedAt: earliestReqAt,
-            approvedAt: null
+            approvedAt: null,
+            exitedAt,
+            exitCount,
+            everExited,
+            returnedAt,
+            returnCount,
+            returned,
+            isReturning
         };
     }
 
@@ -28571,16 +28665,32 @@ export function getBetaTesterState() {
         status: 'none',
         isBetaTester: false,
         requestedAt: null,
-        approvedAt: null
+        approvedAt: null,
+        exitedAt,
+        exitCount,
+        everExited,
+        returnedAt,
+        returnCount,
+        returned,
+        isReturning: false
     };
 }
 
 export function saveBetaTesterStateLocal(state, uid) {
+    const exitCount = Math.max(0, Number(state?.exitCount) || 0);
+    const returnCount = Math.max(0, Number(state?.returnCount) || 0);
     const normalized = {
         status: state?.status || 'none',
         isBetaTester: Boolean(state?.isBetaTester || state?.status === 'approved'),
         requestedAt: state?.requestedAt || null,
-        approvedAt: state?.approvedAt || null
+        approvedAt: state?.approvedAt || null,
+        exitedAt: state?.exitedAt || null,
+        exitCount,
+        everExited: Boolean(state?.everExited || exitCount > 0 || state?.status === 'exited'),
+        returnedAt: state?.returnedAt || null,
+        returnCount,
+        returned: Boolean(state?.returned || returnCount > 0),
+        isReturning: Boolean(state?.isReturning)
     };
     try {
         localStorage.setItem(getBetaTesterStorageKey(uid), JSON.stringify(normalized));
@@ -28591,23 +28701,47 @@ export function saveBetaTesterStateLocal(state, uid) {
     currentProfile.isBetaTester = normalized.isBetaTester;
     currentProfile.betaTesterRequestedAt = normalized.requestedAt;
     currentProfile.betaTesterApprovedAt = normalized.approvedAt;
+    currentProfile.betaTesterExitedAt = normalized.exitedAt;
+    currentProfile.betaTesterExitCount = normalized.exitCount;
+    currentProfile.betaTesterEverExited = normalized.everExited;
+    currentProfile.betaTesterReturnedAt = normalized.returnedAt;
+    currentProfile.betaTesterReturnCount = normalized.returnCount;
+    currentProfile.betaTesterReturned = normalized.returned;
+    currentProfile.betaTesterIsReturning = normalized.isReturning;
     return normalized;
 }
 
 export async function persistBetaTesterStateFirestore(state) {
     try {
         const uid = currentUser?.uid || currentProfile?.uid;
-        if (!uid || typeof db === 'undefined' || !db || typeof doc !== 'function' || typeof updateDoc !== 'function') {
+        if (!uid || typeof db === 'undefined' || !db || typeof doc !== 'function') {
             return false;
         }
-        const userRef = doc(db, 'users', uid);
-        await updateDoc(userRef, {
-            betaTesterStatus: state.status,
+        const payload = {
+            betaTesterStatus: state.status || 'none',
             isBetaTester: Boolean(state.isBetaTester),
             betaTesterRequestedAt: state.requestedAt || null,
-            betaTesterApprovedAt: state.approvedAt || null
-        });
-        return true;
+            betaTesterApprovedAt: state.approvedAt || null,
+            betaTesterExitedAt: state.exitedAt || null,
+            betaTesterExitCount: Number(state.exitCount) || 0,
+            betaTesterEverExited: Boolean(state.everExited),
+            betaTesterReturnedAt: state.returnedAt || null,
+            betaTesterReturnCount: Number(state.returnCount) || 0,
+            betaTesterReturned: Boolean(state.returned),
+            betaTesterIsReturning: Boolean(state.isReturning)
+        };
+        const userRef = doc(db, 'users', uid);
+        if (typeof updateDoc === 'function') {
+            try {
+                await updateDoc(userRef, payload);
+                return true;
+            } catch (_) {}
+        }
+        if (typeof setDoc === 'function') {
+            await setDoc(userRef, payload, { merge: true });
+            return true;
+        }
+        return false;
     } catch (err) {
         console.warn('[VORTEX] Aviso ao salvar status Tester Beta no Firestore:', err);
         return false;
@@ -28628,23 +28762,84 @@ export async function checkBetaTesterAutoApproval(options = {}) {
     if (state.status === 'pending' && Number.isFinite(state.requestedAt) && state.requestedAt > 0) {
         const elapsed = now - state.requestedAt;
         if (elapsed >= BETA_TESTER_WAIT_MS) {
+            const approvedAt = state.requestedAt + BETA_TESTER_WAIT_MS;
+            const wasReturning = Boolean(state.everExited || state.exitCount > 0 || state.isReturning);
+            const nextReturnCount = wasReturning ? (Number(state.returnCount) || 0) + 1 : (Number(state.returnCount) || 0);
             const approvedState = saveBetaTesterStateLocal({
                 status: 'approved',
                 isBetaTester: true,
                 requestedAt: state.requestedAt,
-                approvedAt: state.requestedAt + BETA_TESTER_WAIT_MS
+                approvedAt,
+                exitedAt: state.exitedAt || null,
+                exitCount: Number(state.exitCount) || 0,
+                everExited: Boolean(state.everExited),
+                returnedAt: wasReturning ? approvedAt : (state.returnedAt || null),
+                returnCount: nextReturnCount,
+                returned: Boolean(state.returned || wasReturning),
+                isReturning: false
             });
             stopBetaTesterCountdown();
             await persistBetaTesterStateFirestore(approvedState);
+            if (wasReturning && typeof recordBetaLifecycleMetric === 'function') {
+                recordBetaLifecycleMetric('return');
+            }
             updateBetaTesterUI(now);
             if (!options.silent && typeof showToast === 'function') {
-                showToast('Tester Beta Aprovado! ⚡', 'Parabéns! Após 24 horas, sua conta foi aprovada automaticamente pelo sistema VORTEX VIP ⚡.', 'green');
+                showToast(
+                    wasReturning ? 'Bem-vindo de volta ao Beta! ⚡' : 'Tester Beta Aprovado! ⚡',
+                    wasReturning
+                        ? 'Seu retorno ao Programa Tester Beta foi aprovado automaticamente pelo sistema VORTEX VIP ⚡.'
+                        : 'Parabéns! Após 24 horas, sua conta foi aprovada automaticamente pelo sistema VORTEX VIP ⚡.',
+                    'green'
+                );
             }
-            return { approvedNow: true, state: approvedState };
+            return { approvedNow: true, returnedNow: wasReturning, state: approvedState };
         }
     }
 
-    return { approvedNow: false, state };
+    return { approvedNow: false, returnedNow: false, state };
+}
+
+export async function leaveBetaTesterAccess(options = {}) {
+    const now = Number(options.now) || Date.now();
+    const state = getBetaTesterState();
+    if (!state.isBetaTester && state.status !== 'approved') {
+        updateBetaTesterUI(now);
+        return { leftNow: false, state };
+    }
+
+    const exitedState = saveBetaTesterStateLocal({
+        status: 'exited',
+        isBetaTester: false,
+        requestedAt: null,
+        approvedAt: null,
+        exitedAt: now,
+        exitCount: (Number(state.exitCount) || 0) + 1,
+        everExited: true,
+        returnedAt: state.returnedAt || null,
+        returnCount: Number(state.returnCount) || 0,
+        returned: Boolean(state.returned),
+        isReturning: false
+    });
+
+    stopBetaTesterCountdown();
+    const confirmBox = document.getElementById('beta-tester-leave-confirm-box');
+    if (confirmBox) confirmBox.style.display = 'none';
+
+    if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
+        playSound(clickSound);
+    }
+
+    await persistBetaTesterStateFirestore(exitedState);
+    if (typeof recordBetaLifecycleMetric === 'function') {
+        recordBetaLifecycleMetric('exit');
+    }
+    updateBetaTesterUI(now);
+
+    if (!options.silent && typeof showToast === 'function') {
+        showToast('Você saiu do Teste Beta', 'Sua conta deixou o Programa Tester Beta. Você pode solicitar retorno quando quiser.', 'orange');
+    }
+    return { leftNow: true, state: exitedState };
 }
 
 export function updateBetaTesterUI(nowOverride) {
@@ -28665,13 +28860,15 @@ export function updateBetaTesterUI(nowOverride) {
     const progressPercent = document.getElementById('beta-tester-progress-percent');
     const requestBtn = document.getElementById('request-beta-tester-btn');
     const requestBtnText = document.getElementById('request-beta-tester-btn-text');
+    const leaveBtn = document.getElementById('leave-beta-tester-btn');
+    const confirmBox = document.getElementById('beta-tester-leave-confirm-box');
 
     if (statusCard) {
-        statusCard.classList.remove('state-none', 'state-pending', 'state-approved');
+        statusCard.classList.remove('state-none', 'state-pending', 'state-approved', 'state-exited');
         statusCard.classList.add(`state-${state.status}`);
     }
     if (settingBadge) {
-        settingBadge.classList.remove('status-none', 'status-pending', 'status-approved');
+        settingBadge.classList.remove('status-none', 'status-pending', 'status-approved', 'status-exited');
         settingBadge.classList.add(`status-${state.status}`);
     }
 
@@ -28692,6 +28889,30 @@ export function updateBetaTesterUI(nowOverride) {
             requestBtn.classList.add('approved');
         }
         if (requestBtnText) requestBtnText.textContent = 'Você já é Tester Beta ⚡';
+        if (leaveBtn) leaveBtn.style.display = 'inline-flex';
+        return;
+    }
+
+    if (leaveBtn) leaveBtn.style.display = 'none';
+    if (confirmBox) confirmBox.style.display = 'none';
+
+    if (state.status === 'exited') {
+        const exitedDateStr = state.exitedAt ? new Date(state.exitedAt).toLocaleString('pt-BR') : 'Recentemente';
+        if (settingBadge) settingBadge.textContent = 'Saiu do Beta';
+        if (settingDesc) settingDesc.textContent = 'Você saiu do Teste Beta • Clique para retornar quando quiser';
+        if (settingOpenBtnText) settingOpenBtnText.textContent = 'Voltar ao Beta';
+
+        if (statusTitle) statusTitle.textContent = 'Você saiu do Programa Beta';
+        if (statusChip) statusChip.textContent = 'Saiu do Beta';
+        if (statusMessage) {
+            statusMessage.textContent = `Você saiu do Teste Beta em ${exitedDateStr}. Caso mude de ideia, clique em "Voltar para o Teste Beta ⚡" abaixo para solicitar sua reentrada (aprovação automática em 24h).`;
+        }
+        if (progressWrap) progressWrap.style.display = 'none';
+        if (requestBtn) {
+            requestBtn.disabled = false;
+            requestBtn.classList.remove('approved');
+        }
+        if (requestBtnText) requestBtnText.textContent = 'Voltar para o Teste Beta ⚡';
         return;
     }
 
@@ -28705,7 +28926,7 @@ export function updateBetaTesterUI(nowOverride) {
         if (settingDesc) settingDesc.textContent = `Solicitado • Faltam ${formattedRemaining} para aprovação automática`;
         if (settingOpenBtnText) settingDesc && (settingOpenBtnText.textContent = 'Ver Status');
 
-        if (statusTitle) statusTitle.textContent = 'Solicitação em Análise (24h)';
+        if (statusTitle) statusTitle.textContent = state.isReturning ? 'Retorno ao Beta em Análise (24h)' : 'Solicitação em Análise (24h)';
         if (statusChip) statusChip.textContent = 'Aguardando Sistema';
         if (statusMessage) {
             statusMessage.textContent = 'Sua solicitação foi recebida! Aguarde o prazo de 24 horas para ser aprovado automaticamente pelo sistema do VORTEX VIP ⚡.';
@@ -28785,8 +29006,9 @@ export function closeBetaTesterModal() {
     }
 }
 
-export async function requestBetaTesterAccess() {
-    const check = await checkBetaTesterAutoApproval();
+export async function requestBetaTesterAccess(options = {}) {
+    const reqNow = Number(options?.now) || Date.now();
+    const check = await checkBetaTesterAutoApproval({ now: reqNow });
     if (check.state.status === 'approved') {
         updateBetaTesterUI();
         if (typeof showToast === 'function') {
@@ -28804,11 +29026,20 @@ export async function requestBetaTesterAccess() {
         return check.state;
     }
 
+    const prevState = check.state;
+    const isReturning = Boolean(prevState.everExited || prevState.exitCount > 0 || prevState.status === 'exited');
     const newState = saveBetaTesterStateLocal({
         status: 'pending',
         isBetaTester: false,
-        requestedAt: Date.now(),
-        approvedAt: null
+        requestedAt: reqNow,
+        approvedAt: null,
+        exitedAt: prevState.exitedAt || null,
+        exitCount: Number(prevState.exitCount) || 0,
+        everExited: Boolean(prevState.everExited),
+        returnedAt: prevState.returnedAt || null,
+        returnCount: Number(prevState.returnCount) || 0,
+        returned: Boolean(prevState.returned),
+        isReturning
     });
 
     if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
@@ -28820,7 +29051,13 @@ export async function requestBetaTesterAccess() {
     await persistBetaTesterStateFirestore(newState);
 
     if (typeof showToast === 'function') {
-        showToast('Solicitação Enviada! ⚡', 'Você solicitou entrada no Teste Beta. Aguarde 24 horas para aprovação automática pelo sistema VORTEX VIP ⚡!', 'cyan');
+        showToast(
+            isReturning ? 'Solicitação de Retorno Enviada! ⚡' : 'Solicitação Enviada! ⚡',
+            isReturning
+                ? 'Você solicitou retorno ao Teste Beta. Aguarde 24 horas para aprovação automática pelo sistema VORTEX VIP ⚡!'
+                : 'Você solicitou entrada no Teste Beta. Aguarde 24 horas para aprovação automática pelo sistema VORTEX VIP ⚡!',
+            'cyan'
+        );
     }
     return newState;
 }
@@ -28830,39 +29067,90 @@ export function initBetaTesterUI() {
     const closeBtn = document.getElementById('close-beta-tester-modal');
     const closeFooterBtn = document.getElementById('close-beta-tester-footer-btn');
     const requestBtn = document.getElementById('request-beta-tester-btn');
+    const leaveBtn = document.getElementById('leave-beta-tester-btn');
+    const confirmLeaveBtn = document.getElementById('confirm-leave-beta-tester-btn');
+    const cancelLeaveBtn = document.getElementById('cancel-leave-beta-tester-btn');
+    const confirmBox = document.getElementById('beta-tester-leave-confirm-box');
     const modal = document.getElementById('beta-tester-modal');
 
-    openBtn?.addEventListener('click', (e) => {
-        e?.preventDefault?.();
-        openBetaTesterModal();
-    });
+    if (openBtn && !openBtn.dataset.boundBeta) {
+        openBtn.dataset.boundBeta = 'true';
+        openBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            openBetaTesterModal();
+        });
+    }
 
-    closeBtn?.addEventListener('click', (e) => {
-        e?.preventDefault?.();
-        closeBetaTesterModal();
-    });
-
-    closeFooterBtn?.addEventListener('click', (e) => {
-        e?.preventDefault?.();
-        closeBetaTesterModal();
-    });
-
-    requestBtn?.addEventListener('click', (e) => {
-        e?.preventDefault?.();
-        requestBetaTesterAccess();
-    });
-
-    modal?.addEventListener('click', (e) => {
-        if (e.target === modal) {
+    if (closeBtn && !closeBtn.dataset.boundBeta) {
+        closeBtn.dataset.boundBeta = 'true';
+        closeBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
             closeBetaTesterModal();
-        }
-    });
+        });
+    }
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal && modal.style.display !== 'none') {
+    if (closeFooterBtn && !closeFooterBtn.dataset.boundBeta) {
+        closeFooterBtn.dataset.boundBeta = 'true';
+        closeFooterBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
             closeBetaTesterModal();
-        }
-    });
+        });
+    }
+
+    if (requestBtn && !requestBtn.dataset.boundBeta) {
+        requestBtn.dataset.boundBeta = 'true';
+        requestBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            requestBetaTesterAccess();
+        });
+    }
+
+    if (leaveBtn && !leaveBtn.dataset.boundBeta) {
+        leaveBtn.dataset.boundBeta = 'true';
+        leaveBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            if (confirmBox) {
+                confirmBox.style.display = confirmBox.style.display === 'none' ? 'flex' : 'none';
+            } else {
+                leaveBetaTesterAccess();
+            }
+        });
+    }
+
+    if (confirmLeaveBtn && !confirmLeaveBtn.dataset.boundBeta) {
+        confirmLeaveBtn.dataset.boundBeta = 'true';
+        confirmLeaveBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            leaveBetaTesterAccess();
+        });
+    }
+
+    if (cancelLeaveBtn && !cancelLeaveBtn.dataset.boundBeta) {
+        cancelLeaveBtn.dataset.boundBeta = 'true';
+        cancelLeaveBtn.addEventListener('click', (e) => {
+            e?.preventDefault?.();
+            if (confirmBox) confirmBox.style.display = 'none';
+        });
+    }
+
+    if (modal && !modal.dataset.boundBeta) {
+        modal.dataset.boundBeta = 'true';
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeBetaTesterModal();
+            }
+        });
+    }
+
+    if (typeof document !== 'undefined' && !document._vortexBetaEscBound) {
+        document._vortexBetaEscBound = true;
+        document.addEventListener('keydown', (e) => {
+            const activeModal = document.getElementById('beta-tester-modal');
+            if (e.key === 'Escape' && activeModal && activeModal.style.display !== 'none') {
+                closeBetaTesterModal();
+            }
+        });
+    }
 
     checkBetaTesterAutoApproval({ silent: true });
     updateBetaTesterUI();
@@ -30575,6 +30863,13 @@ async function sendChatMessage(type = 'text', payload = {}) {
         }
         if (incomingChatMediaBytes > 0) {
             recordUserStorageUsageDelta(incomingChatMediaBytes, chatStorageCategory, 1).catch(() => {});
+        }
+        if (typeof trackPlatformBehaviorEvent === 'function') {
+            if (type === 'order') {
+                trackPlatformBehaviorEvent('catalog_sale', { force: true });
+            } else if (!activeChatContact?.isGroup) {
+                trackPlatformBehaviorEvent('dm_message');
+            }
         }
         playSound(replySendSound);
         return messageRef;
@@ -33913,6 +34208,9 @@ export async function startCall(isVideo = true) {
             showToast('Proteção IA de Chamadas ✨', aiCallBurst.alertMessage, 'red');
             return;
         }
+    }
+    if (typeof trackPlatformBehaviorEvent === 'function') {
+        trackPlatformBehaviorEvent('voice_video_call');
     }
     if (!activeChatContact.isGroup) {
         if (blockedContactsSet.has(activeChatContact.uid)) {
@@ -39490,12 +39788,27 @@ export function setupFeedSearchListeners() {
 
     if (searchInput && !searchInput.dataset.bound) {
         searchInput.dataset.bound = 'true';
+        let feedSearchTrackTimer = null;
         searchInput.addEventListener('input', () => {
             currentFeedSearchQuery = searchInput.value;
             renderPostsFeed(cachedFeedPosts);
+            if (feedSearchTrackTimer) clearTimeout(feedSearchTrackTimer);
+            const termSnapshot = searchInput.value;
+            if (String(termSnapshot || '').trim().length >= 2) {
+                feedSearchTrackTimer = setTimeout(() => {
+                    if (typeof trackFeedReelsSearchQuery === 'function') {
+                        trackFeedReelsSearchQuery(termSnapshot);
+                    }
+                }, 1200);
+            }
         });
         searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && typeof trackFeedReelsSearchQuery === 'function') {
+                if (feedSearchTrackTimer) clearTimeout(feedSearchTrackTimer);
+                trackFeedReelsSearchQuery(searchInput.value);
+            }
             if (e.key === 'Escape') {
+                if (feedSearchTrackTimer) clearTimeout(feedSearchTrackTimer);
                 searchInput.value = '';
                 currentFeedSearchQuery = '';
                 renderPostsFeed(cachedFeedPosts);
@@ -43806,6 +44119,9 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
             }
 
             const postDocRef = await saveMediaWithChunks('posts', postDoc, 'mediaData', primaryMediaPayload);
+            if (typeof trackPlatformBehaviorEvent === 'function') {
+                trackPlatformBehaviorEvent('channel_post', { force: true });
+            }
 
             if (isVideo && pendingPostVideoCoverData && postDocRef && postDocRef.id) {
                 mediaChunkCache.set(`post_covers_${postDocRef.id}`, pendingPostVideoCoverData);
@@ -43894,6 +44210,7 @@ const vortexNeonNavItem = document.getElementById('vortex-neon-nav-btn');
 export const VORTEX_NEON_URL = 'https://dx-vortex.web.app/';
 
 export function openVortexNeonPlatform() {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('vortex_neon', { force: true });
     try {
         if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
             playSound(clickSound);
@@ -43915,6 +44232,7 @@ export function openVortexNeonPlatform() {
 }
 
 vortexNeonNavItem?.addEventListener('click', () => {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('vortex_neon', { force: true });
     try {
         if (typeof playSound === 'function' && typeof clickSound !== 'undefined') {
             playSound(clickSound);
@@ -43981,6 +44299,7 @@ function bindSocialOverlayCloseButtons() {
 }
 
 document.getElementById('feed-btn')?.addEventListener('click', () => {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('feed');
     playSound(clickSound);
     // Fecha o painel de anexos para não vazar sobre o Feed (z-index)
     document.getElementById('attachment-panel')?.classList.remove('active');
@@ -50580,6 +50899,7 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.closeBetaTesterModal = closeBetaTesterModal;
     window.closeBetaTesterScreen = closeBetaTesterModal;
     window.requestBetaTesterAccess = requestBetaTesterAccess;
+    window.leaveBetaTesterAccess = leaveBetaTesterAccess;
     window.initBetaTesterUI = initBetaTesterUI;
     window.MAX_GROUP_CALL_INVITES = MAX_GROUP_CALL_INVITES;
     window.getAvailableContactsForGroupCall = getAvailableContactsForGroupCall;
@@ -55082,6 +55402,7 @@ export function openGameFromLobby(gameId) {
 }
 
 export function openGamesScreen(initialGameId = null) {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('game');
     document.querySelectorAll('.filter-pill').forEach(p => {
         if (p?.classList) {
             p.classList.toggle('active', p.dataset?.filter === 'jogos' || p.id === 'filter-pill-jogos');
@@ -64952,6 +65273,7 @@ export async function openUserChannelScreen(targetUid = null, fallbackData = nul
         showToast('Canal Indisponível', 'Faça login para abrir o canal.', 'yellow');
         return;
     }
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('channel');
 
     if (activeChannelUnsubscribe) {
         activeChannelUnsubscribe();
@@ -68419,6 +68741,9 @@ export async function deleteChannelCommunityPost(commPostId, options = {}) {
         try {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
+        if (typeof trackPlatformBehaviorEvent === 'function') {
+            trackPlatformBehaviorEvent('channel_post', { force: true });
+        }
 
         if (removedPost?.storageBytesByCategory && typeof removedPost.storageBytesByCategory === 'object') {
             const negDeltas = {};
@@ -68976,6 +69301,9 @@ export async function publishChannelCommunityPost() {
         try {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
+        if (typeof trackPlatformBehaviorEvent === 'function') {
+            trackPlatformBehaviorEvent('channel_post', { force: true });
+        }
 
         if (incomingCommBytes > 0) {
             await recordUserStorageUsageBatch(commCategoryMap, {
@@ -72501,6 +72829,7 @@ export async function acceptLivePkInvite(inviteOverride = null) {
     activeLiveSession.pkPointsP1 = 50;
     activeLiveSession.pkPointsP2 = 50;
     activeLiveSession.pkInvite = { ...invite, status: 'accepted', respondedAt: now };
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('live_pk', { force: true });
 
     if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
         await setDoc(doc(db, 'lives', myLiveId), {
@@ -73352,6 +73681,7 @@ export async function startVortexLive(options = {}) {
             await setDoc(doc(db, 'lives', liveId), liveDoc, { merge: true });
         } catch (_) {}
     }
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('live', { force: true });
 
     stopLivePkTimer();
     updateLivePlayerIdentityUI();
@@ -74067,6 +74397,7 @@ export async function watchLiveFromDirectory(liveId) {
 }
 
 export function openLivesDirectoryScreen() {
+    if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('live');
     const overlay = document.getElementById('vortex-lives-directory-overlay');
     if (!overlay) return false;
     document.getElementById('attachment-panel')?.classList.remove('active');
@@ -74870,6 +75201,1395 @@ if (typeof window !== 'undefined') {
     window.setLivesDirectoryFilter = setLivesDirectoryFilter;
     window.getActiveLiveSession = () => activeLiveSession;
 }
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - TELEMETRIA DE COMPORTAMENTO, BETA ADM & GRÁFICOS 📈 (v1.0.393)
+   ========================================================================== */
+
+export const PLATFORM_ANALYTICS_ACCESS_DOC = 'platform_analytics_access';
+export const PLATFORM_ANALYTICS_BETA_DOC = 'platform_analytics_beta';
+export const PLATFORM_SEARCH_TERMS_COLLECTION = 'platform_search_terms';
+export const BEHAVIOR_TRACK_KEYS = [
+    'catalog',
+    'feed',
+    'channel',
+    'vortex_neon',
+    'live',
+    'game',
+    'group',
+    'dm_message',
+    'voice_video_call',
+    'catalog_sale',
+    'channel_post',
+    'live_pk'
+];
+
+const LOCAL_BEHAVIOR_STORAGE_KEY = 'vortex_platform_behavior_counts';
+const localPlatformBehaviorCounts = {};
+const localBehaviorLastTrackAt = new Map();
+const localFeedSearchTermsMap = new Map();
+const localFeedSearchLastAt = new Map();
+let currentAdminBetaFilter = 'all';
+let currentAdminAnalyticsSection = 'all';
+let adminPlatformAnalyticsCache = null;
+
+function hydrateLocalBehaviorCounts() {
+    if (Object.keys(localPlatformBehaviorCounts).length > 0) return;
+    try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(LOCAL_BEHAVIOR_STORAGE_KEY) : null;
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                Object.entries(parsed).forEach(([k, v]) => {
+                    if (BEHAVIOR_TRACK_KEYS.includes(k)) {
+                        localPlatformBehaviorCounts[k] = Math.max(0, Number(v) || 0);
+                    }
+                });
+            }
+        }
+    } catch (_) {}
+}
+
+export function normalizeFeedSearchTermKey(rawTerm = '') {
+    const collapsed = String(rawTerm || '').trim().replace(/\s+/g, ' ');
+    if (collapsed.length < 2) return null;
+    const stripped = collapsed
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .trim()
+        .replace(/\s+/g, '_');
+    const slug = stripped.slice(0, 40).replace(/^_+|_+$/g, '');
+    if (!slug || slug.length < 2) return null;
+    return {
+        cleanTerm: collapsed.slice(0, 80),
+        slug
+    };
+}
+
+export async function recordBetaLifecycleMetric(kind = 'exit') {
+    const field = kind === 'return' ? 'totalReturns' : 'totalExits';
+    const tsField = kind === 'return' ? 'lastReturnAt' : 'lastExitAt';
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            const now = Date.now();
+            await setDoc(doc(db, 'system', PLATFORM_ANALYTICS_BETA_DOC), {
+                [field]: makeFirestoreIncrement(1),
+                [tsField]: now,
+                updatedAt: now
+            }, { merge: true });
+            return true;
+        }
+    } catch (_) {}
+    return false;
+}
+
+export async function trackPlatformBehaviorEvent(eventKey, options = {}) {
+    if (!BEHAVIOR_TRACK_KEYS.includes(eventKey)) return false;
+    const now = Number(options.now) || Date.now();
+    const lastAt = localBehaviorLastTrackAt.get(eventKey) || 0;
+    if (!options.force && (now - lastAt) < 800) return false;
+    localBehaviorLastTrackAt.set(eventKey, now);
+
+    hydrateLocalBehaviorCounts();
+    localPlatformBehaviorCounts[eventKey] = (Number(localPlatformBehaviorCounts[eventKey]) || 0) + 1;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(LOCAL_BEHAVIOR_STORAGE_KEY, JSON.stringify(localPlatformBehaviorCounts));
+        }
+    } catch (_) {}
+
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            await setDoc(doc(db, 'system', PLATFORM_ANALYTICS_ACCESS_DOC), {
+                [eventKey]: makeFirestoreIncrement(1),
+                totalEvents: makeFirestoreIncrement(1),
+                updatedAt: now
+            }, { merge: true });
+            return true;
+        }
+    } catch (_) {}
+    return true;
+}
+
+export async function trackFeedReelsSearchQuery(rawQuery, options = {}) {
+    const normalized = normalizeFeedSearchTermKey(rawQuery);
+    if (!normalized) return false;
+    const now = Number(options.now) || Date.now();
+    const prevAt = localFeedSearchLastAt.get(normalized.slug) || 0;
+    if (!options.force && (now - prevAt) < 30000) return false;
+    localFeedSearchLastAt.set(normalized.slug, now);
+
+    const existingLocal = localFeedSearchTermsMap.get(normalized.slug);
+    localFeedSearchTermsMap.set(normalized.slug, {
+        id: normalized.slug,
+        term: normalized.cleanTerm,
+        normalizedTerm: normalized.slug,
+        count: (Number(existingLocal?.count) || 0) + 1,
+        lastSearchedAt: now
+    });
+
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            await setDoc(doc(db, PLATFORM_SEARCH_TERMS_COLLECTION, normalized.slug), {
+                term: normalized.cleanTerm,
+                normalizedTerm: normalized.slug,
+                count: makeFirestoreIncrement(1),
+                lastSearchedAt: now
+            }, { merge: true });
+            return true;
+        }
+    } catch (_) {}
+    return true;
+}
+
+function resolveAnalyticsCountField(obj) {
+    if (Array.isArray(obj)) return obj.length;
+    if (obj && typeof obj === 'object') return Object.keys(obj).length;
+    return Math.max(0, Number(obj) || 0);
+}
+
+function getAnalyticsAuthorDisplayName(userData = {}, fallbackName = '', fallbackUid = '') {
+    const full = `${userData?.name || ''} ${userData?.surname || ''}`.trim();
+    return userData?.channelName || userData?.companyName || full || fallbackName || userData?.username || fallbackUid || 'Usuário VORTEX';
+}
+
+export function computeBetaTesterAnalytics(users = [], betaCountersDoc = {}) {
+    const list = Array.isArray(users) ? users : [];
+    const entries = [];
+    let activeCount = 0;
+    let pendingCount = 0;
+    let exitedCount = 0;
+    let currentlyExitedCount = 0;
+    let returnedCount = 0;
+    let sumExitEvents = 0;
+    let sumReturnEvents = 0;
+
+    list.forEach((u) => {
+        if (!u || isUserAccountDeleted(u.id || u.uid) || u.isDeleted || u.deleted) return;
+        const uid = u.id || u.uid || '';
+        const isApproved = Boolean(u.isBetaTester || u.betaTesterStatus === 'approved');
+        const isPending = Boolean(!isApproved && u.betaTesterStatus === 'pending');
+        const exitEvents = Math.max(0, Number(u.betaTesterExitCount) || 0);
+        const returnEvents = Math.max(0, Number(u.betaTesterReturnCount) || 0);
+        const hasExited = Boolean(u.betaTesterStatus === 'exited' || u.betaTesterEverExited || exitEvents > 0);
+        const isCurrentlyExited = Boolean(!isApproved && !isPending && u.betaTesterStatus === 'exited');
+        const hasReturned = Boolean(u.betaTesterReturned || returnEvents > 0);
+
+        if (!isApproved && !isPending && !hasExited && !hasReturned) return;
+
+        if (isApproved) activeCount++;
+        if (isPending) pendingCount++;
+        if (hasExited) exitedCount++;
+        if (isCurrentlyExited) currentlyExitedCount++;
+        if (hasReturned) returnedCount++;
+        sumExitEvents += exitEvents || (hasExited ? 1 : 0);
+        sumReturnEvents += returnEvents || (hasReturned ? 1 : 0);
+
+        const lifecycleStatus = isApproved ? 'active' : (isPending ? 'pending' : 'exited');
+        entries.push({
+            uid,
+            name: getAnalyticsAuthorDisplayName(u, u.name, uid),
+            username: u.username ? (String(u.username).startsWith('@') ? u.username : `@${u.username}`) : '',
+            email: u.email || '',
+            avatar: u.avatar || '',
+            lifecycleStatus,
+            isApproved,
+            isPending,
+            hasExited,
+            hasReturned,
+            exitCount: exitEvents || (hasExited ? 1 : 0),
+            returnCount: returnEvents || (hasReturned ? 1 : 0),
+            approvedAt: Number(u.betaTesterApprovedAt) || null,
+            requestedAt: Number(u.betaTesterRequestedAt) || null,
+            exitedAt: Number(u.betaTesterExitedAt) || null,
+            returnedAt: Number(u.betaTesterReturnedAt) || null
+        });
+    });
+
+    const totalExits = Math.max(sumExitEvents, Number(betaCountersDoc?.totalExits) || 0);
+    const totalReturns = Math.max(sumReturnEvents, Number(betaCountersDoc?.totalReturns) || 0);
+    const participantsPool = Math.max(1, activeCount + currentlyExitedCount);
+    const retentionRate = entries.length > 0 ? Math.round((activeCount / participantsPool) * 100) : 0;
+    const returnRate = exitedCount > 0 ? Math.min(100, Math.round((returnedCount / exitedCount) * 100)) : 0;
+
+    entries.sort((a, b) => {
+        const score = (e) => Math.max(e.returnedAt || 0, e.exitedAt || 0, e.approvedAt || 0, e.requestedAt || 0);
+        return score(b) - score(a);
+    });
+
+    return {
+        activeCount,
+        pendingCount,
+        exitedCount,
+        currentlyExitedCount,
+        returnedCount,
+        totalExits,
+        totalReturns,
+        retentionRate,
+        returnRate,
+        totalParticipants: entries.length,
+        entries
+    };
+}
+
+export function computeTrendingAccessAnalytics(accessCounts = {}, fallbackData = {}) {
+    hydrateLocalBehaviorCounts();
+    const counts = accessCounts && typeof accessCounts === 'object' ? accessCounts : {};
+    const getVal = (key, fallback = 0) => Math.max(Number(counts[key]) || 0, Number(localPlatformBehaviorCounts[key]) || 0, Number(fallback) || 0);
+
+    const seriesMeta = [
+        { key: 'feed', label: 'Feed', color: '#22d3ee', fallback: Array.isArray(fallbackData.posts) ? fallbackData.posts.length : 0 },
+        { key: 'catalog', label: 'Catálogo', color: '#fbbf24', fallback: Array.isArray(fallbackData.orders) ? fallbackData.orders.length : 0 },
+        { key: 'channel', label: 'Canal', color: '#fb7185', fallback: 0 },
+        { key: 'vortex_neon', label: 'Click Vortex Neon', color: '#39ff14', fallback: 0 },
+        { key: 'live', label: 'Live', color: '#f43f5e', fallback: Array.isArray(fallbackData.lives) ? fallbackData.lives.length : 0 },
+        { key: 'game', label: 'Jogo', color: '#c084fc', fallback: 0 },
+        { key: 'group', label: 'Grupo', color: '#38bdf8', fallback: Array.isArray(fallbackData.groups) ? fallbackData.groups.length : 0 }
+    ];
+
+    const items = seriesMeta.map((s) => ({
+        key: s.key,
+        label: s.label,
+        color: s.color,
+        count: getVal(s.key, counts[s.key] !== undefined ? 0 : s.fallback)
+    }));
+
+    const totalAccesses = items.reduce((acc, item) => acc + item.count, 0);
+    items.sort((a, b) => b.count - a.count);
+    items.forEach((item) => {
+        item.percent = totalAccesses > 0 ? Math.round((item.count / totalAccesses) * 100) : 0;
+    });
+
+    return {
+        items,
+        totalAccesses,
+        topFeature: items[0] && items[0].count > 0 ? items[0] : null
+    };
+}
+
+export function computeFeedReelsSearchAnalytics(searchDocs = []) {
+    const merged = new Map();
+    const pushDoc = (docItem) => {
+        if (!docItem) return;
+        const rawTerm = docItem.term || docItem.normalizedTerm || docItem.id || '';
+        const norm = normalizeFeedSearchTermKey(rawTerm);
+        const slug = norm ? norm.slug : String(docItem.normalizedTerm || docItem.id || '').trim().toLowerCase();
+        if (!slug) return;
+        const count = Math.max(0, Number(docItem.count) || 0);
+        if (count <= 0) return;
+        const prev = merged.get(slug);
+        if (prev) {
+            prev.count = Math.max(prev.count, count);
+            if ((Number(docItem.lastSearchedAt) || 0) >= prev.lastSearchedAt) {
+                prev.term = docItem.term || prev.term;
+                prev.lastSearchedAt = Number(docItem.lastSearchedAt) || prev.lastSearchedAt;
+            }
+        } else {
+            merged.set(slug, {
+                slug,
+                term: docItem.term || norm?.cleanTerm || slug,
+                count,
+                lastSearchedAt: Number(docItem.lastSearchedAt) || 0
+            });
+        }
+    };
+
+    localFeedSearchTermsMap.forEach((v) => pushDoc(v));
+    (Array.isArray(searchDocs) ? searchDocs : []).forEach((d) => pushDoc(d));
+
+    const items = Array.from(merged.values()).sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return (b.lastSearchedAt || 0) - (a.lastSearchedAt || 0);
+    });
+
+    const totalSearches = items.reduce((acc, item) => acc + item.count, 0);
+    const maxCount = items[0]?.count || 1;
+    const topTerms = items.slice(0, 10).map((item) => ({
+        ...item,
+        percent: totalSearches > 0 ? Math.round((item.count / totalSearches) * 100) : 0,
+        barPercent: Math.round((item.count / maxCount) * 100)
+    }));
+
+    return {
+        topTerms,
+        totalUniqueTerms: items.length,
+        totalSearches
+    };
+}
+
+export function computeTrendingChannelsAnalytics(users = [], posts = [], lives = [], payments = [], now = Date.now()) {
+    const channelMap = new Map();
+    const userByUid = new Map();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+    (Array.isArray(users) ? users : []).forEach((u) => {
+        if (!u || isUserAccountDeleted(u.id || u.uid) || u.isDeleted || u.deleted) return;
+        const uid = u.id || u.uid;
+        if (!uid) return;
+        userByUid.set(uid, u);
+        const subscribers = Array.isArray(u.channelSubscribers) ? u.channelSubscribers.filter(Boolean).length : 0;
+        const communityPosts = Array.isArray(u.channelCommunityPosts) ? u.channelCommunityPosts.length : 0;
+        const hasChannel = Boolean(u.channelName || subscribers > 0 || communityPosts > 0 || u.channelMemberPaidEnabled || u.channelSuperFanPaidEnabled);
+        if (hasChannel) {
+            channelMap.set(uid, {
+                uid,
+                channelName: u.channelName || getAnalyticsAuthorDisplayName(u, u.name, uid),
+                username: u.username ? (String(u.username).startsWith('@') ? u.username : `@${u.username}`) : '',
+                avatar: u.avatar || '',
+                subscribersCount: subscribers,
+                communityPostsCount: communityPosts,
+                postsCount: 0,
+                viewsCount: 0,
+                engagementCount: 0,
+                livesCount: 0,
+                paidMembersCount: 0,
+                score: (subscribers * 4) + (communityPosts * 3)
+            });
+        }
+    });
+
+    const ensureEntry = (uid, fallbackName = '') => {
+        if (!uid || isUserAccountDeleted(uid)) return null;
+        if (!channelMap.has(uid)) {
+            const u = userByUid.get(uid) || {};
+            channelMap.set(uid, {
+                uid,
+                channelName: u.channelName || getAnalyticsAuthorDisplayName(u, fallbackName, uid),
+                username: u.username ? (String(u.username).startsWith('@') ? u.username : `@${u.username}`) : '',
+                avatar: u.avatar || '',
+                subscribersCount: Array.isArray(u.channelSubscribers) ? u.channelSubscribers.filter(Boolean).length : 0,
+                communityPostsCount: Array.isArray(u.channelCommunityPosts) ? u.channelCommunityPosts.length : 0,
+                postsCount: 0,
+                viewsCount: 0,
+                engagementCount: 0,
+                livesCount: 0,
+                paidMembersCount: 0,
+                score: 0
+            });
+        }
+        return channelMap.get(uid);
+    };
+
+    (Array.isArray(posts) ? posts : []).forEach((p) => {
+        if (!p || p.isDeleted || p.deleted || !p.authorUid) return;
+        const entry = ensureEntry(p.authorUid, p.authorName);
+        if (!entry) return;
+        const views = Math.max(resolveAnalyticsCountField(p.viewedBy), resolveAnalyticsCountField(p.viewers), Number(p.views) || 0);
+        const likes = resolveAnalyticsCountField(p.likes) || Number(p.likesCount) || 0;
+        const comments = Array.isArray(p.comments) ? p.comments.length : (Number(p.commentsCount) || 0);
+        const isRecent = p.createdAt && (now - Number(p.createdAt)) <= sevenDaysMs;
+        const boost = isRecent ? 1.5 : 1;
+        entry.postsCount++;
+        entry.viewsCount += views;
+        entry.engagementCount += likes + comments;
+        entry.score += Math.round((views + (likes * 3) + (comments * 4)) * boost);
+    });
+
+    (Array.isArray(lives) ? lives : []).forEach((l) => {
+        if (!l || !l.hostUid) return;
+        const entry = ensureEntry(l.hostUid, l.hostName);
+        if (!entry) return;
+        const viewers = Math.max(Number(l.viewersCount) || 0, Array.isArray(l.viewerUids) ? l.viewerUids.length : 0);
+        entry.livesCount++;
+        entry.score += 12 + (viewers * 2) + (Number(l.likesCount) || 0);
+    });
+
+    (Array.isArray(payments) ? payments : []).forEach((pay) => {
+        if (!pay || (pay.status !== 'approved' && pay.credited !== true) || !pay.channelOwnerUid) return;
+        const entry = ensureEntry(pay.channelOwnerUid, pay.channelName);
+        if (!entry) return;
+        entry.paidMembersCount++;
+        entry.score += 10;
+    });
+
+    const ranked = Array.from(channelMap.values())
+        .filter((c) => c.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 8);
+    const maxScore = ranked[0]?.score || 1;
+    ranked.forEach((c) => {
+        c.barPercent = Math.round((c.score / maxScore) * 100);
+    });
+
+    return {
+        channels: ranked,
+        totalChannelsEvaluated: channelMap.size
+    };
+}
+
+export function computeBestContentAnalytics(posts = [], users = []) {
+    const userByUid = new Map();
+    (Array.isArray(users) ? users : []).forEach((u) => {
+        if (u && (u.id || u.uid)) userByUid.set(u.id || u.uid, u);
+    });
+
+    const formatTotals = {
+        reels: { key: 'reels', label: 'Reels', count: 0, score: 0, color: '#c084fc' },
+        videos: { key: 'videos', label: 'Vídeos', count: 0, score: 0, color: '#22d3ee' },
+        images: { key: 'images', label: 'Imagens', count: 0, score: 0, color: '#39ff14' },
+        ads: { key: 'ads', label: 'Anúncios', count: 0, score: 0, color: '#fbbf24' }
+    };
+
+    const scoredPosts = [];
+    (Array.isArray(posts) ? posts : []).forEach((p) => {
+        if (!p || p.isDeleted || p.deleted || isUserAccountDeleted(p.authorUid)) return;
+        const views = Math.max(resolveAnalyticsCountField(p.viewedBy), resolveAnalyticsCountField(p.viewers), Number(p.views) || 0);
+        const likes = resolveAnalyticsCountField(p.likes) || Number(p.likesCount) || 0;
+        const comments = Array.isArray(p.comments) ? p.comments.length : (Number(p.commentsCount) || 0);
+        const favorites = resolveAnalyticsCountField(p.favorites) || Number(p.favoritesCount) || 0;
+        const score = views + (likes * 4) + (comments * 5) + (favorites * 3);
+
+        let formatKey = 'images';
+        if (isAdFeedPost(p)) formatKey = 'ads';
+        else if (isReelFeedPost(p)) formatKey = 'reels';
+        else if (isVideoFeedPost(p)) formatKey = 'videos';
+        else if (isImageFeedPost(p)) formatKey = 'images';
+        else if (p.type === 'video') formatKey = 'videos';
+
+        formatTotals[formatKey].count++;
+        formatTotals[formatKey].score += Math.max(1, score);
+
+        const authorUser = userByUid.get(p.authorUid) || {};
+        scoredPosts.push({
+            id: p.id || '',
+            authorUid: p.authorUid || '',
+            authorName: getAnalyticsAuthorDisplayName(authorUser, p.authorName, p.authorUid),
+            title: String(p.title || p.caption || `Publicação (${formatTotals[formatKey].label})`).trim().slice(0, 72),
+            formatKey,
+            formatLabel: formatTotals[formatKey].label,
+            views,
+            likes,
+            comments,
+            favorites,
+            score
+        });
+    });
+
+    scoredPosts.sort((a, b) => b.score - a.score);
+    const topContent = scoredPosts.slice(0, 8);
+    const maxScore = topContent[0]?.score || 1;
+    topContent.forEach((item) => {
+        item.barPercent = Math.round((item.score / maxScore) * 100);
+    });
+
+    const formatBreakdown = Object.values(formatTotals).sort((a, b) => b.score - a.score);
+    return {
+        totalPostsEvaluated: scoredPosts.length,
+        formatBreakdown,
+        topContent,
+        bestItem: topContent[0] || null
+    };
+}
+
+export function computeMostUsedFeaturesAnalytics(data = {}) {
+    hydrateLocalBehaviorCounts();
+    const accessCounts = data.accessCounts || {};
+    const users = Array.isArray(data.users) ? data.users : [];
+    const posts = Array.isArray(data.posts) ? data.posts : [];
+    const groups = Array.isArray(data.groups) ? data.groups : [];
+    const orders = Array.isArray(data.orders) ? data.orders : [];
+    const calls = Array.isArray(data.calls) ? data.calls : [];
+    const groupCalls = Array.isArray(data.groupCalls) ? data.groupCalls : [];
+    const lives = Array.isArray(data.lives) ? data.lives : [];
+
+    let storedMessagesCount = 0;
+    let communityPostsCount = 0;
+    users.forEach((u) => {
+        if (!u || isUserAccountDeleted(u.id || u.uid) || u.isDeleted || u.deleted) return;
+        storedMessagesCount += Math.max(0, Number(u.storageCounts?.messages) || 0);
+        if (Array.isArray(u.channelCommunityPosts)) communityPostsCount += u.channelCommunityPosts.length;
+    });
+
+    const dmEvents = Math.max(Number(accessCounts.dm_message) || 0, Number(localPlatformBehaviorCounts.dm_message) || 0);
+    const callEvents = Math.max(Number(accessCounts.voice_video_call) || 0, Number(localPlatformBehaviorCounts.voice_video_call) || 0);
+    const messagesTotal = storedMessagesCount + dmEvents;
+    const callsTotal = calls.length + groupCalls.length + callEvents;
+    const messagesAndCallsTotal = messagesTotal + callsTotal;
+
+    const saleEvents = Math.max(Number(accessCounts.catalog_sale) || 0, Number(localPlatformBehaviorCounts.catalog_sale) || 0);
+    const catalogSalesCount = Math.max(orders.length, saleEvents);
+    const ordersVolumeBrl = orders.reduce((acc, o) => acc + Math.max(0, Number(o?.total || o?.subtotal) || 0), 0);
+
+    const activeFeedPosts = posts.filter((p) => p && !p.isDeleted && !p.deleted).length;
+    const channelPostEvents = Math.max(Number(accessCounts.channel_post) || 0, Number(localPlatformBehaviorCounts.channel_post) || 0);
+    const channelPostsTotal = Math.max(activeFeedPosts + communityPostsCount, channelPostEvents);
+
+    const pkRoomsCount = lives.filter((l) => l && (l.mode === 'pk' || l.pkStatus === 'active' || l.pkMatchId)).length;
+    const livePkEvents = Math.max(Number(accessCounts.live_pk) || 0, Number(localPlatformBehaviorCounts.live_pk) || 0);
+    const livePlusPkTotal = lives.length + pkRoomsCount + livePkEvents;
+
+    const groupStats = groups
+        .filter((g) => g && !g.isDeleted && !g.deleted)
+        .map((g) => {
+            const membersCount = Math.max(
+                Array.isArray(g.members) ? g.members.length : 0,
+                Array.isArray(g.memberUids) ? g.memberUids.length : 0,
+                Number(g.membersCount) || 0
+            );
+            return {
+                id: g.id || g.groupId || '',
+                name: g.name || 'Grupo VORTEX',
+                membersCount
+            };
+        })
+        .sort((a, b) => b.membersCount - a.membersCount);
+
+    const largeGroupsCount = groupStats.filter((g) => g.membersCount >= 5).length;
+    const totalGroupMembers = groupStats.reduce((acc, g) => acc + g.membersCount, 0);
+
+    const pillars = [
+        {
+            key: 'messages_calls',
+            label: 'Mensagens & Ligações',
+            count: messagesAndCallsTotal,
+            color: '#22d3ee',
+            detail: `${messagesTotal} mensagens • ${callsTotal} ligações`
+        },
+        {
+            key: 'catalog_sales',
+            label: 'Vendas no Catálogo',
+            count: catalogSalesCount,
+            color: '#fbbf24',
+            detail: `${catalogSalesCount} pedidos • ${formatBrlCurrency(ordersVolumeBrl)}`
+        },
+        {
+            key: 'channel_posts',
+            label: 'Postagens no Canal',
+            count: channelPostsTotal,
+            color: '#c084fc',
+            detail: `${activeFeedPosts} posts feed • ${communityPostsCount} comunidade`
+        },
+        {
+            key: 'live_pk',
+            label: 'Live & Batalhas PK',
+            count: livePlusPkTotal,
+            color: '#fb7185',
+            detail: `${lives.length} lives • ${Math.max(pkRoomsCount, livePkEvents)} batalhas PK`
+        },
+        {
+            key: 'large_groups',
+            label: 'Grupos Grandes',
+            count: Math.max(largeGroupsCount, groupStats.length > 0 ? totalGroupMembers : 0),
+            color: '#39ff14',
+            detail: `${largeGroupsCount} grupos 5+ membros • ${totalGroupMembers} participantes no total`
+        }
+    ];
+
+    const totalScore = pillars.reduce((acc, p) => acc + p.count, 0);
+    const sorted = [...pillars].sort((a, b) => b.count - a.count);
+    sorted.forEach((p) => {
+        p.percent = totalScore > 0 ? Math.round((p.count / totalScore) * 100) : 0;
+    });
+
+    return {
+        pillars: sorted,
+        totalScore,
+        largestGroups: groupStats.slice(0, 5),
+        largeGroupsCount,
+        totalGroupsCount: groupStats.length,
+        totalGroupMembers,
+        ordersVolumeBrl
+    };
+}
+
+export function computeBusinessAdsAnalytics(posts = [], stories = [], users = [], now = Date.now()) {
+    const userByUid = new Map();
+    (Array.isArray(users) ? users : []).forEach((u) => {
+        if (u && (u.id || u.uid)) userByUid.set(u.id || u.uid, u);
+    });
+
+    const isStoryExpiredCheck = (story) => {
+        if (!story) return false;
+        if (typeof story.expiresAt === 'number' && story.expiresAt > 0) return now >= story.expiresAt;
+        if (typeof story.createdAt === 'number' && story.createdAt > 0) return now >= (story.createdAt + (24 * 60 * 60 * 1000));
+        return false;
+    };
+
+    const allAds = [];
+    const seenIds = new Set();
+
+    const pushAdItem = (item, sourceType) => {
+        if (!item || item.isDeleted || item.deleted) return;
+        const id = item.id ? `${sourceType}_${item.id}` : `${sourceType}_${allAds.length}`;
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+
+        const authorUser = userByUid.get(item.authorUid) || {};
+        const isBusinessAd = Boolean(
+            checkIsCompanyUser(authorUser) ||
+            checkIsCompanyUser({ accountType: item.authorAccountType, isCompany: item.authorIsCompany }) ||
+            item.businessCategory ||
+            item.isBusinessAd
+        );
+
+        const expired = sourceType === 'story' ? isStoryExpiredCheck(item) : isPostExpired(item);
+        const views = Math.max(resolveAnalyticsCountField(item.viewedBy), resolveAnalyticsCountField(item.viewers), Number(item.views) || 0);
+        const likes = resolveAnalyticsCountField(item.likes) || Number(item.likesCount) || 0;
+        const comments = Array.isArray(item.comments) ? item.comments.length : (Number(item.commentsCount) || 0);
+        const clicks = Math.max(Number(item.clicksCount) || 0, Number(item.adClicks) || 0, Number(item.linkClicks) || 0);
+        const favorites = resolveAnalyticsCountField(item.favorites) || Number(item.favoritesCount) || 0;
+        const highlightScore = views + (likes * 4) + (comments * 5) + (clicks * 6) + (favorites * 3);
+
+        allAds.push({
+            id: item.id || id,
+            sourceType: sourceType === 'story' ? 'Story' : 'Feed',
+            authorUid: item.authorUid || '',
+            companyName: getAnalyticsAuthorDisplayName(authorUser, item.authorName || item.companyName, item.authorUid),
+            isBusinessAd,
+            title: String(item.title || item.caption || item.businessCategory || 'Anúncio Patrocinado').trim().slice(0, 72),
+            expired,
+            statusLabel: expired ? 'Expirado' : 'Ativo',
+            views,
+            likes,
+            comments,
+            clicks,
+            highlightScore,
+            createdAt: Number(item.createdAt) || 0
+        });
+    };
+
+    (Array.isArray(posts) ? posts : []).forEach((p) => {
+        if (p && isAdFeedPost(p)) pushAdItem(p, 'feed');
+    });
+
+    (Array.isArray(stories) ? stories : []).forEach((s) => {
+        if (s && (s.isAd || String(s.contentType || '').toLowerCase() === 'ad')) pushAdItem(s, 'story');
+    });
+
+    const activeAdsCount = allAds.filter((a) => !a.expired).length;
+    const expiredAdsCount = allAds.filter((a) => a.expired).length;
+    const totalAdsCount = allAds.length;
+    const businessAds = allAds.filter((a) => a.isBusinessAd);
+    const rankedSource = businessAds.length > 0 ? businessAds : allAds;
+    const topBusinessAds = [...rankedSource]
+        .sort((a, b) => b.highlightScore - a.highlightScore)
+        .slice(0, 8);
+    const maxScore = topBusinessAds[0]?.highlightScore || 1;
+    topBusinessAds.forEach((ad) => {
+        ad.barPercent = ad.highlightScore > 0 ? Math.max(8, Math.round((ad.highlightScore / maxScore) * 100)) : 8;
+    });
+
+    return {
+        totalAdsCount,
+        activeAdsCount,
+        expiredAdsCount,
+        businessAdsCount: businessAds.length,
+        topBusinessAds
+    };
+}
+
+export function computeChannelMonetizationAnalytics(users = [], payments = [], defaultFeePercent = 20) {
+    const channelMap = new Map();
+    const userByUid = new Map();
+
+    const ensureChannel = (uid, fallbackName = '') => {
+        if (!uid) return null;
+        const u = userByUid.get(uid) || {};
+        if (!channelMap.has(uid)) {
+            channelMap.set(uid, {
+                uid,
+                channelName: u.channelName || fallbackName || getAnalyticsAuthorDisplayName(u, '', uid),
+                username: u.username ? (String(u.username).startsWith('@') ? u.username : `@${u.username}`) : '',
+                avatar: u.avatar || '',
+                hasMemberEnabled: Boolean(u.channelMemberPaidEnabled),
+                hasSuperFanEnabled: Boolean(u.channelSuperFanPaidEnabled),
+                superFanCount: 0,
+                memberCount: 0,
+                superFanGross: 0,
+                memberGross: 0,
+                superFanPlatformProfit: 0,
+                memberPlatformProfit: 0,
+                totalPlatformProfit: 0,
+                totalGrossVolume: 0,
+                creatorNetTotal: 0
+            });
+        }
+        return channelMap.get(uid);
+    };
+
+    (Array.isArray(users) ? users : []).forEach((u) => {
+        if (!u || isUserAccountDeleted(u.id || u.uid) || u.isDeleted || u.deleted) return;
+        const uid = u.id || u.uid;
+        if (!uid) return;
+        userByUid.set(uid, u);
+        if (u.channelMemberPaidEnabled || u.channelSuperFanPaidEnabled || Number(u.channelMemberPlatformFeeTotal || 0) > 0) {
+            ensureChannel(uid, u.channelName || u.name);
+        }
+    });
+
+    let totalPlatformProfit = 0;
+    let superFanPlatformProfit = 0;
+    let memberPlatformProfit = 0;
+    let totalGrossVolume = 0;
+    let superFanCount = 0;
+    let memberCount = 0;
+
+    (Array.isArray(payments) ? payments : []).forEach((p) => {
+        if (!p || (p.status !== 'approved' && p.credited !== true)) return;
+        const ownerUid = p.channelOwnerUid || p.ownerUid || '';
+        const ch = ensureChannel(ownerUid, p.channelName);
+        if (!ch) return;
+
+        const tier = p.tier === 'superfan' ? 'superfan' : 'member';
+        const gross = Math.max(0, Number(p.grossAmount ?? p.amount ?? 0) || 0);
+        const feePct = p.feePercent !== undefined ? Number(p.feePercent) : defaultFeePercent;
+        const split = calculateChannelMembershipSplit(gross, feePct);
+        const fee = (Number(p.platformFee) > 0 || Number(p.platformFee) === 0) ? Math.max(0, Number(p.platformFee)) : split.platformFee;
+        const creatorNet = (Number(p.creatorNet) > 0 || Number(p.creatorNet) === 0) ? Math.max(0, Number(p.creatorNet)) : split.creatorNet;
+
+        totalGrossVolume += gross;
+        totalPlatformProfit += fee;
+        ch.totalGrossVolume += gross;
+        ch.totalPlatformProfit += fee;
+        ch.creatorNetTotal += creatorNet;
+
+        if (tier === 'superfan') {
+            superFanCount++;
+            superFanPlatformProfit += fee;
+            ch.superFanCount++;
+            ch.superFanGross += gross;
+            ch.superFanPlatformProfit += fee;
+            ch.hasSuperFanEnabled = true;
+        } else {
+            memberCount++;
+            memberPlatformProfit += fee;
+            ch.memberCount++;
+            ch.memberGross += gross;
+            ch.memberPlatformProfit += fee;
+            ch.hasMemberEnabled = true;
+        }
+    });
+
+    totalPlatformProfit = Math.round(totalPlatformProfit * 100) / 100;
+    superFanPlatformProfit = Math.round(superFanPlatformProfit * 100) / 100;
+    memberPlatformProfit = Math.round(memberPlatformProfit * 100) / 100;
+    totalGrossVolume = Math.round(totalGrossVolume * 100) / 100;
+
+    const allChannels = Array.from(channelMap.values()).map((c) => ({
+        ...c,
+        superFanPlatformProfit: Math.round(c.superFanPlatformProfit * 100) / 100,
+        memberPlatformProfit: Math.round(c.memberPlatformProfit * 100) / 100,
+        totalPlatformProfit: Math.round(c.totalPlatformProfit * 100) / 100,
+        totalGrossVolume: Math.round(c.totalGrossVolume * 100) / 100,
+        creatorNetTotal: Math.round(c.creatorNetTotal * 100) / 100
+    }));
+
+    allChannels.sort((a, b) => {
+        if (b.totalPlatformProfit !== a.totalPlatformProfit) return b.totalPlatformProfit - a.totalPlatformProfit;
+        return (b.superFanCount + b.memberCount) - (a.superFanCount + a.memberCount);
+    });
+
+    const maxProfit = Math.max(0.01, allChannels[0]?.totalPlatformProfit || 0);
+    const topProfitChannels = allChannels.slice(0, 10).map((c) => ({
+        ...c,
+        barPercent: c.totalPlatformProfit > 0 ? Math.max(6, Math.round((c.totalPlatformProfit / maxProfit) * 100)) : 0,
+        superFanSharePct: c.totalPlatformProfit > 0 ? Math.round((c.superFanPlatformProfit / c.totalPlatformProfit) * 100) : 0,
+        memberSharePct: c.totalPlatformProfit > 0 ? Math.max(0, 100 - Math.round((c.superFanPlatformProfit / c.totalPlatformProfit) * 100)) : 0
+    }));
+
+    return {
+        monetizedChannelsCount: allChannels.length,
+        totalPlatformProfit,
+        superFanPlatformProfit,
+        memberPlatformProfit,
+        totalGrossVolume,
+        superFanCount,
+        memberCount,
+        topProfitChannels
+    };
+}
+
+function renderSvgColumnChart(items = [], options = {}) {
+    if (!Array.isArray(items) || items.length === 0) {
+        return `<div class="analytics-empty-chart">${escapeHTML(options.emptyText || 'Sem dados suficientes para exibir o gráfico.')}</div>`;
+    }
+    const width = 620;
+    const height = 210;
+    const padX = 28;
+    const padTop = 26;
+    const padBottom = 42;
+    const chartH = height - padTop - padBottom;
+    const slotW = (width - padX * 2) / items.length;
+    const barW = Math.min(44, Math.max(18, slotW * 0.54));
+    const maxVal = Math.max(1, ...items.map((i) => Number(i.value) || 0));
+
+    const trendPoints = [];
+    const barsSvg = items.map((item, idx) => {
+        const val = Math.max(0, Number(item.value) || 0);
+        const h = val > 0 ? Math.max(6, Math.round((val / maxVal) * chartH)) : 4;
+        const cx = padX + slotW * idx + (slotW / 2);
+        const x = cx - (barW / 2);
+        const y = padTop + chartH - h;
+        trendPoints.push(`${cx.toFixed(1)},${y.toFixed(1)}`);
+        const color = item.color || '#22d3ee';
+        const shortLabel = escapeHTML(String(item.label || '').slice(0, 13));
+        const valText = escapeHTML(String(item.valueLabel ?? val));
+        return `
+            <g>
+                <rect x="${x.toFixed(1)}" y="${padTop}" width="${barW.toFixed(1)}" height="${chartH}" rx="7" fill="rgba(255,255,255,0.035)"></rect>
+                <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="7" fill="${color}" opacity="0.9"></rect>
+                <text x="${cx.toFixed(1)}" y="${Math.max(14, y - 6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">${valText}</text>
+                <text x="${cx.toFixed(1)}" y="${(height - 14).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">${shortLabel}</text>
+            </g>
+        `;
+    }).join('');
+
+    const trendLineSvg = items.length > 1
+        ? `<polyline fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2" stroke-dasharray="4 3" points="${trendPoints.join(' ')}"></polyline>`
+        : '';
+
+    return `
+        <div class="analytics-svg-chart-wrap">
+            <svg class="analytics-svg-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHTML(options.ariaLabel || 'Gráfico VORTEX VIP')}">
+                <line x1="${padX}" y1="${padTop + chartH}" x2="${width - padX}" y2="${padTop + chartH}" stroke="rgba(255,255,255,0.14)" stroke-width="1"></line>
+                ${barsSvg}
+                ${trendLineSvg}
+            </svg>
+        </div>
+    `;
+}
+
+function renderSvgDonutChart(segments = [], options = {}) {
+    const valid = (Array.isArray(segments) ? segments : []).filter((s) => Number(s.value) > 0);
+    const total = valid.reduce((acc, s) => acc + Number(s.value), 0);
+    const radius = 44;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+
+    const circlesSvg = total > 0
+        ? valid.map((seg) => {
+            const len = (Number(seg.value) / total) * circumference;
+            const dashArray = `${len.toFixed(2)} ${(circumference - len).toFixed(2)}`;
+            const dashOffset = (-offset).toFixed(2);
+            offset += len;
+            return `<circle cx="60" cy="60" r="${radius}" fill="none" stroke="${seg.color || '#22d3ee'}" stroke-width="14" stroke-dasharray="${dashArray}" stroke-dashoffset="${dashOffset}"></circle>`;
+        }).join('')
+        : `<circle cx="60" cy="60" r="${radius}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="14"></circle>`;
+
+    const legendHTML = (Array.isArray(segments) ? segments : []).map((seg) => {
+        const pct = total > 0 ? Math.round((Number(seg.value) / total) * 100) : 0;
+        return `
+            <div class="analytics-legend-item">
+                <span><i class="analytics-legend-dot" style="background:${seg.color || '#22d3ee'};"></i>${escapeHTML(seg.label || '')}</span>
+                <strong>${escapeHTML(String(seg.valueLabel ?? seg.value ?? 0))} (${pct}%)</strong>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div class="analytics-donut-layout">
+            <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="${escapeHTML(options.ariaLabel || 'Gráfico de rosca')}">
+                <g transform="rotate(-90 60 60)">
+                    <circle cx="60" cy="60" r="${radius}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14"></circle>
+                    ${circlesSvg}
+                </g>
+                <text x="60" y="57" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900">${escapeHTML(String(options.centerValue ?? total))}</text>
+                <text x="60" y="72" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="700">${escapeHTML(options.centerLabel || 'Total')}</text>
+            </svg>
+            <div class="analytics-donut-legend">${legendHTML}</div>
+        </div>
+    `;
+}
+
+function renderRankedBarsHTML(rows = [], options = {}) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+        return `<div class="analytics-empty-chart">${escapeHTML(options.emptyText || 'Sem registros ainda.')}</div>`;
+    }
+    const maxVal = Math.max(1, ...rows.map((r) => Number(r.value) || 0));
+    return `
+        <div class="analytics-bar-list">
+            ${rows.map((row, idx) => {
+                const rank = idx + 1;
+                const val = Math.max(0, Number(row.value) || 0);
+                const pct = row.barPercent !== undefined ? Math.min(100, Math.max(0, Number(row.barPercent) || 0)) : (val > 0 ? Math.max(6, Math.round((val / maxVal) * 100)) : 0);
+                const rankClass = rank <= 3 ? ` rank-${rank}` : '';
+                return `
+                    <div class="analytics-bar-row">
+                        <div class="analytics-bar-row-top">
+                            <span class="analytics-bar-row-label">
+                                <span class="analytics-rank-badge${rankClass}">#${rank}</span>
+                                <span>${escapeHTML(row.label || '')}</span>
+                            </span>
+                            <span class="analytics-bar-row-val">${escapeHTML(String(row.valueLabel ?? val))}</span>
+                        </div>
+                        <div class="analytics-bar-track">
+                            <div class="analytics-bar-fill" style="width:${pct}%;background:${row.color || '#22d3ee'};"></div>
+                        </div>
+                        ${row.sub ? `<div class="analytics-bar-row-sub">${escapeHTML(row.sub)}</div>` : ''}
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+}
+
+export async function loadAdminPlatformAnalytics() {
+    if (!isUserAdmin()) return null;
+
+    let users = Array.isArray(adminUsers) ? adminUsers : [];
+    let posts = Array.isArray(adminPosts) ? adminPosts : [];
+    let groups = Array.isArray(adminGroups) ? adminGroups : [];
+    let stories = [];
+    let orders = [];
+    let calls = [];
+    let groupCalls = [];
+    let lives = [];
+    let payments = Array.isArray(adminChannelPaymentsCache) ? adminChannelPaymentsCache : [];
+    let searchDocs = [];
+    let accessCountsDoc = {};
+    let betaCountersDoc = {};
+
+    if (typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined' && db) {
+        const snapToArr = (res) => {
+            if (!res || res.status !== 'fulfilled' || !res.value?.docs) return null;
+            return res.value.docs.map((d) => ({ id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) }));
+        };
+        const settled = await Promise.allSettled([
+            getDocs(collection(db, 'users')),
+            getDocs(collection(db, 'posts')),
+            getDocs(collection(db, 'stories')),
+            getDocs(collection(db, 'groups')),
+            getDocs(collection(db, 'orders')),
+            getDocs(collection(db, 'calls')),
+            getDocs(collection(db, 'groupCalls')),
+            getDocs(collection(db, 'lives')),
+            getDocs(collection(db, 'channel_member_payments')),
+            getDocs(collection(db, PLATFORM_SEARCH_TERMS_COLLECTION)),
+            typeof getDoc === 'function' && typeof doc === 'function' ? getDoc(doc(db, 'system', PLATFORM_ANALYTICS_ACCESS_DOC)) : Promise.resolve(null),
+            typeof getDoc === 'function' && typeof doc === 'function' ? getDoc(doc(db, 'system', PLATFORM_ANALYTICS_BETA_DOC)) : Promise.resolve(null)
+        ]);
+
+        users = snapToArr(settled[0]) || users;
+        posts = snapToArr(settled[1]) || posts;
+        stories = snapToArr(settled[2]) || stories;
+        groups = snapToArr(settled[3]) || groups;
+        orders = snapToArr(settled[4]) || orders;
+        calls = snapToArr(settled[5]) || calls;
+        groupCalls = snapToArr(settled[6]) || groupCalls;
+        lives = snapToArr(settled[7]) || lives;
+        payments = snapToArr(settled[8]) || payments;
+        searchDocs = snapToArr(settled[9]) || searchDocs;
+
+        if (settled[10]?.status === 'fulfilled' && settled[10].value?.exists?.()) {
+            accessCountsDoc = settled[10].value.data() || {};
+        }
+        if (settled[11]?.status === 'fulfilled' && settled[11].value?.exists?.()) {
+            betaCountersDoc = settled[11].value.data() || {};
+        }
+    }
+
+    const beta = computeBetaTesterAnalytics(users, betaCountersDoc);
+    const trendingAccess = computeTrendingAccessAnalytics(accessCountsDoc, { posts, orders, lives, groups });
+    const feedSearches = computeFeedReelsSearchAnalytics(searchDocs);
+    const trendingChannels = computeTrendingChannelsAnalytics(users, posts, lives, payments);
+    const bestContent = computeBestContentAnalytics(posts, users);
+    const mostUsed = computeMostUsedFeaturesAnalytics({
+        accessCounts: accessCountsDoc,
+        users,
+        posts,
+        groups,
+        orders,
+        calls,
+        groupCalls,
+        lives
+    });
+    const businessAds = computeBusinessAdsAnalytics(posts, stories, users);
+    const monetization = computeChannelMonetizationAnalytics(users, payments, currentChannelMemberFeePercent);
+
+    adminPlatformAnalyticsCache = {
+        updatedAt: Date.now(),
+        beta,
+        trendingAccess,
+        feedSearches,
+        trendingChannels,
+        bestContent,
+        mostUsed,
+        businessAds,
+        monetization
+    };
+
+    syncAdminBetaQuickCounters(beta);
+    if (currentAdminTab === 'beta-testers') renderAdminBetaTesters(adminPlatformAnalyticsCache);
+    if (currentAdminTab === 'analytics') renderAdminPlatformAnalytics(adminPlatformAnalyticsCache);
+    return adminPlatformAnalyticsCache;
+}
+
+function syncAdminBetaQuickCounters(beta) {
+    if (!beta) return;
+    const quickActive = document.getElementById('admin-quick-beta-active');
+    const quickExited = document.getElementById('admin-quick-beta-exited');
+    const quickReturned = document.getElementById('admin-quick-beta-returned');
+    const quickPill = document.getElementById('admin-beta-quick-pill');
+    const badgeEl = document.getElementById('admin-beta-badge');
+
+    if (quickActive) quickActive.textContent = String(beta.activeCount);
+    if (quickExited) quickExited.textContent = String(beta.exitedCount);
+    if (quickReturned) quickReturned.textContent = String(beta.returnedCount);
+    if (quickPill) quickPill.textContent = `${beta.activeCount} Beta ativos`;
+    if (badgeEl) {
+        const badgeTotal = beta.activeCount + beta.pendingCount;
+        badgeEl.innerText = String(badgeTotal);
+        badgeEl.style.display = badgeTotal > 0 ? 'inline-flex' : 'none';
+    }
+}
+
+export function renderAdminBetaTesters(snapshotOverride = null, filterOverride = null, searchOverride = null) {
+    const snapshot = snapshotOverride || adminPlatformAnalyticsCache;
+    const beta = snapshot?.beta || computeBetaTesterAnalytics(adminUsers || []);
+    syncAdminBetaQuickCounters(beta);
+
+    if (filterOverride) currentAdminBetaFilter = filterOverride;
+    const searchVal = String(searchOverride !== null ? searchOverride : (document.getElementById('admin-beta-search-input')?.value || '')).trim().toLowerCase();
+
+    const activeEl = document.getElementById('admin-beta-active-count');
+    const activeSubEl = document.getElementById('admin-beta-active-sub');
+    const exitedEl = document.getElementById('admin-beta-exited-count');
+    const exitedSubEl = document.getElementById('admin-beta-exited-sub');
+    const returnedEl = document.getElementById('admin-beta-returned-count');
+    const returnedSubEl = document.getElementById('admin-beta-returned-sub');
+    const pendingEl = document.getElementById('admin-beta-pending-count');
+
+    if (activeEl) activeEl.textContent = String(beta.activeCount);
+    if (activeSubEl) activeSubEl.textContent = `Retenção: ${beta.retentionRate}% das contas`;
+    if (exitedEl) exitedEl.textContent = String(beta.exitedCount);
+    if (exitedSubEl) exitedSubEl.textContent = `${beta.totalExits} saída(s) registradas • ${beta.currentlyExitedCount} fora agora`;
+    if (returnedEl) returnedEl.textContent = String(beta.returnedCount);
+    if (returnedSubEl) returnedSubEl.textContent = `${beta.returnRate}% de retorno (${beta.totalReturns} reentradas)`;
+    if (pendingEl) pendingEl.textContent = String(beta.pendingCount);
+
+    const chartEl = document.getElementById('admin-beta-lifecycle-chart');
+    if (chartEl) {
+        chartEl.innerHTML = renderSvgColumnChart([
+            { label: 'No Teste Beta', value: beta.activeCount, color: '#39ff14' },
+            { label: 'Aguardando 24h', value: beta.pendingCount, color: '#fde047' },
+            { label: 'Saíram do Beta', value: beta.exitedCount, color: '#f87171' },
+            { label: 'Retornaram', value: beta.returnedCount, color: '#38bdf8' }
+        ], { ariaLabel: 'Gráfico do Programa Tester Beta' });
+    }
+
+    const listEl = document.getElementById('admin-beta-users-list');
+    if (!listEl) return;
+
+    const filtered = beta.entries.filter((entry) => {
+        if (currentAdminBetaFilter === 'active' && !entry.isApproved) return false;
+        if (currentAdminBetaFilter === 'pending' && !entry.isPending) return false;
+        if (currentAdminBetaFilter === 'exited' && !entry.hasExited) return false;
+        if (currentAdminBetaFilter === 'returned' && !entry.hasReturned) return false;
+        if (!searchVal) return true;
+        const hay = `${entry.name} ${entry.username} ${entry.email} ${entry.uid}`.toLowerCase();
+        return hay.includes(searchVal);
+    });
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = `
+            <div class="admin-empty-state">
+                <i data-lucide="flask-conical" class="empty-state-icon"></i>
+                <p>Nenhum usuário Tester Beta encontrado para este filtro.</p>
+                <small>Ativos no Beta: ${beta.activeCount} • Saíram: ${beta.exitedCount} • Retornaram: ${beta.returnedCount}.</small>
+            </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+    }
+
+    listEl.innerHTML = filtered.map((entry) => {
+        const statusLabel = entry.isApproved
+            ? (entry.hasReturned ? 'Ativo (Retornou ⚡)' : 'No Beta Ativo ⚡')
+            : (entry.isPending ? 'Aguardando 24h ⏳' : 'Saiu do Beta');
+        const badgeColor = entry.isApproved
+            ? (entry.hasReturned ? '#38bdf8' : '#39ff14')
+            : (entry.isPending ? '#fde047' : '#f87171');
+        const historyMeta = [
+            entry.approvedAt ? `Aprovado: ${new Date(entry.approvedAt).toLocaleDateString('pt-BR')}` : '',
+            entry.hasExited ? `Saídas: ${entry.exitCount}` : '',
+            entry.hasReturned ? `Retornos: ${entry.returnCount}` : ''
+        ].filter(Boolean).join(' • ') || 'Participante Tester Beta';
+
+        return `
+            <div class="admin-card">
+                <div class="admin-card-header">
+                    <div class="admin-card-user">
+                        <div>
+                            <div class="admin-card-name">${escapeHTML(entry.name)} <small style="color:#94a3b8;">${escapeHTML(entry.username)}</small></div>
+                            <div class="admin-card-sub">${escapeHTML(entry.email || entry.uid)}</div>
+                        </div>
+                    </div>
+                    <span class="admin-status-badge" style="border-color:${badgeColor};color:${badgeColor};background:rgba(255,255,255,0.06);">${escapeHTML(statusLabel)}</span>
+                </div>
+                <div class="admin-card-meta">${escapeHTML(historyMeta)}</div>
+            </div>
+        `;
+    }).join('');
+    if (window.lucide) lucide.createIcons();
+}
+
+export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOverride = null) {
+    const snapshot = snapshotOverride || adminPlatformAnalyticsCache;
+    if (!snapshot) return;
+    if (sectionOverride) currentAdminAnalyticsSection = sectionOverride;
+
+    const updatedEl = document.getElementById('admin-analytics-updated-at');
+    if (updatedEl) {
+        updatedEl.textContent = `Atualizado ${new Date(snapshot.updatedAt || Date.now()).toLocaleTimeString('pt-BR')}`;
+    }
+
+    const kpiAccess = document.getElementById('analytics-kpi-total-accesses');
+    const kpiSearches = document.getElementById('analytics-kpi-total-searches');
+    const kpiAds = document.getElementById('analytics-kpi-ads-summary');
+    const kpiProfit = document.getElementById('analytics-kpi-monetization-profit');
+
+    if (kpiAccess) kpiAccess.textContent = String(snapshot.trendingAccess.totalAccesses);
+    if (kpiSearches) kpiSearches.textContent = String(snapshot.feedSearches.totalSearches);
+    if (kpiAds) kpiAds.textContent = `${snapshot.businessAds.activeAdsCount} / ${snapshot.businessAds.expiredAdsCount}`;
+    if (kpiProfit) kpiProfit.textContent = formatBrlCurrency(snapshot.monetization.totalPlatformProfit);
+
+    // 1. O que está em Alta
+    const badgeTop = document.getElementById('analytics-badge-trending-top');
+    if (badgeTop) {
+        badgeTop.textContent = snapshot.trendingAccess.topFeature
+            ? `Top: ${snapshot.trendingAccess.topFeature.label}`
+            : 'Em coleta';
+    }
+    const trendingEl = document.getElementById('analytics-chart-trending-access');
+    if (trendingEl) {
+        const colData = snapshot.trendingAccess.items.map((i) => ({ label: i.label, value: i.count, color: i.color }));
+        const barData = snapshot.trendingAccess.items.map((i) => ({
+            label: i.label,
+            value: i.count,
+            valueLabel: `${i.count} (${i.percent}%)`,
+            color: i.color
+        }));
+        trendingEl.innerHTML = renderSvgColumnChart(colData, { ariaLabel: 'O que está em alta na VORTEX VIP' }) + renderRankedBarsHTML(barData);
+    }
+
+    // 2. Pesquisas no Feed Reels
+    const badgeSearch = document.getElementById('analytics-badge-searches-count');
+    if (badgeSearch) badgeSearch.textContent = `${snapshot.feedSearches.totalUniqueTerms} termos`;
+    const searchesEl = document.getElementById('analytics-chart-feed-searches');
+    if (searchesEl) {
+        searchesEl.innerHTML = renderRankedBarsHTML(
+            snapshot.feedSearches.topTerms.map((t) => ({
+                label: t.term,
+                value: t.count,
+                barPercent: t.barPercent,
+                valueLabel: `${t.count} busca(s) • ${t.percent}%`,
+                color: '#c084fc'
+            })),
+            { emptyText: 'Nenhuma pesquisa no Feed Reels registrada ainda. As buscas aparecerão aqui automaticamente.' }
+        );
+    }
+
+    // 3. Canais em Alta
+    const badgeCh = document.getElementById('analytics-badge-trending-channels');
+    if (badgeCh) badgeCh.textContent = `${snapshot.trendingChannels.channels.length} em alta`;
+    const channelsEl = document.getElementById('analytics-chart-trending-channels');
+    if (channelsEl) {
+        channelsEl.innerHTML = renderRankedBarsHTML(
+            snapshot.trendingChannels.channels.map((c) => ({
+                label: `${c.channelName}${c.username ? ` (${c.username})` : ''}`,
+                value: c.score,
+                barPercent: c.barPercent,
+                valueLabel: `${c.score} pts`,
+                color: '#fb7185',
+                sub: `${c.subscribersCount} inscritos • ${c.viewsCount} views • ${c.livesCount} lives • ${c.paidMembersCount} assinantes`
+            })),
+            { emptyText: 'Nenhum canal com atividade em alta no momento.' }
+        );
+    }
+
+    // 4. Melhor Conteúdo
+    const badgeContent = document.getElementById('analytics-badge-best-content');
+    if (badgeContent) badgeContent.textContent = snapshot.bestContent.bestItem ? `Melhor: ${snapshot.bestContent.bestItem.formatLabel}` : 'Sem posts';
+    const contentEl = document.getElementById('analytics-chart-best-content');
+    if (contentEl) {
+        const donutHTML = renderSvgDonutChart(
+            snapshot.bestContent.formatBreakdown.map((f) => ({ label: `${f.label} (${f.count})`, value: f.score, valueLabel: `${f.score} pts`, color: f.color })),
+            { centerValue: snapshot.bestContent.totalPostsEvaluated, centerLabel: 'Conteúdos', ariaLabel: 'Distribuição por formato' }
+        );
+        const topHTML = renderRankedBarsHTML(
+            snapshot.bestContent.topContent.map((p) => ({
+                label: `${p.title} [${p.formatLabel}]`,
+                value: p.score,
+                barPercent: p.barPercent,
+                valueLabel: `${p.score} pts`,
+                color: '#facc15',
+                sub: `Por ${p.authorName} • ${p.views} views • ${p.likes} curtidas • ${p.comments} comentários`
+            })),
+            { emptyText: 'Nenhum conteúdo publicado para ranquear ainda.' }
+        );
+        contentEl.innerHTML = donutHTML + topHTML;
+    }
+
+    // 5. O que o pessoal usa mais
+    const usedEl = document.getElementById('analytics-chart-most-used-features');
+    if (usedEl) {
+        const pillarsBars = renderRankedBarsHTML(
+            snapshot.mostUsed.pillars.map((p) => ({
+                label: p.label,
+                value: p.count,
+                valueLabel: `${p.count} (${p.percent}%)`,
+                color: p.color,
+                sub: p.detail
+            }))
+        );
+        const topGroupsNote = snapshot.mostUsed.largestGroups.length > 0
+            ? `<div class="analytics-mini-metrics-row">${snapshot.mostUsed.largestGroups.map((g) => `<div class="analytics-mini-metric-pill"><span>Grupo</span><strong>${escapeHTML(g.name)} (${g.membersCount} membros)</strong></div>`).join('')}</div>`
+            : '';
+        usedEl.innerHTML = pillarsBars + topGroupsNote;
+    }
+
+    // 6. Anúncios (Ativos, Expirados & Destaques Conta Empresa)
+    const badgeAds = document.getElementById('analytics-badge-ads-ratio');
+    if (badgeAds) badgeAds.textContent = `${snapshot.businessAds.activeAdsCount} ativos • ${snapshot.businessAds.expiredAdsCount} expirados`;
+    const adsEl = document.getElementById('analytics-chart-business-ads');
+    if (adsEl) {
+        const adsDonut = renderSvgDonutChart([
+            { label: 'Anúncios Ativos', value: snapshot.businessAds.activeAdsCount, valueLabel: snapshot.businessAds.activeAdsCount, color: '#39ff14' },
+            { label: 'Anúncios Expirados', value: snapshot.businessAds.expiredAdsCount, valueLabel: snapshot.businessAds.expiredAdsCount, color: '#f87171' }
+        ], { centerValue: snapshot.businessAds.totalAdsCount, centerLabel: 'Anúncios', ariaLabel: 'Anúncios ativos vs expirados' });
+        const adsRank = renderRankedBarsHTML(
+            snapshot.businessAds.topBusinessAds.map((ad) => ({
+                label: `${ad.companyName} — ${ad.title}`,
+                value: ad.highlightScore,
+                barPercent: ad.barPercent,
+                valueLabel: `${ad.highlightScore} pts (${ad.statusLabel})`,
+                color: ad.expired ? '#fb7185' : '#fbbf24',
+                sub: `${ad.sourceType}${ad.isBusinessAd ? ' • Conta Empresa' : ''} • ${ad.views} views • ${ad.likes} curtidas • ${ad.clicks} cliques`
+            })),
+            { emptyText: 'Nenhum anúncio publicado até o momento.' }
+        );
+        adsEl.innerHTML = adsDonut + adsRank;
+    }
+
+    // 7. Monetização de Canais e Lucro (Super Fã + Seja Membro)
+    const badgeMon = document.getElementById('analytics-badge-monetization');
+    if (badgeMon) badgeMon.textContent = `${formatBrlCurrency(snapshot.monetization.totalPlatformProfit)} lucro`;
+    const monEl = document.getElementById('analytics-chart-channel-monetization');
+    if (monEl) {
+        const m = snapshot.monetization;
+        const summaryRow = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Canais Monetizados</span><strong>${m.monetizedChannelsCount}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Lucro Taxa Super Fã (${m.superFanCount})</span><strong style="color:#facc15;">${formatBrlCurrency(m.superFanPlatformProfit)}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Lucro Taxa Seja Membro (${m.memberCount})</span><strong style="color:#38bdf8;">${formatBrlCurrency(m.memberPlatformProfit)}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Total Retido Plataforma</span><strong style="color:#39ff14;">${formatBrlCurrency(m.totalPlatformProfit)}</strong></div>
+            </div>
+        `;
+        const splitDonut = renderSvgDonutChart([
+            { label: 'Taxas Super Fã', value: m.superFanPlatformProfit, valueLabel: formatBrlCurrency(m.superFanPlatformProfit), color: '#facc15' },
+            { label: 'Taxas Seja Membro', value: m.memberPlatformProfit, valueLabel: formatBrlCurrency(m.memberPlatformProfit), color: '#38bdf8' }
+        ], { centerValue: formatBrlCurrency(m.totalPlatformProfit), centerLabel: 'Lucro', ariaLabel: 'Lucro taxas Super Fã e Seja Membro' });
+
+        const channelsListHTML = m.topProfitChannels.length === 0
+            ? '<div class="analytics-empty-chart">Nenhuma taxa de monetização Super Fã ou Seja Membro registrada ainda.</div>'
+            : `
+                <div class="analytics-bar-list">
+                    ${m.topProfitChannels.map((ch, idx) => `
+                        <div class="analytics-bar-row">
+                            <div class="analytics-bar-row-top">
+                                <span class="analytics-bar-row-label">
+                                    <span class="analytics-rank-badge${idx < 3 ? ` rank-${idx + 1}` : ''}">#${idx + 1}</span>
+                                    <span>${escapeHTML(ch.channelName)}${ch.username ? ` (${escapeHTML(ch.username)})` : ''}</span>
+                                </span>
+                                <span class="analytics-bar-row-val">${formatBrlCurrency(ch.totalPlatformProfit)} lucro</span>
+                            </div>
+                            <div class="analytics-stacked-bar">
+                                <div class="analytics-stacked-seg" style="width:${Math.round((ch.barPercent * ch.superFanSharePct) / 100)}%;background:#facc15;" title="Super Fã"></div>
+                                <div class="analytics-stacked-seg" style="width:${Math.round((ch.barPercent * ch.memberSharePct) / 100)}%;background:#38bdf8;" title="Seja Membro"></div>
+                            </div>
+                            <div class="analytics-bar-row-sub">
+                                Super Fã: ${formatBrlCurrency(ch.superFanPlatformProfit)} (${ch.superFanCount}x) • Seja Membro: ${formatBrlCurrency(ch.memberPlatformProfit)} (${ch.memberCount}x) • Bruto: ${formatBrlCurrency(ch.totalGrossVolume)}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+        monEl.innerHTML = summaryRow + splitDonut + channelsListHTML;
+    }
+
+    // Aplicar filtro visual de seção se selecionado
+    const cards = document.querySelectorAll?.('#admin-analytics-charts-grid .analytics-chart-card');
+    cards?.forEach?.((card) => {
+        const sec = card.dataset?.analyticsSection || 'all';
+        const show = currentAdminAnalyticsSection === 'all' || sec === currentAdminAnalyticsSection;
+        card.classList?.toggle('is-hidden-section', !show);
+    });
+
+    if (window.lucide) lucide.createIcons();
+}
+
+export function initAdminAnalyticsUI() {
+    const betaSearch = document.getElementById('admin-beta-search-input');
+    if (betaSearch && !betaSearch.dataset.boundAnalytics) {
+        betaSearch.dataset.boundAnalytics = 'true';
+        betaSearch.addEventListener('input', () => renderAdminBetaTesters());
+    }
+
+    document.querySelectorAll?.('#admin-beta-status-filters [data-beta-filter]')?.forEach((pill) => {
+        if (!pill.dataset.boundAnalytics) {
+            pill.dataset.boundAnalytics = 'true';
+            pill.addEventListener('click', () => {
+                document.querySelectorAll?.('#admin-beta-status-filters [data-beta-filter]')?.forEach((p) => p.classList?.remove('active'));
+                pill.classList?.add('active');
+                renderAdminBetaTesters(null, pill.dataset.betaFilter || 'all');
+            });
+        }
+    });
+
+    const betaRefreshBtn = document.getElementById('admin-beta-refresh-btn');
+    if (betaRefreshBtn && !betaRefreshBtn.dataset.boundAnalytics) {
+        betaRefreshBtn.dataset.boundAnalytics = 'true';
+        betaRefreshBtn.addEventListener('click', () => {
+            loadAdminPlatformAnalytics().then(() => renderAdminBetaTesters());
+        });
+    }
+
+    const analyticsRefreshBtn = document.getElementById('admin-analytics-refresh-btn');
+    if (analyticsRefreshBtn && !analyticsRefreshBtn.dataset.boundAnalytics) {
+        analyticsRefreshBtn.dataset.boundAnalytics = 'true';
+        analyticsRefreshBtn.addEventListener('click', () => {
+            loadAdminPlatformAnalytics().then(() => renderAdminPlatformAnalytics());
+        });
+    }
+
+    document.querySelectorAll?.('#admin-analytics-section-filters [data-analytics-section]')?.forEach((pill) => {
+        if (!pill.dataset.boundAnalytics) {
+            pill.dataset.boundAnalytics = 'true';
+            pill.addEventListener('click', () => {
+                document.querySelectorAll?.('#admin-analytics-section-filters [data-analytics-section]')?.forEach((p) => p.classList?.remove('active'));
+                pill.classList?.add('active');
+                renderAdminPlatformAnalytics(null, pill.dataset.analyticsSection || 'all');
+            });
+        }
+    });
+}
+
+if (typeof document !== 'undefined') {
+    initAdminAnalyticsUI();
+}
+
+if (typeof window !== 'undefined') {
+    window.trackPlatformBehaviorEvent = trackPlatformBehaviorEvent;
+    window.trackFeedReelsSearchQuery = trackFeedReelsSearchQuery;
+    window.normalizeFeedSearchTermKey = normalizeFeedSearchTermKey;
+    window.recordBetaLifecycleMetric = recordBetaLifecycleMetric;
+    window.computeBetaTesterAnalytics = computeBetaTesterAnalytics;
+    window.computeTrendingAccessAnalytics = computeTrendingAccessAnalytics;
+    window.computeFeedReelsSearchAnalytics = computeFeedReelsSearchAnalytics;
+    window.computeTrendingChannelsAnalytics = computeTrendingChannelsAnalytics;
+    window.computeBestContentAnalytics = computeBestContentAnalytics;
+    window.computeMostUsedFeaturesAnalytics = computeMostUsedFeaturesAnalytics;
+    window.computeBusinessAdsAnalytics = computeBusinessAdsAnalytics;
+    window.computeChannelMonetizationAnalytics = computeChannelMonetizationAnalytics;
+    window.loadAdminPlatformAnalytics = loadAdminPlatformAnalytics;
+    window.renderAdminBetaTesters = renderAdminBetaTesters;
+    window.renderAdminPlatformAnalytics = renderAdminPlatformAnalytics;
+    window.initAdminAnalyticsUI = initAdminAnalyticsUI;
+}
+
 
 
 

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.392",
-  "build": 392,
+  "version": "1.0.393",
+  "build": 393,
   "releaseDate": "2026-12-15",
-  "notes": "Validacao rigorosa por tipo de Chave Pix (CPF, Telefone, E-mail, CNPJ e Chave Aleatoria) com feedback visual verde/vermelho no Saque Pix (v1.0.392)"
+  "notes": "Botao Sair do Beta, painel ADM de Tester Beta (ativos/sairam/retornaram) e tela de Graficos de comportamento, pesquisas Feed Reels, anuncios e monetizacao (v1.0.393)"
 }

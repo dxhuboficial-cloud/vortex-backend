@@ -39372,7 +39372,8 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 .admin-top-controls-strip > .admin-maintenance-banner,
 .admin-top-controls-strip > .admin-event-confetti-banner,
 .admin-top-controls-strip > .admin-env-security-banner,
-.admin-top-controls-strip > .admin-daily-chest-banner {
+.admin-top-controls-strip > .admin-daily-chest-banner,
+.admin-top-controls-strip > .admin-beta-analytics-banner {
     flex: 0 0 calc(100% - 28px);
     min-width: 276px;
     max-width: 340px;
@@ -39388,7 +39389,8 @@ html.vortex-env-blocked #maintenance-screen-overlay {
     .admin-top-controls-strip > .admin-maintenance-banner,
     .admin-top-controls-strip > .admin-event-confetti-banner,
     .admin-top-controls-strip > .admin-env-security-banner,
-    .admin-top-controls-strip > .admin-daily-chest-banner {
+    .admin-top-controls-strip > .admin-daily-chest-banner,
+    .admin-top-controls-strip > .admin-beta-analytics-banner {
         flex: 0 0 320px;
         max-width: 360px;
     }
@@ -44511,6 +44513,638 @@ body.games-screen-active #main-fab-btn {
     background: #ef4444;
     color: #ffffff;
     box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+}
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - SAIR DO BETA, PAINEL ADM BETA & CENTRAL DE GRÁFICOS (v1.0.393)
+   ========================================================================== */
+.beta-tester-status-card.state-exited {
+    border-color: rgba(248, 113, 113, 0.48);
+    background: rgba(239, 68, 68, 0.09);
+}
+
+.beta-tester-status-card.state-exited .beta-tester-status-chip {
+    background: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+}
+
+.beta-tester-setting-badge.status-exited {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
+.beta-tester-leave-btn {
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(239, 68, 68, 0.14);
+    color: #fecaca;
+    font-size: 0.92rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.beta-tester-leave-btn:hover {
+    background: rgba(239, 68, 68, 0.26);
+    border-color: #f87171;
+    color: #ffffff;
+    box-shadow: 0 4px 18px rgba(239, 68, 68, 0.28);
+}
+
+.beta-tester-leave-confirm-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    background: rgba(127, 29, 29, 0.28);
+}
+
+.beta-tester-leave-confirm-text {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: #fee2e2;
+    font-weight: 600;
+}
+
+.beta-tester-leave-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.beta-tester-confirm-exit-btn,
+.beta-tester-cancel-exit-btn {
+    flex: 1 1 130px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.beta-tester-confirm-exit-btn {
+    border: 1px solid rgba(248, 113, 113, 0.75);
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.beta-tester-confirm-exit-btn:hover {
+    background: #ef4444;
+}
+
+.beta-tester-cancel-exit-btn {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+}
+
+.beta-tester-cancel-exit-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+/* Card Rápido Beta & Gráficos na faixa superior do Painel ADM */
+.admin-beta-analytics-banner {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(192, 132, 252, 0.35);
+    background: linear-gradient(135deg, rgba(88, 28, 135, 0.22), rgba(6, 182, 212, 0.12));
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.admin-beta-icon-badge {
+    background: rgba(192, 132, 252, 0.18) !important;
+    border-color: rgba(192, 132, 252, 0.45) !important;
+    color: #d8b4fe !important;
+}
+
+.admin-beta-quick-pill {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(0, 240, 255, 0.16);
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    color: #67e8f9;
+    white-space: nowrap;
+}
+
+.admin-beta-quick-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.admin-beta-quick-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+}
+
+.admin-beta-quick-stat.active-stat strong { color: #39ff14; }
+.admin-beta-quick-stat.exited-stat strong { color: #f87171; }
+.admin-beta-quick-stat.returned-stat strong { color: #38bdf8; }
+
+.admin-beta-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.admin-beta-quick-btn {
+    flex: 1 1 115px;
+    min-height: 36px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.admin-beta-quick-btn.primary {
+    border: 1px solid rgba(0, 240, 255, 0.55);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(59, 130, 246, 0.25));
+    color: #e0f2fe;
+}
+
+.admin-beta-quick-btn.secondary {
+    border: 1px solid rgba(192, 132, 252, 0.5);
+    background: rgba(168, 85, 247, 0.22);
+    color: #f3e8ff;
+}
+
+.admin-beta-quick-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.12);
+}
+
+/* Painel ADM: Aba Tester Beta */
+.admin-beta-hero-card,
+.admin-analytics-hero {
+    border-radius: 18px;
+    padding: 16px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(145deg, rgba(18, 20, 32, 0.94), rgba(10, 12, 20, 0.96));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.admin-beta-hero-header,
+.admin-analytics-hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.admin-beta-hero-title,
+.admin-analytics-hero-title {
+    margin: 0 0 4px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-beta-hero-subtitle,
+.admin-analytics-hero-subtitle {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #94a3b8;
+}
+
+.admin-analytics-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-analytics-updated-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #94a3b8;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-analytics-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.14);
+    color: #67e8f9;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.admin-analytics-refresh-btn:hover {
+    background: rgba(0, 240, 255, 0.24);
+}
+
+.admin-beta-kpi-grid,
+.admin-analytics-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.admin-beta-kpi-card,
+.admin-analytics-kpi-box {
+    border-radius: 14px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.admin-beta-kpi-card.is-active { border-color: rgba(57, 255, 20, 0.4); background: rgba(57, 255, 20, 0.07); }
+.admin-beta-kpi-card.is-exited { border-color: rgba(248, 113, 113, 0.4); background: rgba(239, 68, 68, 0.07); }
+.admin-beta-kpi-card.is-returned { border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.07); }
+.admin-beta-kpi-card.is-pending { border-color: rgba(250, 204, 21, 0.4); background: rgba(250, 204, 21, 0.07); }
+
+.admin-beta-kpi-label,
+.admin-analytics-kpi-box .kpi-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+.admin-beta-kpi-value,
+.admin-analytics-kpi-box .kpi-val {
+    font-size: 1.45rem;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.15;
+}
+
+.admin-beta-kpi-card.is-active .admin-beta-kpi-value { color: #39ff14; }
+.admin-beta-kpi-card.is-exited .admin-beta-kpi-value { color: #f87171; }
+.admin-beta-kpi-card.is-returned .admin-beta-kpi-value { color: #38bdf8; }
+.admin-beta-kpi-card.is-pending .admin-beta-kpi-value { color: #fde047; }
+
+.admin-analytics-kpi-box .kpi-val.cyan { color: #22d3ee; }
+.admin-analytics-kpi-box .kpi-val.purple { color: #c084fc; }
+.admin-analytics-kpi-box .kpi-val.amber { color: #fbbf24; }
+.admin-analytics-kpi-box .kpi-val.green { color: #39ff14; }
+
+.admin-beta-kpi-sub,
+.admin-analytics-kpi-box .kpi-sub {
+    font-size: 0.72rem;
+    color: #94a3b8;
+}
+
+/* Pills Filtro Beta & Seções Gráficos */
+.admin-beta-pill,
+.admin-analytics-section-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.admin-beta-pill.active,
+.admin-analytics-section-pill.active {
+    background: rgba(0, 240, 255, 0.18);
+    border-color: rgba(0, 240, 255, 0.65);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.22);
+}
+
+.admin-analytics-section-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+}
+
+/* Grid de 7 Gráficos Responsivos */
+.admin-analytics-charts-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+
+@media (min-width: 960px) {
+    .admin-analytics-charts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .admin-analytics-charts-grid .analytics-chart-card.is-wide {
+        grid-column: 1 / -1;
+    }
+}
+
+.analytics-chart-card {
+    border-radius: 18px;
+    padding: 16px;
+    background: rgba(15, 17, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.analytics-chart-card.is-hidden-section {
+    display: none;
+}
+
+.analytics-chart-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.analytics-chart-title-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.analytics-chart-title-wrap h4 {
+    margin: 0 0 2px;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.analytics-chart-title-wrap small {
+    display: block;
+    font-size: 0.74rem;
+    color: #94a3b8;
+    line-height: 1.35;
+}
+
+.analytics-chart-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+}
+
+.analytics-chart-icon.cyan { background: rgba(34, 211, 238, 0.16); color: #22d3ee; }
+.analytics-chart-icon.purple { background: rgba(192, 132, 252, 0.16); color: #c084fc; }
+.analytics-chart-icon.rose { background: rgba(251, 113, 133, 0.16); color: #fb7185; }
+.analytics-chart-icon.gold { background: rgba(250, 204, 21, 0.16); color: #facc15; }
+.analytics-chart-icon.green { background: rgba(57, 255, 20, 0.16); color: #39ff14; }
+.analytics-chart-icon.amber { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.analytics-chart-icon.emerald { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+
+.analytics-chart-badge {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    white-space: nowrap;
+}
+
+.analytics-chart-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.analytics-svg-chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+    padding: 10px 8px 4px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.analytics-svg-chart {
+    width: 100%;
+    min-width: 340px;
+    height: auto;
+    display: block;
+}
+
+.analytics-bar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.analytics-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.analytics-bar-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.8rem;
+}
+
+.analytics-bar-row-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+    color: #f1f5f9;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.analytics-rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+    font-size: 0.7rem;
+    font-weight: 900;
+    flex-shrink: 0;
+}
+
+.analytics-rank-badge.rank-1 { background: rgba(250, 204, 21, 0.24); color: #fde047; }
+.analytics-rank-badge.rank-2 { background: rgba(148, 163, 184, 0.24); color: #e2e8f0; }
+.analytics-rank-badge.rank-3 { background: rgba(251, 146, 60, 0.24); color: #fdba74; }
+
+.analytics-bar-row-val {
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    font-size: 0.78rem;
+}
+
+.analytics-bar-row-sub {
+    font-size: 0.72rem;
+    color: #94a3b8;
+}
+
+.analytics-bar-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.analytics-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+}
+
+.analytics-stacked-bar {
+    display: flex;
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.analytics-stacked-seg {
+    height: 100%;
+}
+
+.analytics-donut-layout {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.analytics-donut-legend {
+    flex: 1 1 180px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.analytics-legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: #e2e8f0;
+}
+
+.analytics-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+}
+
+.analytics-mini-metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+}
+
+.analytics-mini-metric-pill {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.analytics-mini-metric-pill span {
+    font-size: 0.7rem;
+    color: #94a3b8;
+}
+
+.analytics-mini-metric-pill strong {
+    font-size: 0.94rem;
+    color: #ffffff;
+    font-weight: 800;
+}
+
+.analytics-empty-chart {
+    padding: 18px 14px;
+    border-radius: 12px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    color: #94a3b8;
+    font-size: 0.8rem;
 }
 
 
