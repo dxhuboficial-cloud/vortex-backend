@@ -44447,6 +44447,72 @@ body.games-screen-active #main-fab-btn {
     }
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - VALIDAÇÃO EM TEMPO REAL DA CHAVE PIX (BAÚ DIÁRIO) (v1.0.392)
+   ========================================================================== */
+#chest-pix-key-input.is-pix-invalid {
+    border-color: #ef4444 !important;
+    background: rgba(239, 68, 68, 0.08) !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22) !important;
+    color: #fecaca;
+}
+
+#chest-pix-key-input.is-pix-valid {
+    border-color: #00e676 !important;
+    background: rgba(0, 230, 118, 0.08) !important;
+    box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.22) !important;
+    color: #dcfce7;
+}
+
+.chest-pix-validation-feedback {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.3;
+    transition: all 0.2s ease;
+}
+
+.chest-pix-validation-feedback.is-invalid {
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    color: #fca5a5;
+}
+
+.chest-pix-validation-feedback.is-valid {
+    background: rgba(0, 230, 118, 0.14);
+    border: 1px solid rgba(0, 230, 118, 0.55);
+    color: #6ee7b7;
+}
+
+.chest-pix-feedback-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 900;
+    flex-shrink: 0;
+}
+
+.chest-pix-feedback-badge.is-valid {
+    background: #00e676;
+    color: #052e16;
+    box-shadow: 0 0 10px rgba(0, 230, 118, 0.55);
+}
+
+.chest-pix-feedback-badge.is-invalid {
+    background: #ef4444;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+}
+
 
 
 

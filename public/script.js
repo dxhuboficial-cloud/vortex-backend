@@ -25410,7 +25410,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.391';
+export const CURRENT_APP_VERSION = '1.0.392';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -50678,6 +50678,11 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.saveChestPixKey = saveChestPixKey;
     window.getPixTypeLabel = getPixTypeLabel;
     window.updatePixInputPlaceholder = updatePixInputPlaceholder;
+    window.isValidBrazilianCPF = isValidBrazilianCPF;
+    window.isValidBrazilianCNPJ = isValidBrazilianCNPJ;
+    window.formatChestPixKeyInput = formatChestPixKeyInput;
+    window.validateChestPixKey = validateChestPixKey;
+    window.updateChestPixValidationUI = updateChestPixValidationUI;
     window.showPixTypeSavedFeedback = showPixTypeSavedFeedback;
     window.updateDailyChestUI = updateDailyChestUI;
     window.canClaimDailyChest = canClaimDailyChest;
@@ -52083,27 +52088,269 @@ export function getPixTypeLabel(type) {
     }
 }
 
+export function isValidBrazilianCPF(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length !== 11) return false;
+    if (/^(\d)\1{10}$/.test(digits)) return false;
+
+    let sum = 0;
+    for (let i = 0; i < 9; i++) {
+        sum += Number(digits[i]) * (10 - i);
+    }
+    let rev = 11 - (sum % 11);
+    if (rev === 10 || rev === 11) rev = 0;
+    if (rev !== Number(digits[9])) return false;
+
+    sum = 0;
+    for (let i = 0; i < 10; i++) {
+        sum += Number(digits[i]) * (11 - i);
+    }
+    rev = 11 - (sum % 11);
+    if (rev === 10 || rev === 11) rev = 0;
+    return rev === Number(digits[10]);
+}
+
+export function isValidBrazilianCNPJ(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length !== 14) return false;
+    if (/^(\d)\1{13}$/.test(digits)) return false;
+
+    const weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+        sum += Number(digits[i]) * weights1[i];
+    }
+    let rem = sum % 11;
+    const d1 = rem < 2 ? 0 : 11 - rem;
+    if (d1 !== Number(digits[12])) return false;
+
+    sum = 0;
+    for (let i = 0; i < 13; i++) {
+        sum += Number(digits[i]) * weights2[i];
+    }
+    rem = sum % 11;
+    const d2 = rem < 2 ? 0 : 11 - rem;
+    return d2 === Number(digits[13]);
+}
+
+export function formatChestPixKeyInput(type, rawValue) {
+    const keyType = String(type || 'cpf').toLowerCase();
+    const raw = String(rawValue || '');
+
+    if (keyType === 'cpf') {
+        const d = raw.replace(/\D/g, '').slice(0, 11);
+        if (d.length <= 3) return d;
+        if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+        if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+        return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`;
+    }
+
+    if (keyType === 'cnpj') {
+        const d = raw.replace(/\D/g, '').slice(0, 14);
+        if (d.length <= 2) return d;
+        if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
+        if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
+        if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`;
+        return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
+    }
+
+    if (keyType === 'telefone') {
+        let d = raw.replace(/\D/g, '');
+        if ((d.length === 12 || d.length === 13) && d.startsWith('55')) {
+            d = d.slice(2);
+        }
+        d = d.slice(0, 11);
+        if (d.length <= 2) return d;
+        if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+        if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+        return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
+    }
+
+    if (keyType === 'email') {
+        return raw.replace(/\s+/g, '').toLowerCase().slice(0, 77);
+    }
+
+    if (keyType === 'aleatoria') {
+        const hex = raw.replace(/[^0-9a-fA-F]/g, '').toLowerCase().slice(0, 32);
+        const parts = [];
+        if (hex.length > 0) parts.push(hex.slice(0, 8));
+        if (hex.length > 8) parts.push(hex.slice(8, 12));
+        if (hex.length > 12) parts.push(hex.slice(12, 16));
+        if (hex.length > 16) parts.push(hex.slice(16, 20));
+        if (hex.length > 20) parts.push(hex.slice(20, 32));
+        return parts.join('-');
+    }
+
+    return raw.trim();
+}
+
+export function validateChestPixKey(type, rawValue) {
+    const keyType = String(type || 'cpf').toLowerCase();
+    const raw = String(rawValue || '').trim();
+
+    if (!raw) {
+        return {
+            valid: false,
+            empty: true,
+            type: keyType,
+            formatted: '',
+            message: 'As informações estão erradas!'
+        };
+    }
+
+    let isValid = false;
+    let formatted = raw;
+
+    if (keyType === 'cpf') {
+        if (/^[\d.\-\s]+$/.test(raw) && isValidBrazilianCPF(raw)) {
+            isValid = true;
+            formatted = formatChestPixKeyInput('cpf', raw);
+        }
+    } else if (keyType === 'cnpj') {
+        if (/^[\d./\-\s]+$/.test(raw) && isValidBrazilianCNPJ(raw)) {
+            isValid = true;
+            formatted = formatChestPixKeyInput('cnpj', raw);
+        }
+    } else if (keyType === 'telefone') {
+        if (/^\+?[\d()\-\s]+$/.test(raw)) {
+            let digits = raw.replace(/\D/g, '');
+            if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+                digits = digits.slice(2);
+            }
+            const isRepeated = /^(\d)\1{9,10}$/.test(digits);
+            if (!isRepeated) {
+                if (digits.length === 11 && /^[1-9][1-9]9\d{8}$/.test(digits)) {
+                    isValid = true;
+                    formatted = formatChestPixKeyInput('telefone', digits);
+                } else if (digits.length === 10 && /^[1-9][1-9][2-5]\d{7}$/.test(digits)) {
+                    isValid = true;
+                    formatted = formatChestPixKeyInput('telefone', digits);
+                }
+            }
+        }
+    } else if (keyType === 'email') {
+        const lower = raw.toLowerCase();
+        if (
+            lower.length <= 77 &&
+            !/\s/.test(lower) &&
+            !lower.includes('..') &&
+            /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(lower) &&
+            /\.[a-z]{2,}$/.test(lower)
+        ) {
+            isValid = true;
+            formatted = lower;
+        }
+    } else if (keyType === 'aleatoria') {
+        const lower = raw.toLowerCase();
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(lower)) {
+            isValid = true;
+            formatted = lower;
+        }
+    }
+
+    return {
+        valid: isValid,
+        empty: false,
+        type: keyType,
+        formatted,
+        message: isValid ? 'Tudo certo.' : 'As informações estão erradas!'
+    };
+}
+
+export function updateChestPixValidationUI({ forceShowEmptyError = false, sanitizeInput = false, pixType = null } = {}) {
+    const pixTypeSelect = document.getElementById('chest-pix-key-type');
+    const pixInput = document.getElementById('chest-pix-key-input');
+    const feedbackEl = document.getElementById('chest-pix-validation-feedback');
+    const errorBanner = document.getElementById('chest-withdraw-error-msg');
+    const resolvedType = String(pixType || pixTypeSelect?.value || currentProfile?.pixKeyType || 'cpf').toLowerCase();
+
+    if (sanitizeInput && pixInput) {
+        pixInput.value = formatChestPixKeyInput(resolvedType, pixInput.value);
+    }
+
+    const result = validateChestPixKey(resolvedType, pixInput?.value || '');
+
+    if (result.empty && !forceShowEmptyError) {
+        if (pixInput) {
+            pixInput.classList?.remove('is-pix-valid', 'is-pix-invalid');
+            pixInput.removeAttribute?.('aria-invalid');
+        }
+        if (feedbackEl) {
+            feedbackEl.classList?.remove('is-valid', 'is-invalid');
+            feedbackEl.style.display = 'none';
+            feedbackEl.innerHTML = '';
+        }
+        return result;
+    }
+
+    if (result.valid) {
+        if (pixInput) {
+            pixInput.classList?.remove('is-pix-invalid');
+            pixInput.classList?.add('is-pix-valid');
+            pixInput.setAttribute?.('aria-invalid', 'false');
+        }
+        if (feedbackEl) {
+            feedbackEl.classList?.remove('is-invalid');
+            feedbackEl.classList?.add('is-valid');
+            feedbackEl.style.display = 'flex';
+            feedbackEl.innerHTML = '<span class="chest-pix-feedback-badge is-valid" aria-hidden="true">✓</span><span class="chest-pix-feedback-text">Tudo certo.</span>';
+        }
+        if (errorBanner && String(errorBanner.textContent || '').includes('As informações estão erradas')) {
+            errorBanner.style.display = 'none';
+            errorBanner.textContent = '';
+        }
+    } else {
+        if (pixInput) {
+            pixInput.classList?.remove('is-pix-valid');
+            pixInput.classList?.add('is-pix-invalid');
+            pixInput.setAttribute?.('aria-invalid', 'true');
+        }
+        if (feedbackEl) {
+            feedbackEl.classList?.remove('is-valid');
+            feedbackEl.classList?.add('is-invalid');
+            feedbackEl.style.display = 'flex';
+            feedbackEl.innerHTML = '<span class="chest-pix-feedback-text">As informações estão erradas!</span><span class="chest-pix-feedback-badge is-invalid" aria-hidden="true">×</span>';
+        }
+    }
+
+    return result;
+}
+
 export function updatePixInputPlaceholder(type) {
     const inputEl = document.getElementById('chest-pix-key-input');
     if (!inputEl) return;
     switch (type) {
         case 'cpf':
             inputEl.placeholder = 'Digite seu CPF (ex: 000.000.000-00)';
+            inputEl.inputMode = 'numeric';
+            inputEl.maxLength = 14;
             break;
         case 'telefone':
-            inputEl.placeholder = 'Digite seu Telefone com DDD (ex: 11999999999)';
+            inputEl.placeholder = 'Digite seu Telefone com DDD (ex: (11) 99999-9999)';
+            inputEl.inputMode = 'tel';
+            inputEl.maxLength = 15;
             break;
         case 'email':
             inputEl.placeholder = 'Digite seu E-mail (ex: seu.email@exemplo.com)';
+            inputEl.inputMode = 'email';
+            inputEl.maxLength = 77;
             break;
         case 'aleatoria':
             inputEl.placeholder = 'Cole sua Chave Aleatória (EVP)';
+            inputEl.inputMode = 'text';
+            inputEl.maxLength = 36;
             break;
         case 'cnpj':
             inputEl.placeholder = 'Digite seu CNPJ (ex: 00.000.000/0001-00)';
+            inputEl.inputMode = 'numeric';
+            inputEl.maxLength = 18;
             break;
         default:
             inputEl.placeholder = 'Digite sua chave Pix...';
+            inputEl.inputMode = 'text';
+            inputEl.maxLength = 100;
     }
 }
 
@@ -52147,6 +52394,7 @@ export async function saveChestPixKeyType(selectedType) {
     }
 
     updatePixInputPlaceholder(selectedType);
+    updateChestPixValidationUI({ forceShowEmptyError: false, sanitizeInput: false, pixType: selectedType });
     showPixTypeSavedFeedback(selectedType);
 }
 
@@ -52223,6 +52471,8 @@ export function openDailyChestWithdrawModal() {
 
     const errorMsg = document.getElementById('chest-withdraw-error-msg');
     if (errorMsg) errorMsg.style.display = 'none';
+
+    updateChestPixValidationUI({ forceShowEmptyError: false, sanitizeInput: false, pixType: savedType });
 
     updateDailyChestUI();
     const modal = document.getElementById('daily-chest-withdraw-modal');
@@ -52322,16 +52572,19 @@ export async function submitChestWithdrawal() {
 
     const pixKeyInput = document.getElementById('chest-pix-key-input');
     const pixTypeSelect = document.getElementById('chest-pix-key-type');
-    const pixKey = (pixKeyInput?.value || '').trim();
-    const pixKeyType = pixTypeSelect?.value || 'cpf';
+    const rawPixKey = (pixKeyInput?.value || '').trim();
+    const pixKeyType = String(pixTypeSelect?.value || currentProfile?.pixKeyType || 'cpf').toLowerCase();
 
-    if (!pixKey || pixKey.length < 3) {
+    const validation = updateChestPixValidationUI({ forceShowEmptyError: true, sanitizeInput: false, pixType: pixKeyType });
+    if (!validation.valid) {
         if (errorBanner) {
-            errorBanner.textContent = 'Por favor, informe uma chave Pix válida.';
+            errorBanner.textContent = 'As informações estão erradas! ×';
             errorBanner.style.display = 'block';
         }
+        showToast('Chave Pix Inválida', 'As informações estão erradas! ×', 'red');
         return;
     }
+    const pixKey = validation.formatted || rawPixKey;
 
     const submitBtn = document.getElementById('confirm-chest-withdraw-btn');
     if (submitBtn) submitBtn.disabled = true;
@@ -53186,12 +53439,15 @@ export function initDailyChestControls() {
         });
     }
 
-    // Auto-save da Chave Pix digitada pelo usuário
+    // Validação em tempo real + Auto-save da Chave Pix digitada pelo usuário (v1.0.392)
     const pixKeyInput = document.getElementById('chest-pix-key-input');
     if (pixKeyInput) {
+        pixKeyInput.addEventListener('input', () => {
+            updateChestPixValidationUI({ forceShowEmptyError: false, sanitizeInput: true });
+        });
         const handlePixInputSave = () => {
-            const keyVal = (pixKeyInput.value || '').trim();
-            if (keyVal) saveChestPixKey(keyVal);
+            const res = updateChestPixValidationUI({ forceShowEmptyError: false, sanitizeInput: true });
+            if (res.valid && res.formatted) saveChestPixKey(res.formatted);
         };
         pixKeyInput.addEventListener('change', handlePixInputSave);
         pixKeyInput.addEventListener('blur', handlePixInputSave);

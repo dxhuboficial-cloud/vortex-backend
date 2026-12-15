@@ -1,6 +1,6 @@
 {
-  "version": "1.0.391",
-  "build": 391,
-  "releaseDate": "2026-12-14",
-  "notes": "Layout responsivo mobile organizado para o card Bau Diario e Moedas no Painel ADM (v1.0.391)"
+  "version": "1.0.392",
+  "build": 392,
+  "releaseDate": "2026-12-15",
+  "notes": "Validacao rigorosa por tipo de Chave Pix (CPF, Telefone, E-mail, CNPJ e Chave Aleatoria) com feedback visual verde/vermelho no Saque Pix (v1.0.392)"
 }
