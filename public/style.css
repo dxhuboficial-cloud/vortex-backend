@@ -45147,6 +45147,76 @@ body.games-screen-active #main-fab-btn {
     font-size: 0.8rem;
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - EXPANSÃO DE GRÁFICOS FINANCEIROS, LIVES, CATÁLOGO & SAQUES (v1.0.394)
+   ========================================================================== */
+.admin-analytics-kpi-box .kpi-val.danger {
+    color: #f87171;
+}
+
+.analytics-chart-icon.red {
+    background: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+}
+
+.analytics-chart-icon.blue {
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+}
+
+.analytics-dual-columns {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+@media (min-width: 780px) {
+    .analytics-dual-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.analytics-subblock-title {
+    margin: 0 0 8px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.analytics-highlight-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.07);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.analytics-highlight-pill.is-win {
+    background: rgba(57, 255, 20, 0.14);
+    border-color: rgba(57, 255, 20, 0.45);
+    color: #6ee7b7;
+}
+
+.analytics-highlight-pill.is-loss {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.48);
+    color: #fca5a5;
+}
+
+.analytics-highlight-pill.is-live {
+    background: rgba(244, 63, 94, 0.2);
+    border-color: rgba(244, 63, 94, 0.55);
+    color: #fda4af;
+}
+
 
 
 

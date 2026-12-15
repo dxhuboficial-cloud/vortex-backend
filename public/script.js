@@ -9298,6 +9298,9 @@ export async function submitCatalogOrder() {
                     effectivePrice: effectivePrice,
                     quantity: reqQty,
                     subtotal: subtotal,
+                    kind: pData.kind || (pData.isDigital ? 'digital' : 'fisico'),
+                    isDigital: Boolean(pData.kind === 'digital' || pData.isDigital),
+                    digitalType: pData.digitalType || null,
                     cover: pData.cover || (pData.photos && pData.photos[0]) || '',
                     selectedColor: item.selectedColor || null,
                     selectedColorHex: item.selectedColorHex || null,
@@ -9729,6 +9732,9 @@ export function renderBusinessStores() {
 export async function openStorefront(sellerUid, sellerData = {}) {
     activeCatalogSellerUid = sellerUid;
     activeCatalogSellerData = sellerData;
+    if (sellerUid && typeof trackCatalogStoreInterest === 'function') {
+        trackCatalogStoreInterest(sellerUid, sellerData?.storeName || sellerData?.companyName || sellerData?.name || '', 'visit');
+    }
 
     const isOwner = currentUser && currentUser.uid === sellerUid;
     let isStoreActive = (sellerData.isStoreEnabled !== false && sellerData.storeEnabled !== false);
@@ -11421,6 +11427,9 @@ export async function openProductDetail(productId, sellerUid) {
             content.innerHTML = `<div class="catalog-empty"><p>Produto não encontrado.</p></div>`;
             return;
         }
+        if (typeof trackCatalogProductInterest === 'function') {
+            trackCatalogProductInterest(productId, sellerUid, prod);
+        }
 
         // Carregar avaliações e checar se o usuário atual finalizou a compra do produto (v1.0.198)
         const [reviewsData, purchaseCheck] = await Promise.all([
@@ -12463,9 +12472,19 @@ export function initCatalog() {
     // Campo de busca de lojas
     const storesSearchInp = document.getElementById('catalog-stores-search-input');
     if (storesSearchInp) {
+        let storeSearchTrackTimer = null;
         storesSearchInp.addEventListener('input', (e) => {
             activeStoresSearchQuery = e.target.value.trim();
             renderBusinessStores();
+            if (storeSearchTrackTimer) clearTimeout(storeSearchTrackTimer);
+            const termSnap = activeStoresSearchQuery;
+            if (termSnap.length >= 2) {
+                storeSearchTrackTimer = setTimeout(() => {
+                    if (typeof trackCatalogSearchQuery === 'function') {
+                        trackCatalogSearchQuery(termSnap, 'store');
+                    }
+                }, 1200);
+            }
         });
     }
 
@@ -25441,7 +25460,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.393';
+export const CURRENT_APP_VERSION = '1.0.394';
 export let pwaUpdateAvailable = false;
 export let pwaWaitingWorker = null;
 export let pwaRegistration = null;
@@ -75209,6 +75228,8 @@ if (typeof window !== 'undefined') {
 export const PLATFORM_ANALYTICS_ACCESS_DOC = 'platform_analytics_access';
 export const PLATFORM_ANALYTICS_BETA_DOC = 'platform_analytics_beta';
 export const PLATFORM_SEARCH_TERMS_COLLECTION = 'platform_search_terms';
+export const PLATFORM_CATALOG_STORE_STATS_COLLECTION = 'platform_catalog_store_stats';
+export const PLATFORM_CATALOG_PRODUCT_STATS_COLLECTION = 'platform_catalog_product_stats';
 export const BEHAVIOR_TRACK_KEYS = [
     'catalog',
     'feed',
@@ -75229,9 +75250,103 @@ const localPlatformBehaviorCounts = {};
 const localBehaviorLastTrackAt = new Map();
 const localFeedSearchTermsMap = new Map();
 const localFeedSearchLastAt = new Map();
+const localCatalogStoreStatsMap = new Map();
+const localCatalogProductStatsMap = new Map();
+const localCatalogTrackLastAt = new Map();
 let currentAdminBetaFilter = 'all';
 let currentAdminAnalyticsSection = 'all';
 let adminPlatformAnalyticsCache = null;
+
+export async function trackCatalogStoreInterest(sellerUid, storeName = '', mode = 'visit', options = {}) {
+    const uid = String(sellerUid || '').trim();
+    if (!uid) return false;
+    const now = Number(options.now) || Date.now();
+    const field = mode === 'search' ? 'searches' : 'visits';
+    const throttleKey = `store_${uid}_${field}`;
+    const lastAt = localCatalogTrackLastAt.get(throttleKey) || 0;
+    if (!options.force && (now - lastAt) < 1000) return false;
+    localCatalogTrackLastAt.set(throttleKey, now);
+
+    const prev = localCatalogStoreStatsMap.get(uid) || { id: uid, sellerUid: uid, storeName: storeName || '', visits: 0, searches: 0 };
+    const resolvedName = String(storeName || prev.storeName || '').trim();
+    localCatalogStoreStatsMap.set(uid, {
+        ...prev,
+        storeName: resolvedName,
+        [field]: (Number(prev[field]) || 0) + 1,
+        updatedAt: now
+    });
+
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            await setDoc(doc(db, PLATFORM_CATALOG_STORE_STATS_COLLECTION, uid), {
+                sellerUid: uid,
+                ...(resolvedName ? { storeName: resolvedName } : {}),
+                [field]: makeFirestoreIncrement(1),
+                updatedAt: now
+            }, { merge: true });
+        }
+    } catch (_) {}
+    return true;
+}
+
+export async function trackCatalogProductInterest(productId, sellerUid = '', productData = {}, options = {}) {
+    const pid = String(productId || '').trim();
+    if (!pid) return false;
+    const suid = String(sellerUid || productData?.sellerUid || 'store').trim();
+    const docId = `${suid}_${pid}`;
+    const now = Number(options.now) || Date.now();
+    const throttleKey = `prod_${docId}`;
+    const lastAt = localCatalogTrackLastAt.get(throttleKey) || 0;
+    if (!options.force && (now - lastAt) < 1000) return false;
+    localCatalogTrackLastAt.set(throttleKey, now);
+
+    const prodName = String(productData?.name || '').trim();
+    const isDigital = Boolean(productData?.kind === 'digital' || productData?.isDigital);
+    const kind = isDigital ? 'digital' : 'fisico';
+
+    const prev = localCatalogProductStatsMap.get(docId) || { id: docId, productId: pid, sellerUid: suid, name: prodName, kind, isDigital, views: 0 };
+    localCatalogProductStatsMap.set(docId, {
+        ...prev,
+        name: prodName || prev.name,
+        kind,
+        isDigital,
+        views: (Number(prev.views) || 0) + 1,
+        updatedAt: now
+    });
+
+    try {
+        if (typeof db !== 'undefined' && db && typeof doc === 'function' && typeof setDoc === 'function') {
+            await setDoc(doc(db, PLATFORM_CATALOG_PRODUCT_STATS_COLLECTION, docId), {
+                productId: pid,
+                sellerUid: suid,
+                ...(prodName ? { name: prodName } : {}),
+                kind,
+                isDigital,
+                views: makeFirestoreIncrement(1),
+                updatedAt: now
+            }, { merge: true });
+        }
+    } catch (_) {}
+    return true;
+}
+
+export async function trackCatalogSearchQuery(rawQuery, scope = 'store', options = {}) {
+    const q = String(rawQuery || '').trim().toLowerCase();
+    if (q.length < 2) return false;
+    if (scope === 'store' && typeof allBusinessStoresCache !== 'undefined' && Array.isArray(allBusinessStoresCache)) {
+        const matchedStores = allBusinessStoresCache.filter((s) => {
+            const name = `${s?.storeName || ''} ${s?.companyName || ''} ${s?.name || ''} ${s?.username || ''}`.toLowerCase();
+            return name.includes(q);
+        }).slice(0, 5);
+        for (const st of matchedStores) {
+            if (st?.uid) {
+                await trackCatalogStoreInterest(st.uid, st.storeName || st.companyName || st.name || '', 'search', options);
+            }
+        }
+        return matchedStores.length > 0;
+    }
+    return false;
+}
 
 function hydrateLocalBehaviorCounts() {
     if (Object.keys(localPlatformBehaviorCounts).length > 0) return;
@@ -76001,6 +76116,554 @@ export function computeChannelMonetizationAnalytics(users = [], payments = [], d
     };
 }
 
+export function computePlatformDirectProfitAnalytics(vipPayments = [], storagePayments = [], vipRequests = []) {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const seenVipIds = new Set();
+    let vipCount = 0;
+    let vipRevenueBrl = 0;
+
+    (Array.isArray(vipPayments) ? vipPayments : []).forEach((p) => {
+        if (!p) return;
+        const st = String(p.status || '').toLowerCase();
+        const isApproved = st === 'approved' || st === 'paid' || st === 'completed' || p.credited === true;
+        if (!isApproved) return;
+        const key = String(p.paymentId || p.id || `vip_${vipCount}`);
+        if (seenVipIds.has(key)) return;
+        seenVipIds.add(key);
+        const amt = Math.max(0, Number(p.amount ?? p.grossAmount ?? 30.00) || 0);
+        vipCount++;
+        vipRevenueBrl += amt;
+    });
+
+    (Array.isArray(vipRequests) ? vipRequests : []).forEach((r) => {
+        if (!r) return;
+        const isPaid = r.paid === true || String(r.paymentStatus || '').toLowerCase() === 'paid';
+        if (!isPaid) return;
+        const key = String(r.paymentId || r.lastPaymentId || r.uid || r.id || '');
+        if (key && seenVipIds.has(key)) return;
+        if (key) seenVipIds.add(key);
+        const amt = Math.max(0, Number(r.amount ?? r.price ?? 30.00) || 0);
+        vipCount++;
+        vipRevenueBrl += amt;
+    });
+
+    const seenStorageIds = new Set();
+    let storageCount = 0;
+    let storageRevenueBrl = 0;
+    (Array.isArray(storagePayments) ? storagePayments : []).forEach((p) => {
+        if (!p) return;
+        const st = String(p.status || '').toLowerCase();
+        const isApproved = st === 'approved' || st === 'paid' || st === 'completed' || p.credited === true;
+        if (!isApproved) return;
+        const key = String(p.paymentId || p.id || `sto_${storageCount}`);
+        if (seenStorageIds.has(key)) return;
+        seenStorageIds.add(key);
+        const amt = Math.max(0, Number(p.amount ?? 20.00) || 0);
+        storageCount++;
+        storageRevenueBrl += amt;
+    });
+
+    vipRevenueBrl = round2(vipRevenueBrl);
+    storageRevenueBrl = round2(storageRevenueBrl);
+    return {
+        vipCount,
+        vipRevenueBrl,
+        storageCount,
+        storageRevenueBrl,
+        totalCount: vipCount + storageCount,
+        totalRevenueBrl: round2(vipRevenueBrl + storageRevenueBrl)
+    };
+}
+
+export function computeCoinsStoreAnalytics(coinPayments = []) {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const packsMap = new Map([
+        [100, { coins: 100, label: '100 Moedas (R$ 4,99)', shortLabel: '100 Moedas', unitPrice: 4.99, color: '#38bdf8', purchaseCount: 0, revenueBrl: 0, coinsSold: 0 }],
+        [500, { coins: 500, label: '500 Moedas (R$ 19,99)', shortLabel: '500 Moedas', unitPrice: 19.99, color: '#c084fc', purchaseCount: 0, revenueBrl: 0, coinsSold: 0 }],
+        [1500, { coins: 1500, label: '1.500 Moedas (R$ 49,99)', shortLabel: '1.500 Moedas', unitPrice: 49.99, color: '#facc15', purchaseCount: 0, revenueBrl: 0, coinsSold: 0 }]
+    ]);
+
+    const seenIds = new Set();
+    (Array.isArray(coinPayments) ? coinPayments : []).forEach((p, idx) => {
+        if (!p) return;
+        const st = String(p.status || '').toLowerCase();
+        const isApproved = st === 'approved' || st === 'paid' || st === 'completed' || p.credited === true;
+        if (!isApproved) return;
+        const key = String(p.paymentId || p.id || `coin_${idx}`);
+        if (seenIds.has(key)) return;
+        seenIds.add(key);
+
+        const rawCoins = Number(p.coins || 0);
+        const rawAmt = Number(p.amount || 0);
+        let bucketCoins = rawCoins;
+        if (!packsMap.has(bucketCoins)) {
+            if (Math.abs(rawAmt - 4.99) < 0.5 || (rawCoins > 0 && rawCoins <= 200)) bucketCoins = 100;
+            else if (Math.abs(rawAmt - 19.99) < 1 || (rawCoins > 200 && rawCoins <= 800)) bucketCoins = 500;
+            else if (rawCoins > 800 || Math.abs(rawAmt - 49.99) < 2) bucketCoins = 1500;
+        }
+        const bucket = packsMap.get(bucketCoins);
+        if (!bucket) return;
+        const amt = rawAmt > 0 ? rawAmt : bucket.unitPrice;
+        bucket.purchaseCount++;
+        bucket.revenueBrl = round2(bucket.revenueBrl + amt);
+        bucket.coinsSold += bucket.coins;
+    });
+
+    const packs = Array.from(packsMap.values());
+    const totalPurchases = packs.reduce((acc, item) => acc + item.purchaseCount, 0);
+    const totalRevenueBrl = round2(packs.reduce((acc, item) => acc + item.revenueBrl, 0));
+    const totalCoinsSold = packs.reduce((acc, item) => acc + item.coinsSold, 0);
+
+    const byPurchases = [...packs].sort((a, b) => (b.purchaseCount - a.purchaseCount) || (b.revenueBrl - a.revenueBrl));
+    const byProfit = [...packs].sort((a, b) => (b.revenueBrl - a.revenueBrl) || (b.purchaseCount - a.purchaseCount));
+
+    packs.forEach((p) => {
+        p.purchaseSharePct = totalPurchases > 0 ? Math.round((p.purchaseCount / totalPurchases) * 100) : 0;
+        p.revenueSharePct = totalRevenueBrl > 0 ? Math.round((p.revenueBrl / totalRevenueBrl) * 100) : 0;
+    });
+
+    return {
+        packs,
+        totalPurchases,
+        totalRevenueBrl,
+        totalCoinsSold,
+        mostBoughtPack: byPurchases[0]?.purchaseCount > 0 ? byPurchases[0] : null,
+        mostProfitablePack: byProfit[0]?.revenueBrl > 0 ? byProfit[0] : null
+    };
+}
+
+export function computeProPlansAnalytics(planPayments = [], users = [], now = Date.now()) {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const plansMap = new Map([
+        ['PRO', { tier: 'PRO', label: 'Plano PRO (R$ 19,90)', shortLabel: 'Plano PRO', unitPrice: 19.90, color: '#22d3ee', purchaseCount: 0, revenueBrl: 0, activeUsersCount: 0 }],
+        ['VIP', { tier: 'VIP', label: 'Plano VIP (R$ 49,90)', shortLabel: 'Plano VIP', unitPrice: 49.90, color: '#facc15', purchaseCount: 0, revenueBrl: 0, activeUsersCount: 0 }]
+    ]);
+
+    const seenIds = new Set();
+    (Array.isArray(planPayments) ? planPayments : []).forEach((p, idx) => {
+        if (!p) return;
+        const st = String(p.status || '').toLowerCase();
+        const isApproved = st === 'approved' || st === 'paid' || st === 'completed' || p.credited === true;
+        if (!isApproved) return;
+        const key = String(p.paymentId || p.id || `plan_${idx}`);
+        if (seenIds.has(key)) return;
+        seenIds.add(key);
+
+        const rawTier = String(p.tier || p.plan || '').toUpperCase();
+        const rawAmt = Number(p.amount || 0);
+        const tierKey = rawTier === 'VIP' ? 'VIP' : (rawTier === 'PRO' ? 'PRO' : (rawAmt >= 35 ? 'VIP' : 'PRO'));
+        const bucket = plansMap.get(tierKey);
+        if (!bucket) return;
+        bucket.purchaseCount++;
+        bucket.revenueBrl = round2(bucket.revenueBrl + (rawAmt > 0 ? rawAmt : bucket.unitPrice));
+    });
+
+    let activeProUsersCount = 0;
+    let activeVipUsersCount = 0;
+    let freePlanUsersCount = 0;
+    let totalUsersEvaluated = 0;
+
+    (Array.isArray(users) ? users : []).forEach((u) => {
+        if (!u || isUserAccountDeleted(u.id || u.uid) || u.isDeleted || u.deleted) return;
+        totalUsersEvaluated++;
+        const tier = String(u.livePlan || '').toUpperCase();
+        const expiresAt = Number(u.livePlanExpiresAt || 0);
+        const isActive = Boolean(u.livePlanActive) && (!expiresAt || expiresAt > now);
+        if (isActive && tier === 'PRO') {
+            activeProUsersCount++;
+        } else if (isActive && tier === 'VIP') {
+            activeVipUsersCount++;
+        } else {
+            freePlanUsersCount++;
+        }
+    });
+
+    plansMap.get('PRO').activeUsersCount = activeProUsersCount;
+    plansMap.get('VIP').activeUsersCount = activeVipUsersCount;
+
+    const plans = Array.from(plansMap.values());
+    const totalPurchases = plans.reduce((acc, item) => acc + item.purchaseCount, 0);
+    const totalRevenueBrl = round2(plans.reduce((acc, item) => acc + item.revenueBrl, 0));
+
+    const byPurchases = [...plans].sort((a, b) => (b.purchaseCount - a.purchaseCount) || (b.revenueBrl - a.revenueBrl));
+    const byProfit = [...plans].sort((a, b) => (b.revenueBrl - a.revenueBrl) || (b.purchaseCount - a.purchaseCount));
+
+    return {
+        plans,
+        totalPurchases,
+        totalRevenueBrl,
+        activeProUsersCount,
+        activeVipUsersCount,
+        freePlanUsersCount,
+        totalUsersEvaluated,
+        mostBoughtPlan: byPurchases[0]?.purchaseCount > 0 ? byPurchases[0] : null,
+        mostProfitablePlan: byProfit[0]?.revenueBrl > 0 ? byProfit[0] : null
+    };
+}
+
+export function computeLiveNowAnalytics(lives = []) {
+    const activeLives = [];
+    const endedLives = [];
+
+    (Array.isArray(lives) ? lives : []).forEach((l) => {
+        if (!l) return;
+        const viewers = Math.max(Number(l.viewersCount) || 0, Array.isArray(l.viewerUids) ? l.viewerUids.length : 0);
+        const likes = Math.max(0, Number(l.likesCount) || 0);
+        const isPk = Boolean(l.mode === 'pk' || l.pkStatus === 'active');
+        const score = (viewers * 5) + (likes * 2) + (isPk ? 25 : 0) + 10;
+        const normalized = {
+            id: l.id || '',
+            title: String(l.title || 'Transmissão Ao Vivo').trim().slice(0, 64),
+            hostUid: l.hostUid || '',
+            hostName: String(l.hostName || l.hostUsername || 'Criador VORTEX').trim(),
+            hostUsername: l.hostUsername || '',
+            categoryLabel: l.categoryLabel || l.category || 'Geral',
+            mode: isPk ? 'PK' : 'Solo',
+            isPk,
+            status: String(l.status || 'live').toLowerCase(),
+            viewersCount: viewers,
+            likesCount: likes,
+            score,
+            startedAt: Number(l.startedAt) || 0
+        };
+        if (normalized.status === 'live') {
+            activeLives.push(normalized);
+        } else {
+            endedLives.push(normalized);
+        }
+    });
+
+    activeLives.sort((a, b) => (b.score - a.score) || (b.viewersCount - a.viewersCount));
+    endedLives.sort((a, b) => (b.score - a.score) || (b.startedAt - a.startedAt));
+
+    const maxScore = activeLives[0]?.score || 1;
+    const trendingLivesNow = activeLives.slice(0, 8).map((item) => ({
+        ...item,
+        barPercent: Math.max(8, Math.round((item.score / maxScore) * 100))
+    }));
+
+    return {
+        liveNowCount: activeLives.length,
+        livePkNowCount: activeLives.filter((l) => l.isPk).length,
+        totalViewersNow: activeLives.reduce((acc, l) => acc + l.viewersCount, 0),
+        totalLivesRecorded: activeLives.length + endedLives.length,
+        trendingLivesNow,
+        recentTopLives: endedLives.slice(0, 5)
+    };
+}
+
+export function computeCatalogAnalytics(orders = [], catalogProducts = [], users = [], storeStats = [], productStats = [], now = Date.now()) {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+    const storeNameMap = new Map();
+    (Array.isArray(users) ? users : []).forEach((u) => {
+        if (!u) return;
+        const uid = u.id || u.uid;
+        if (!uid) return;
+        storeNameMap.set(uid, u.storeName || u.companyName || getAnalyticsAuthorDisplayName(u, u.name, uid));
+    });
+
+    const prodCatalogMap = new Map();
+    let physicalCatalogCount = 0;
+    let digitalCatalogCount = 0;
+    (Array.isArray(catalogProducts) ? catalogProducts : []).forEach((p) => {
+        if (!p || p.isDeleted || p.deleted) return;
+        const isDigital = Boolean(p.kind === 'digital' || p.isDigital);
+        if (isDigital) digitalCatalogCount++;
+        else physicalCatalogCount++;
+        const pid = p.id || p.productId;
+        if (pid) {
+            prodCatalogMap.set(String(pid), {
+                id: String(pid),
+                sellerUid: p.sellerUid || '',
+                name: p.name || 'Produto VORTEX',
+                isDigital,
+                kind: isDigital ? 'digital' : 'fisico',
+                price: Number(p.promoPrice ?? p.price ?? 0) || 0
+            });
+        }
+    });
+
+    const mergedStoreStats = new Map();
+    const pushStoreStat = (st) => {
+        if (!st) return;
+        const uid = String(st.sellerUid || st.id || '').trim();
+        if (!uid) return;
+        const prev = mergedStoreStats.get(uid) || { sellerUid: uid, storeName: '', visits: 0, searches: 0 };
+        mergedStoreStats.set(uid, {
+            sellerUid: uid,
+            storeName: st.storeName || prev.storeName || storeNameMap.get(uid) || `Loja ${uid.slice(0, 6)}`,
+            visits: Math.max(prev.visits, Number(st.visits) || 0),
+            searches: Math.max(prev.searches, Number(st.searches) || 0)
+        });
+    };
+    localCatalogStoreStatsMap.forEach((v) => pushStoreStat(v));
+    (Array.isArray(storeStats) ? storeStats : []).forEach((s) => pushStoreStat(s));
+
+    const mergedProdStats = new Map();
+    const pushProdStat = (ps) => {
+        if (!ps) return;
+        const pid = String(ps.productId || ps.id || '').trim();
+        if (!pid) return;
+        const prev = mergedProdStats.get(pid) || { productId: pid, sellerUid: ps.sellerUid || '', name: ps.name || '', kind: ps.kind || 'fisico', isDigital: Boolean(ps.isDigital), views: 0 };
+        mergedProdStats.set(pid, {
+            ...prev,
+            sellerUid: ps.sellerUid || prev.sellerUid,
+            name: ps.name || prev.name,
+            kind: ps.kind || prev.kind,
+            isDigital: Boolean(ps.isDigital || ps.kind === 'digital' || prev.isDigital),
+            views: Math.max(prev.views, Number(ps.views) || 0)
+        });
+    };
+    localCatalogProductStatsMap.forEach((v) => pushProdStat(v));
+    (Array.isArray(productStats) ? productStats : []).forEach((s) => pushProdStat(s));
+
+    const productSalesMap = new Map();
+    const storeSalesMap = new Map();
+    let totalOrdersCount = 0;
+    let totalUnitsSold = 0;
+    let totalSalesRevenueBrl = 0;
+    let physicalSoldUnits = 0;
+    let digitalSoldUnits = 0;
+    let physicalRevenueBrl = 0;
+    let digitalRevenueBrl = 0;
+
+    (Array.isArray(orders) ? orders : []).forEach((order) => {
+        if (!order) return;
+        const st = String(order.status || '').toLowerCase();
+        if (st === 'canceled' || st === 'cancelado') return;
+        totalOrdersCount++;
+
+        const sellerUid = String(order.sellerUid || '').trim();
+        const resolvedStoreName = order.sellerName || storeNameMap.get(sellerUid) || (sellerUid ? `Loja ${sellerUid.slice(0, 6)}` : 'Loja VORTEX');
+        const createdAt = Number(order.createdAt) || 0;
+        const isRecent = createdAt > 0 && (now - createdAt) <= sevenDaysMs;
+        const items = Array.isArray(order.items) ? order.items : [];
+        const orderUnitsFromItems = items.reduce((acc, it) => acc + Math.max(1, Number(it?.quantity) || 1), 0);
+        const unitsForOrder = orderUnitsFromItems || Math.max(1, Number(order.totalUnits) || 1);
+        const orderTotalAmt = Math.max(0, Number(order.total ?? order.subtotal ?? 0) || 0);
+
+        totalUnitsSold += unitsForOrder;
+        totalSalesRevenueBrl += orderTotalAmt;
+
+        if (sellerUid) {
+            const stEntry = storeSalesMap.get(sellerUid) || {
+                sellerUid,
+                storeName: resolvedStoreName,
+                ordersCount: 0,
+                unitsSold: 0,
+                revenueBrl: 0
+            };
+            stEntry.ordersCount++;
+            stEntry.unitsSold += unitsForOrder;
+            stEntry.revenueBrl = round2(stEntry.revenueBrl + orderTotalAmt);
+            storeSalesMap.set(sellerUid, stEntry);
+        }
+
+        items.forEach((item) => {
+            if (!item) return;
+            const pid = String(item.productId || item.id || item.name || 'item');
+            const catMeta = prodCatalogMap.get(pid);
+            const qty = Math.max(1, Number(item.quantity) || 1);
+            const itemSubtotal = Math.max(0, Number(item.subtotal ?? ((Number(item.effectivePrice || item.price) || 0) * qty)) || 0);
+            const isDigital = Boolean(item.kind === 'digital' || item.isDigital || catMeta?.isDigital || mergedProdStats.get(pid)?.isDigital);
+
+            if (isDigital) {
+                digitalSoldUnits += qty;
+                digitalRevenueBrl += itemSubtotal;
+            } else {
+                physicalSoldUnits += qty;
+                physicalRevenueBrl += itemSubtotal;
+            }
+
+            const pEntry = productSalesMap.get(pid) || {
+                productId: pid,
+                sellerUid: sellerUid || catMeta?.sellerUid || '',
+                storeName: resolvedStoreName,
+                name: item.name || catMeta?.name || 'Produto VORTEX',
+                isDigital,
+                kindLabel: isDigital ? 'Produto Digital' : 'Produto Físico',
+                unitsSold: 0,
+                recentUnitsSold: 0,
+                ordersCount: 0,
+                revenueBrl: 0,
+                views: mergedProdStats.get(pid)?.views || 0
+            };
+            pEntry.unitsSold += qty;
+            if (isRecent) pEntry.recentUnitsSold += qty;
+            pEntry.ordersCount++;
+            pEntry.revenueBrl = round2(pEntry.revenueBrl + itemSubtotal);
+            productSalesMap.set(pid, pEntry);
+        });
+    });
+
+    // Incorporar produtos apenas visualizados/cadastrados para "Produtos em Alta Agora"
+    mergedProdStats.forEach((ps, pid) => {
+        if (!productSalesMap.has(pid)) {
+            const catMeta = prodCatalogMap.get(pid);
+            const isDigital = Boolean(ps.isDigital || catMeta?.isDigital);
+            productSalesMap.set(pid, {
+                productId: pid,
+                sellerUid: ps.sellerUid || catMeta?.sellerUid || '',
+                storeName: storeNameMap.get(ps.sellerUid || catMeta?.sellerUid || '') || 'Loja VORTEX',
+                name: ps.name || catMeta?.name || 'Produto VORTEX',
+                isDigital,
+                kindLabel: isDigital ? 'Produto Digital' : 'Produto Físico',
+                unitsSold: 0,
+                recentUnitsSold: 0,
+                ordersCount: 0,
+                revenueBrl: 0,
+                views: ps.views || 0
+            });
+        }
+    });
+
+    const allTrackedProducts = Array.from(productSalesMap.values()).map((p) => {
+        const views = Math.max(p.views || 0, mergedProdStats.get(p.productId)?.views || 0);
+        const trendScore = (views * 2) + (p.recentUnitsSold * 6) + (p.unitsSold * 3);
+        return { ...p, views, trendScore };
+    });
+
+    const trendingProducts = allTrackedProducts
+        .filter((p) => p.trendScore > 0)
+        .sort((a, b) => (b.trendScore - a.trendScore) || (b.unitsSold - a.unitsSold))
+        .slice(0, 8);
+    const maxTrend = trendingProducts[0]?.trendScore || 1;
+    trendingProducts.forEach((p) => { p.barPercent = Math.max(8, Math.round((p.trendScore / maxTrend) * 100)); });
+
+    const topSellingProducts = allTrackedProducts
+        .filter((p) => p.unitsSold > 0)
+        .sort((a, b) => (b.unitsSold - a.unitsSold) || (b.revenueBrl - a.revenueBrl))
+        .slice(0, 8);
+    const maxSold = topSellingProducts[0]?.unitsSold || 1;
+    topSellingProducts.forEach((p) => { p.barPercent = Math.max(8, Math.round((p.unitsSold / maxSold) * 100)); });
+
+    // Lojas mais procuradas (visitas + buscas + demanda de pedidos)
+    const storeDemandMap = new Map();
+    mergedStoreStats.forEach((st, uid) => {
+        storeDemandMap.set(uid, {
+            sellerUid: uid,
+            storeName: st.storeName || storeNameMap.get(uid) || 'Loja VORTEX',
+            visits: st.visits || 0,
+            searches: st.searches || 0,
+            ordersCount: storeSalesMap.get(uid)?.ordersCount || 0,
+            demandScore: (st.visits || 0) + ((st.searches || 0) * 2) + ((storeSalesMap.get(uid)?.ordersCount || 0) * 3)
+        });
+    });
+    storeSalesMap.forEach((st, uid) => {
+        if (!storeDemandMap.has(uid)) {
+            storeDemandMap.set(uid, {
+                sellerUid: uid,
+                storeName: st.storeName,
+                visits: 0,
+                searches: 0,
+                ordersCount: st.ordersCount,
+                demandScore: st.ordersCount * 3
+            });
+        }
+    });
+
+    const mostSearchedStores = Array.from(storeDemandMap.values())
+        .filter((s) => s.demandScore > 0)
+        .sort((a, b) => (b.demandScore - a.demandScore) || (b.visits - a.visits))
+        .slice(0, 8);
+    const maxDemand = mostSearchedStores[0]?.demandScore || 1;
+    mostSearchedStores.forEach((s) => { s.barPercent = Math.max(8, Math.round((s.demandScore / maxDemand) * 100)); });
+
+    const topSellingStores = Array.from(storeSalesMap.values())
+        .sort((a, b) => (b.ordersCount - a.ordersCount) || (b.revenueBrl - a.revenueBrl))
+        .slice(0, 8);
+    const maxStoreOrders = topSellingStores[0]?.ordersCount || 1;
+    topSellingStores.forEach((s) => { s.barPercent = Math.max(8, Math.round((s.ordersCount / maxStoreOrders) * 100)); });
+
+    return {
+        totalOrdersCount,
+        totalUnitsSold,
+        totalSalesRevenueBrl: round2(totalSalesRevenueBrl),
+        physicalSoldUnits,
+        digitalSoldUnits,
+        physicalRevenueBrl: round2(physicalRevenueBrl),
+        digitalRevenueBrl: round2(digitalRevenueBrl),
+        physicalCatalogCount,
+        digitalCatalogCount,
+        trendingProducts,
+        topSellingProducts,
+        mostSearchedStores,
+        topSellingStores
+    };
+}
+
+export function computeDailyChestWithdrawalsLossAnalytics(withdrawals = []) {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    let paidCount = 0;
+    let totalPaidLossBrl = 0;
+    let pendingCount = 0;
+    let pendingAmountBrl = 0;
+    let rejectedOrRevokedCount = 0;
+    let savedAmountBrl = 0;
+
+    const byDateMap = new Map();
+    const byUserMap = new Map();
+
+    (Array.isArray(withdrawals) ? withdrawals : []).forEach((w) => {
+        if (!w) return;
+        const st = String(w.status || 'pendente').toLowerCase();
+        const amt = Math.max(0, Number(w.amount ?? 1.00) || 0);
+
+        if (st === 'concluido' || st === 'paid' || st === 'pago') {
+            paidCount++;
+            totalPaidLossBrl += amt;
+
+            const ts = Number(w.paidAt || w.updatedAt || w.createdAt || 0);
+            const dateKey = ts > 0
+                ? new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                : 'Pago';
+            const prevDay = byDateMap.get(dateKey) || { label: dateKey, ts, count: 0, amountBrl: 0 };
+            prevDay.count++;
+            prevDay.amountBrl = round2(prevDay.amountBrl + amt);
+            if (ts > prevDay.ts) prevDay.ts = ts;
+            byDateMap.set(dateKey, prevDay);
+
+            const uid = String(w.uid || w.username || w.name || `u_${paidCount}`);
+            const prevUser = byUserMap.get(uid) || { uid, name: w.name || w.username || 'Usuário', username: w.username || '', count: 0, amountBrl: 0 };
+            prevUser.count++;
+            prevUser.amountBrl = round2(prevUser.amountBrl + amt);
+            byUserMap.set(uid, prevUser);
+        } else if (st === 'recusado' || st === 'rejected' || st === 'revogado' || st === 'revoked') {
+            rejectedOrRevokedCount++;
+            savedAmountBrl += amt;
+        } else {
+            pendingCount++;
+            pendingAmountBrl += amt;
+        }
+    });
+
+    totalPaidLossBrl = round2(totalPaidLossBrl);
+    pendingAmountBrl = round2(pendingAmountBrl);
+    savedAmountBrl = round2(savedAmountBrl);
+
+    const paidByDate = Array.from(byDateMap.values())
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+        .slice(-7);
+    const topBeneficiaries = Array.from(byUserMap.values())
+        .sort((a, b) => (b.amountBrl - a.amountBrl) || (b.count - a.count))
+        .slice(0, 5);
+
+    return {
+        paidCount,
+        totalPaidLossBrl,
+        pendingCount,
+        pendingAmountBrl,
+        rejectedOrRevokedCount,
+        savedAmountBrl,
+        totalRequestsCount: paidCount + pendingCount + rejectedOrRevokedCount,
+        avgPaidAmountBrl: paidCount > 0 ? round2(totalPaidLossBrl / paidCount) : 0,
+        paidByDate,
+        topBeneficiaries
+    };
+}
+
 function renderSvgColumnChart(items = [], options = {}) {
     if (!Array.isArray(items) || items.length === 0) {
         return `<div class="analytics-empty-chart">${escapeHTML(options.emptyText || 'Sem dados suficientes para exibir o gráfico.')}</div>`;
@@ -76137,6 +76800,15 @@ export async function loadAdminPlatformAnalytics() {
     let groupCalls = [];
     let lives = [];
     let payments = Array.isArray(adminChannelPaymentsCache) ? adminChannelPaymentsCache : [];
+    let vipPayments = [];
+    let vipRequests = Array.isArray(adminVipRequests) ? adminVipRequests : [];
+    let storagePayments = [];
+    let coinPayments = [];
+    let planPayments = [];
+    let withdrawals = Array.isArray(adminWithdrawalsList) ? adminWithdrawalsList : [];
+    let storeStats = [];
+    let productStats = [];
+    let catalogProducts = [];
     let searchDocs = [];
     let accessCountsDoc = {};
     let betaCountersDoc = {};
@@ -76158,7 +76830,15 @@ export async function loadAdminPlatformAnalytics() {
             getDocs(collection(db, 'channel_member_payments')),
             getDocs(collection(db, PLATFORM_SEARCH_TERMS_COLLECTION)),
             typeof getDoc === 'function' && typeof doc === 'function' ? getDoc(doc(db, 'system', PLATFORM_ANALYTICS_ACCESS_DOC)) : Promise.resolve(null),
-            typeof getDoc === 'function' && typeof doc === 'function' ? getDoc(doc(db, 'system', PLATFORM_ANALYTICS_BETA_DOC)) : Promise.resolve(null)
+            typeof getDoc === 'function' && typeof doc === 'function' ? getDoc(doc(db, 'system', PLATFORM_ANALYTICS_BETA_DOC)) : Promise.resolve(null),
+            getDocs(collection(db, 'vip_payments')),
+            getDocs(collection(db, 'vip_requests')),
+            getDocs(collection(db, 'storage_upgrade_payments')),
+            getDocs(collection(db, 'live_coins_payments')),
+            getDocs(collection(db, 'live_plan_payments')),
+            getDocs(collection(db, 'withdrawals')),
+            getDocs(collection(db, PLATFORM_CATALOG_STORE_STATS_COLLECTION)),
+            getDocs(collection(db, PLATFORM_CATALOG_PRODUCT_STATS_COLLECTION))
         ]);
 
         users = snapToArr(settled[0]) || users;
@@ -76177,6 +76857,38 @@ export async function loadAdminPlatformAnalytics() {
         }
         if (settled[11]?.status === 'fulfilled' && settled[11].value?.exists?.()) {
             betaCountersDoc = settled[11].value.data() || {};
+        }
+
+        vipPayments = snapToArr(settled[12]) || vipPayments;
+        vipRequests = snapToArr(settled[13]) || vipRequests;
+        storagePayments = snapToArr(settled[14]) || storagePayments;
+        coinPayments = snapToArr(settled[15]) || coinPayments;
+        planPayments = snapToArr(settled[16]) || planPayments;
+        withdrawals = snapToArr(settled[17]) || withdrawals;
+        storeStats = snapToArr(settled[18]) || storeStats;
+        productStats = snapToArr(settled[19]) || productStats;
+
+        const sellerUids = new Set();
+        users.forEach((u) => {
+            if (u && checkIsCompanyUser(u) && (u.id || u.uid)) {
+                sellerUids.add(u.id || u.uid);
+            }
+        });
+        orders.forEach((o) => {
+            if (o?.sellerUid) sellerUids.add(o.sellerUid);
+        });
+        const limitedSellerUids = Array.from(sellerUids).slice(0, 30);
+        if (limitedSellerUids.length > 0) {
+            const catSnaps = await Promise.allSettled(
+                limitedSellerUids.map((sUid) => getDocs(collection(db, 'users', sUid, 'catalog')))
+            );
+            catSnaps.forEach((res, idx) => {
+                const docsArr = snapToArr(res);
+                if (docsArr) {
+                    const sUid = limitedSellerUids[idx];
+                    docsArr.forEach((p) => catalogProducts.push({ ...p, sellerUid: p.sellerUid || sUid }));
+                }
+            });
         }
     }
 
@@ -76197,6 +76909,12 @@ export async function loadAdminPlatformAnalytics() {
     });
     const businessAds = computeBusinessAdsAnalytics(posts, stories, users);
     const monetization = computeChannelMonetizationAnalytics(users, payments, currentChannelMemberFeePercent);
+    const platformProfit = computePlatformDirectProfitAnalytics(vipPayments, storagePayments, vipRequests);
+    const coinsStore = computeCoinsStoreAnalytics(coinPayments);
+    const proPlans = computeProPlansAnalytics(planPayments, users);
+    const liveNow = computeLiveNowAnalytics(lives);
+    const catalog = computeCatalogAnalytics(orders, catalogProducts, users, storeStats, productStats);
+    const withdrawalsLoss = computeDailyChestWithdrawalsLossAnalytics(withdrawals);
 
     adminPlatformAnalyticsCache = {
         updatedAt: Date.now(),
@@ -76207,7 +76925,13 @@ export async function loadAdminPlatformAnalytics() {
         bestContent,
         mostUsed,
         businessAds,
-        monetization
+        monetization,
+        platformProfit,
+        coinsStore,
+        proPlans,
+        liveNow,
+        catalog,
+        withdrawalsLoss
     };
 
     syncAdminBetaQuickCounters(beta);
@@ -76339,11 +77063,24 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
     const kpiSearches = document.getElementById('analytics-kpi-total-searches');
     const kpiAds = document.getElementById('analytics-kpi-ads-summary');
     const kpiProfit = document.getElementById('analytics-kpi-monetization-profit');
+    const kpiDirectRev = document.getElementById('analytics-kpi-direct-revenue');
+    const kpiWdLoss = document.getElementById('analytics-kpi-withdrawals-loss');
+
+    const pProfit = snapshot.platformProfit || { vipCount: 0, vipRevenueBrl: 0, storageCount: 0, storageRevenueBrl: 0, totalCount: 0, totalRevenueBrl: 0 };
+    const cStore = snapshot.coinsStore || { packs: [], totalPurchases: 0, totalRevenueBrl: 0, totalCoinsSold: 0, mostBoughtPack: null, mostProfitablePack: null };
+    const pPlans = snapshot.proPlans || { plans: [], totalPurchases: 0, totalRevenueBrl: 0, activeProUsersCount: 0, activeVipUsersCount: 0, freePlanUsersCount: 0, mostBoughtPlan: null, mostProfitablePlan: null };
+    const lNow = snapshot.liveNow || { liveNowCount: 0, livePkNowCount: 0, totalViewersNow: 0, totalLivesRecorded: 0, trendingLivesNow: [], recentTopLives: [] };
+    const catStats = snapshot.catalog || { totalOrdersCount: 0, totalUnitsSold: 0, totalSalesRevenueBrl: 0, physicalSoldUnits: 0, digitalSoldUnits: 0, physicalRevenueBrl: 0, digitalRevenueBrl: 0, physicalCatalogCount: 0, digitalCatalogCount: 0, trendingProducts: [], topSellingProducts: [], mostSearchedStores: [], topSellingStores: [] };
+    const wdLoss = snapshot.withdrawalsLoss || { paidCount: 0, totalPaidLossBrl: 0, pendingCount: 0, pendingAmountBrl: 0, rejectedOrRevokedCount: 0, savedAmountBrl: 0, totalRequestsCount: 0, avgPaidAmountBrl: 0, paidByDate: [], topBeneficiaries: [] };
+
+    const totalDirectRevenueBrl = Math.round((pProfit.totalRevenueBrl + cStore.totalRevenueBrl + pPlans.totalRevenueBrl) * 100) / 100;
 
     if (kpiAccess) kpiAccess.textContent = String(snapshot.trendingAccess.totalAccesses);
     if (kpiSearches) kpiSearches.textContent = String(snapshot.feedSearches.totalSearches);
     if (kpiAds) kpiAds.textContent = `${snapshot.businessAds.activeAdsCount} / ${snapshot.businessAds.expiredAdsCount}`;
     if (kpiProfit) kpiProfit.textContent = formatBrlCurrency(snapshot.monetization.totalPlatformProfit);
+    if (kpiDirectRev) kpiDirectRev.textContent = formatBrlCurrency(totalDirectRevenueBrl);
+    if (kpiWdLoss) kpiWdLoss.textContent = formatBrlCurrency(wdLoss.totalPaidLossBrl);
 
     // 1. O que está em Alta
     const badgeTop = document.getElementById('analytics-badge-trending-top');
@@ -76510,6 +77247,261 @@ export function renderAdminPlatformAnalytics(snapshotOverride = null, sectionOve
         monEl.innerHTML = summaryRow + splitDonut + channelsListHTML;
     }
 
+    // 8. Lucro da Plataforma: Selo VIP + Armazenamento
+    const badgePlatProfit = document.getElementById('analytics-badge-platform-profit');
+    if (badgePlatProfit) badgePlatProfit.textContent = formatBrlCurrency(pProfit.totalRevenueBrl);
+    const platProfitEl = document.getElementById('analytics-chart-platform-profit');
+    if (platProfitEl) {
+        const profitSummary = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Selo VIP (${pProfit.vipCount})</span><strong style="color:#facc15;">${formatBrlCurrency(pProfit.vipRevenueBrl)}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Armazenamento +15GB (${pProfit.storageCount})</span><strong style="color:#22d3ee;">${formatBrlCurrency(pProfit.storageRevenueBrl)}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Lucro Total (VIP + Armaz.)</span><strong style="color:#39ff14;">${formatBrlCurrency(pProfit.totalRevenueBrl)}</strong></div>
+            </div>
+        `;
+        const profitDonut = renderSvgDonutChart([
+            { label: `Assinaturas Selo VIP (${pProfit.vipCount})`, value: pProfit.vipRevenueBrl, valueLabel: formatBrlCurrency(pProfit.vipRevenueBrl), color: '#facc15' },
+            { label: `Armazenamento Conta (${pProfit.storageCount})`, value: pProfit.storageRevenueBrl, valueLabel: formatBrlCurrency(pProfit.storageRevenueBrl), color: '#22d3ee' }
+        ], { centerValue: formatBrlCurrency(pProfit.totalRevenueBrl), centerLabel: 'Lucro', ariaLabel: 'Lucro Selo VIP e Armazenamento' });
+        const profitCols = renderSvgColumnChart([
+            { label: 'Selo VIP', value: pProfit.vipRevenueBrl, valueLabel: formatBrlCurrency(pProfit.vipRevenueBrl), color: '#facc15' },
+            { label: 'Armazenamento', value: pProfit.storageRevenueBrl, valueLabel: formatBrlCurrency(pProfit.storageRevenueBrl), color: '#22d3ee' },
+            { label: 'Total VIP+Arm', value: pProfit.totalRevenueBrl, valueLabel: formatBrlCurrency(pProfit.totalRevenueBrl), color: '#39ff14' }
+        ], { ariaLabel: 'Colunas Lucro VIP e Armazenamento' });
+        platProfitEl.innerHTML = profitSummary + profitDonut + profitCols;
+    }
+
+    // 9. Loja de Moedas (3 pacotes)
+    const badgeCoins = document.getElementById('analytics-badge-coins-store');
+    if (badgeCoins) badgeCoins.textContent = `${cStore.totalPurchases} compras • ${formatBrlCurrency(cStore.totalRevenueBrl)}`;
+    const coinsEl = document.getElementById('analytics-chart-coins-store');
+    if (coinsEl) {
+        const coinsSummary = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Mais Comprado</span><strong style="color:#38bdf8;">${cStore.mostBoughtPack ? `${cStore.mostBoughtPack.shortLabel} (${cStore.mostBoughtPack.purchaseCount}x)` : 'Sem vendas'}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Mais Lucro</span><strong style="color:#facc15;">${cStore.mostProfitablePack ? `${cStore.mostProfitablePack.shortLabel} (${formatBrlCurrency(cStore.mostProfitablePack.revenueBrl)})` : 'Sem vendas'}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Receita Total Moedas</span><strong style="color:#39ff14;">${formatBrlCurrency(cStore.totalRevenueBrl)}</strong></div>
+            </div>
+        `;
+        const coinsChart = renderSvgColumnChart(
+            cStore.packs.map((pk) => ({
+                label: pk.shortLabel,
+                value: pk.revenueBrl,
+                valueLabel: `${pk.purchaseCount}x • ${formatBrlCurrency(pk.revenueBrl)}`,
+                color: pk.color
+            })),
+            { ariaLabel: 'Comparativo Loja de Moedas' }
+        );
+        const coinsBars = renderRankedBarsHTML(
+            [...cStore.packs]
+                .sort((a, b) => (b.revenueBrl - a.revenueBrl) || (b.purchaseCount - a.purchaseCount))
+                .map((pk) => ({
+                    label: pk.label,
+                    value: pk.revenueBrl > 0 ? pk.revenueBrl : pk.purchaseCount,
+                    valueLabel: `${pk.purchaseCount} compra(s) • ${formatBrlCurrency(pk.revenueBrl)}`,
+                    color: pk.color,
+                    sub: `${pk.coinsSold} moedas vendidas • Participação: ${pk.purchaseSharePct || 0}% compras / ${pk.revenueSharePct || 0}% lucro`
+                }))
+        );
+        coinsEl.innerHTML = coinsSummary + coinsChart + coinsBars;
+    }
+
+    // 10. Planos PRO & VIP vs Plano Grátis
+    const badgePlans = document.getElementById('analytics-badge-pro-plans');
+    if (badgePlans) badgePlans.textContent = `${pPlans.freePlanUsersCount} no Grátis • ${formatBrlCurrency(pPlans.totalRevenueBrl)}`;
+    const plansEl = document.getElementById('analytics-chart-pro-plans');
+    if (plansEl) {
+        const plansSummary = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Mais Comprado</span><strong style="color:#22d3ee;">${pPlans.mostBoughtPlan ? `${pPlans.mostBoughtPlan.shortLabel} (${pPlans.mostBoughtPlan.purchaseCount}x)` : 'Sem vendas'}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Maior Lucro</span><strong style="color:#facc15;">${pPlans.mostProfitablePlan ? `${pPlans.mostProfitablePlan.shortLabel} (${formatBrlCurrency(pPlans.mostProfitablePlan.revenueBrl)})` : 'Sem vendas'}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Usuários no Plano Grátis</span><strong style="color:#39ff14;">${pPlans.freePlanUsersCount}</strong></div>
+            </div>
+        `;
+        const plansDonut = renderSvgDonutChart([
+            { label: 'Plano Grátis (Usuários)', value: pPlans.freePlanUsersCount, valueLabel: pPlans.freePlanUsersCount, color: '#94a3b8' },
+            { label: 'Ativos Plano PRO', value: pPlans.activeProUsersCount, valueLabel: pPlans.activeProUsersCount, color: '#22d3ee' },
+            { label: 'Ativos Plano VIP', value: pPlans.activeVipUsersCount, valueLabel: pPlans.activeVipUsersCount, color: '#facc15' }
+        ], { centerValue: pPlans.totalUsersEvaluated || (pPlans.freePlanUsersCount + pPlans.activeProUsersCount + pPlans.activeVipUsersCount), centerLabel: 'Contas', ariaLabel: 'Distribuição Plano Grátis vs PRO vs VIP' });
+        const plansBars = renderRankedBarsHTML(
+            [...pPlans.plans]
+                .sort((a, b) => (b.revenueBrl - a.revenueBrl) || (b.purchaseCount - a.purchaseCount))
+                .map((pl) => ({
+                    label: pl.label,
+                    value: pl.revenueBrl > 0 ? pl.revenueBrl : pl.purchaseCount,
+                    valueLabel: `${pl.purchaseCount} compra(s) • ${formatBrlCurrency(pl.revenueBrl)}`,
+                    color: pl.color,
+                    sub: `${pl.activeUsersCount} assinatura(s) ativa(s) no momento`
+                }))
+        );
+        plansEl.innerHTML = plansSummary + plansDonut + plansBars;
+    }
+
+    // 11. Lives ao Vivo Agora e Em Alta
+    const badgeLives = document.getElementById('analytics-badge-live-now');
+    if (badgeLives) badgeLives.textContent = `${lNow.liveNowCount} ao vivo agora`;
+    const livesEl = document.getElementById('analytics-chart-live-now');
+    if (livesEl) {
+        const livesSummary = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Ao Vivo Agora 🔴</span><strong style="color:#fb7185;">${lNow.liveNowCount}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Em Arena PK Agora ⚔️</span><strong style="color:#c084fc;">${lNow.livePkNowCount}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Espectadores Agora 👁️</span><strong style="color:#22d3ee;">${lNow.totalViewersNow}</strong></div>
+            </div>
+        `;
+        const livesBars = renderRankedBarsHTML(
+            lNow.trendingLivesNow.map((lv) => ({
+                label: `${lv.title} (${lv.hostName})`,
+                value: lv.score,
+                barPercent: lv.barPercent,
+                valueLabel: `${lv.viewersCount} assistindo • ${lv.mode}`,
+                color: lv.isPk ? '#c084fc' : '#fb7185',
+                sub: `Categoria: ${lv.categoryLabel} • ${lv.likesCount} curtidas • Ao Vivo Agora`
+            })),
+            { emptyText: 'Nenhuma Live transmitindo ao vivo neste exato momento (0 ao vivo agora).' }
+        );
+        livesEl.innerHTML = livesSummary + livesBars;
+    }
+
+    // 12. Produtos do Catálogo (Em Alta, Mais Vendidos e Físico vs Digital)
+    const badgeCatProd = document.getElementById('analytics-badge-catalog-products');
+    if (badgeCatProd) badgeCatProd.textContent = `${catStats.totalUnitsSold} vendidos`;
+    const catProdEl = document.getElementById('analytics-chart-catalog-products');
+    if (catProdEl) {
+        const typeSummary = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Produtos Físicos Vendidos</span><strong style="color:#22d3ee;">${catStats.physicalSoldUnits} un (${formatBrlCurrency(catStats.physicalRevenueBrl)})</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Produtos Digitais Vendidos</span><strong style="color:#c084fc;">${catStats.digitalSoldUnits} un (${formatBrlCurrency(catStats.digitalRevenueBrl)})</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Catálogo (Físico / Digital)</span><strong>${catStats.physicalCatalogCount} / ${catStats.digitalCatalogCount}</strong></div>
+            </div>
+        `;
+        const typeDonut = renderSvgDonutChart([
+            { label: `Produto Físico (${catStats.physicalSoldUnits} un)`, value: catStats.physicalSoldUnits || catStats.physicalCatalogCount, valueLabel: `${catStats.physicalSoldUnits} un`, color: '#22d3ee' },
+            { label: `Produto Digital (${catStats.digitalSoldUnits} un)`, value: catStats.digitalSoldUnits || catStats.digitalCatalogCount, valueLabel: `${catStats.digitalSoldUnits} un`, color: '#c084fc' }
+        ], { centerValue: catStats.totalUnitsSold, centerLabel: 'Vendidos', ariaLabel: 'Produto Físico vs Produto Digital' });
+        const dualCols = `
+            <div class="analytics-dual-columns">
+                <div>
+                    <h5 class="analytics-subblock-title">🔥 Produtos em Alta Agora</h5>
+                    ${renderRankedBarsHTML(
+                        catStats.trendingProducts.map((p) => ({
+                            label: `${p.name} [${p.kindLabel}]`,
+                            value: p.trendScore,
+                            barPercent: p.barPercent,
+                            valueLabel: `${p.trendScore} pts`,
+                            color: '#22d3ee',
+                            sub: `${p.storeName} • ${p.views} visualizações • ${p.unitsSold} vendido(s)`
+                        })),
+                        { emptyText: 'Nenhum produto em alta registrado ainda.' }
+                    )}
+                </div>
+                <div>
+                    <h5 class="analytics-subblock-title">🏆 Produtos Mais Vendidos</h5>
+                    ${renderRankedBarsHTML(
+                        catStats.topSellingProducts.map((p) => ({
+                            label: `${p.name} [${p.kindLabel}]`,
+                            value: p.unitsSold,
+                            barPercent: p.barPercent,
+                            valueLabel: `${p.unitsSold} un • ${formatBrlCurrency(p.revenueBrl)}`,
+                            color: '#39ff14',
+                            sub: `${p.storeName} • ${p.ordersCount} pedido(s)`
+                        })),
+                        { emptyText: 'Nenhuma venda de produto registrada ainda.' }
+                    )}
+                </div>
+            </div>
+        `;
+        catProdEl.innerHTML = typeSummary + typeDonut + dualCols;
+    }
+
+    // 13. Lojas do Catálogo (Mais Procuradas e Com Mais Vendas)
+    const badgeCatStores = document.getElementById('analytics-badge-catalog-stores');
+    if (badgeCatStores) badgeCatStores.textContent = `${catStats.totalOrdersCount} pedidos • ${formatBrlCurrency(catStats.totalSalesRevenueBrl)}`;
+    const catStoresEl = document.getElementById('analytics-chart-catalog-stores');
+    if (catStoresEl) {
+        const storeSalesChart = renderSvgColumnChart(
+            catStats.topSellingStores.slice(0, 6).map((s) => ({
+                label: s.storeName,
+                value: s.ordersCount,
+                valueLabel: `${s.ordersCount}x (${formatBrlCurrency(s.revenueBrl)})`,
+                color: '#a855f7'
+            })),
+            { ariaLabel: 'Lojas com mais vendas no Catálogo', emptyText: 'Sem pedidos de lojas para gerar colunas ainda.' }
+        );
+        const storesDual = `
+            <div class="analytics-dual-columns">
+                <div>
+                    <h5 class="analytics-subblock-title">🔍 Lojas Mais Procuradas</h5>
+                    ${renderRankedBarsHTML(
+                        catStats.mostSearchedStores.map((s) => ({
+                            label: s.storeName,
+                            value: s.demandScore,
+                            barPercent: s.barPercent,
+                            valueLabel: `${s.visits} visitas • ${s.searches} buscas`,
+                            color: '#c084fc',
+                            sub: `${s.ordersCount} pedido(s) concluídos`
+                        })),
+                        { emptyText: 'Nenhuma visita ou busca de loja registrada ainda.' }
+                    )}
+                </div>
+                <div>
+                    <h5 class="analytics-subblock-title">💰 Lojas com Mais Vendas</h5>
+                    ${renderRankedBarsHTML(
+                        catStats.topSellingStores.map((s) => ({
+                            label: s.storeName,
+                            value: s.ordersCount,
+                            barPercent: s.barPercent,
+                            valueLabel: `${s.ordersCount} venda(s) • ${formatBrlCurrency(s.revenueBrl)}`,
+                            color: '#fbbf24',
+                            sub: `${s.unitsSold} unidade(s) vendida(s)`
+                        })),
+                        { emptyText: 'Nenhuma loja realizou vendas no catálogo ainda.' }
+                    )}
+                </div>
+            </div>
+        `;
+        catStoresEl.innerHTML = storeSalesChart + storesDual;
+    }
+
+    // 14. Perdas com Saques Pagos do Baú Diário
+    const badgeWd = document.getElementById('analytics-badge-withdrawals-loss');
+    if (badgeWd) badgeWd.textContent = `${formatBrlCurrency(wdLoss.totalPaidLossBrl)} pago (${wdLoss.paidCount}x)`;
+    const wdEl = document.getElementById('analytics-chart-withdrawals-loss');
+    if (wdEl) {
+        const wdSummary = `
+            <div class="analytics-mini-metrics-row">
+                <div class="analytics-mini-metric-pill"><span>Total Perdido (Saques Pagos) 💸</span><strong style="color:#f87171;">${formatBrlCurrency(wdLoss.totalPaidLossBrl)}</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Qtd. Saques Pagos</span><strong>${wdLoss.paidCount} (${formatBrlCurrency(wdLoss.avgPaidAmountBrl)} média)</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Pendentes em Análise</span><strong style="color:#fbbf24;">${wdLoss.pendingCount} (${formatBrlCurrency(wdLoss.pendingAmountBrl)})</strong></div>
+                <div class="analytics-mini-metric-pill"><span>Recusados / Revogados</span><strong style="color:#39ff14;">${wdLoss.rejectedOrRevokedCount} (${formatBrlCurrency(wdLoss.savedAmountBrl)} retido)</strong></div>
+            </div>
+        `;
+        const wdDonut = renderSvgDonutChart([
+            { label: `Pagos — Saída (${wdLoss.paidCount})`, value: wdLoss.totalPaidLossBrl, valueLabel: formatBrlCurrency(wdLoss.totalPaidLossBrl), color: '#ef4444' },
+            { label: `Pendentes (${wdLoss.pendingCount})`, value: wdLoss.pendingAmountBrl, valueLabel: formatBrlCurrency(wdLoss.pendingAmountBrl), color: '#fbbf24' },
+            { label: `Recusados/Revogados (${wdLoss.rejectedOrRevokedCount})`, value: wdLoss.savedAmountBrl, valueLabel: formatBrlCurrency(wdLoss.savedAmountBrl), color: '#39ff14' }
+        ], { centerValue: formatBrlCurrency(wdLoss.totalPaidLossBrl), centerLabel: 'Pago', ariaLabel: 'Saques do Baú Diário por Status' });
+        const wdDateCols = renderSvgColumnChart(
+            wdLoss.paidByDate.map((d) => ({
+                label: d.label,
+                value: d.amountBrl,
+                valueLabel: `${formatBrlCurrency(d.amountBrl)} (${d.count}x)`,
+                color: '#ef4444'
+            })),
+            { ariaLabel: 'Evolução de saques pagos do Baú Diário', emptyText: 'Nenhum saque marcado como Pago até o momento.' }
+        );
+        const wdTopUsers = renderRankedBarsHTML(
+            wdLoss.topBeneficiaries.map((u) => ({
+                label: `${u.name}${u.username ? ` (${u.username})` : ''}`,
+                value: u.amountBrl,
+                valueLabel: `${formatBrlCurrency(u.amountBrl)} (${u.count} saque(s))`,
+                color: '#f87171'
+            })),
+            { emptyText: 'Sem beneficiários com saques pagos ainda.' }
+        );
+        wdEl.innerHTML = wdSummary + wdDonut + wdDateCols + wdTopUsers;
+    }
+
     // Aplicar filtro visual de seção se selecionado
     const cards = document.querySelectorAll?.('#admin-analytics-charts-grid .analytics-chart-card');
     cards?.forEach?.((card) => {
@@ -76574,6 +77566,9 @@ if (typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
     window.trackPlatformBehaviorEvent = trackPlatformBehaviorEvent;
     window.trackFeedReelsSearchQuery = trackFeedReelsSearchQuery;
+    window.trackCatalogStoreInterest = trackCatalogStoreInterest;
+    window.trackCatalogProductInterest = trackCatalogProductInterest;
+    window.trackCatalogSearchQuery = trackCatalogSearchQuery;
     window.normalizeFeedSearchTermKey = normalizeFeedSearchTermKey;
     window.recordBetaLifecycleMetric = recordBetaLifecycleMetric;
     window.computeBetaTesterAnalytics = computeBetaTesterAnalytics;
@@ -76584,6 +77579,12 @@ if (typeof window !== 'undefined') {
     window.computeMostUsedFeaturesAnalytics = computeMostUsedFeaturesAnalytics;
     window.computeBusinessAdsAnalytics = computeBusinessAdsAnalytics;
     window.computeChannelMonetizationAnalytics = computeChannelMonetizationAnalytics;
+    window.computePlatformDirectProfitAnalytics = computePlatformDirectProfitAnalytics;
+    window.computeCoinsStoreAnalytics = computeCoinsStoreAnalytics;
+    window.computeProPlansAnalytics = computeProPlansAnalytics;
+    window.computeLiveNowAnalytics = computeLiveNowAnalytics;
+    window.computeCatalogAnalytics = computeCatalogAnalytics;
+    window.computeDailyChestWithdrawalsLossAnalytics = computeDailyChestWithdrawalsLossAnalytics;
     window.loadAdminPlatformAnalytics = loadAdminPlatformAnalytics;
     window.renderAdminBetaTesters = renderAdminBetaTesters;
     window.renderAdminPlatformAnalytics = renderAdminPlatformAnalytics;
