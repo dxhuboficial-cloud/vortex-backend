@@ -2,7 +2,7 @@
    VORTEX VIP ⚡ - Service Worker Oficial PWA
    ========================================================================== */
 
-const CACHE_NAME = 'vortex-vip-v1.0.405';
+const CACHE_NAME = 'vortex-vip-v1.0.406';
 
 // App Shell enxuto para instalação/atualização rápida em redes móveis (~2MB mais leve);
 // ícones extras e sons são armazenados sob demanda pelo cache-first local.
@@ -10,8 +10,11 @@ const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/privacy.html',
-  '/style.css?v=1.0.405',
-  '/script.js?v=1.0.405',
+  '/terms.html',
+  '/manual.html',
+  '/rules.html',
+  '/style.css?v=1.0.406',
+  '/script.js?v=1.0.406',
   '/manifest.json',
   '/icons/vortex-vip-192.png',
   '/favicon.ico'
@@ -76,11 +79,15 @@ function safeCachePut(cache, request, response) {
 }
 
 function isAppShellHtmlPath(pathname) {
-  return pathname === '/' || pathname === '/index.html' || pathname === '/privacy.html';
+  return pathname === '/' || pathname === '/index.html' || pathname === '/privacy.html' || pathname === '/terms.html' || pathname === '/manual.html' || pathname === '/rules.html';
 }
 
 function getAppShellFallbackKey(url) {
-  return url && url.pathname === '/privacy.html' ? '/privacy.html' : '/index.html';
+  if (!url) return '/index.html';
+  if (['/privacy.html', '/terms.html', '/manual.html', '/rules.html'].includes(url.pathname)) {
+    return url.pathname;
+  }
+  return '/index.html';
 }
 
 function matchAppShellCache(cache, request, url) {

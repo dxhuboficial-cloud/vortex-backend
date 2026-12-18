@@ -26604,7 +26604,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.405';
+export const CURRENT_APP_VERSION = '1.0.406';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -29521,6 +29521,133 @@ export function initPrivacyPolicyUI() {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && modal && modal.style.display !== 'none') {
             closePrivacyPolicyModal();
+        }
+    });
+}
+
+/* ==========================================================================
+   VORTEX VIP v1.0.406: TERMOS DE USO, MANUAL DE USO & REGRAS DE SEGURANÇA
+   ========================================================================== */
+const LEGAL_GUIDE_TAB_META = {
+    terms: { title: 'Termos de Uso', href: 'terms.html' },
+    manual: { title: 'Manual de Uso', href: 'manual.html' },
+    rules: { title: 'Regras & Segurança (Anti-Ban)', href: 'rules.html' }
+};
+
+export function switchLegalGuideTab(tab = 'terms') {
+    const safeTab = LEGAL_GUIDE_TAB_META[tab] ? tab : 'terms';
+    const meta = LEGAL_GUIDE_TAB_META[safeTab];
+    const titleEl = document.getElementById('legal-guide-modal-title');
+    if (titleEl) titleEl.textContent = meta.title;
+
+    const extBtn = document.getElementById('open-legal-guide-page-btn');
+    if (extBtn) {
+        extBtn.href = meta.href;
+        extBtn.setAttribute?.('href', meta.href);
+    }
+    const fullDocBtn = document.getElementById('open-legal-guide-full-doc-btn');
+    if (fullDocBtn) {
+        fullDocBtn.href = meta.href;
+        fullDocBtn.setAttribute?.('href', meta.href);
+    }
+
+    ['terms', 'manual', 'rules'].forEach((key) => {
+        const pane = document.getElementById(`legal-guide-pane-${key}`);
+        if (pane) {
+            const active = key === safeTab;
+            pane.style.display = active ? 'block' : 'none';
+            pane.classList?.toggle('active', active);
+        }
+    });
+
+    document.querySelectorAll?.('.legal-guide-tab-btn')?.forEach((btn) => {
+        const isAct = (btn.dataset?.legalTab || btn.getAttribute?.('data-legal-tab')) === safeTab;
+        btn.classList?.toggle('active', isAct);
+        btn.setAttribute?.('aria-selected', isAct ? 'true' : 'false');
+    });
+
+    const scrollBody = document.getElementById('legal-guide-scroll-body');
+    if (scrollBody) scrollBody.scrollTop = 0;
+
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
+    return safeTab;
+}
+
+export function openLegalGuideModal(tab = 'terms') {
+    const modal = document.getElementById('legal-guide-modal');
+    if (!modal) return false;
+    switchLegalGuideTab(tab);
+    modal.classList?.add('active');
+    modal.style.display = 'flex';
+    modal.setAttribute?.('aria-hidden', 'false');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
+    return true;
+}
+
+export function closeLegalGuideModal() {
+    const modal = document.getElementById('legal-guide-modal');
+    if (!modal) return false;
+    modal.classList?.remove('active');
+    modal.style.display = 'none';
+    modal.setAttribute?.('aria-hidden', 'true');
+    return true;
+}
+
+export function initLegalGuideUI() {
+    const modal = document.getElementById('legal-guide-modal');
+    const closeBtn = document.getElementById('close-legal-guide-modal');
+    const confirmBtn = document.getElementById('confirm-legal-guide-btn');
+
+    document.getElementById('open-terms-of-use-btn')?.addEventListener('click', (e) => {
+        e?.preventDefault?.();
+        openLegalGuideModal('terms');
+    });
+    document.getElementById('open-user-manual-btn')?.addEventListener('click', (e) => {
+        e?.preventDefault?.();
+        openLegalGuideModal('manual');
+    });
+    document.getElementById('open-platform-rules-btn')?.addEventListener('click', (e) => {
+        e?.preventDefault?.();
+        openLegalGuideModal('rules');
+    });
+
+    document.getElementById('auth-terms-of-use-link')?.addEventListener('click', (e) => {
+        if (!e?.ctrlKey && !e?.metaKey && modal) {
+            e?.preventDefault?.();
+            openLegalGuideModal('terms');
+        }
+    });
+    document.getElementById('auth-platform-rules-link')?.addEventListener('click', (e) => {
+        if (!e?.ctrlKey && !e?.metaKey && modal) {
+            e?.preventDefault?.();
+            openLegalGuideModal('rules');
+        }
+    });
+
+    document.querySelectorAll?.('.legal-guide-tab-btn')?.forEach((btn) => {
+        btn.addEventListener?.('click', () => {
+            switchLegalGuideTab(btn.dataset?.legalTab || btn.getAttribute?.('data-legal-tab') || 'terms');
+        });
+    });
+
+    closeBtn?.addEventListener('click', (e) => {
+        e?.preventDefault?.();
+        closeLegalGuideModal();
+    });
+    confirmBtn?.addEventListener('click', (e) => {
+        e?.preventDefault?.();
+        closeLegalGuideModal();
+    });
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal) closeLegalGuideModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && modal.style.display !== 'none') {
+            closeLegalGuideModal();
         }
     });
 }
@@ -50993,6 +51120,7 @@ export function closeTopmostActiveLayer() {
         ['app-permissions-modal', typeof closeAppPermissionsModal === 'function' ? closeAppPermissionsModal : null],
         ['global-security-tips-modal', typeof closeGlobalSecurityTipsModal === 'function' ? closeGlobalSecurityTipsModal : null],
         ['privacy-policy-modal', typeof closePrivacyPolicyModal === 'function' ? closePrivacyPolicyModal : null],
+        ['legal-guide-modal', typeof closeLegalGuideModal === 'function' ? closeLegalGuideModal : null],
         ['beta-tester-modal', typeof closeBetaTesterModal === 'function' ? closeBetaTesterModal : null]
     ];
     for (const [screenId, closeFn] of settingsSubScreens) {
@@ -52262,6 +52390,10 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.closePrivacyPolicyModal = closePrivacyPolicyModal;
     window.closePrivacyPolicyScreen = closePrivacyPolicyModal;
     window.initPrivacyPolicyUI = initPrivacyPolicyUI;
+    window.openLegalGuideModal = openLegalGuideModal;
+    window.closeLegalGuideModal = closeLegalGuideModal;
+    window.switchLegalGuideTab = switchLegalGuideTab;
+    window.initLegalGuideUI = initLegalGuideUI;
     window.VORTEX_COOKIE_CONSENT_NAME = VORTEX_COOKIE_CONSENT_NAME;
     window.VORTEX_COOKIE_PREFS_STORAGE_KEY = VORTEX_COOKIE_PREFS_STORAGE_KEY;
     window.VORTEX_COOKIE_MAX_AGE_DAYS = VORTEX_COOKIE_MAX_AGE_DAYS;
@@ -53191,6 +53323,7 @@ if (typeof window !== 'undefined') {
     initPermissionsManager();
     initGlobalSecurityUI();
     initPrivacyPolicyUI();
+initLegalGuideUI();
     initCookieConsentUI();
     initBetaTesterUI();
     initGroupCallUI();

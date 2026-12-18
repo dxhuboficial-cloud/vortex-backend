@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Manual de Uso Oficial | VORTEX VIP ⚡</title>
+    <meta name="description" content="Guia passo a passo completo de como usar todas as funções do VORTEX VIP: chat, chamadas, grupos, Feed Reels, Canais, Lives, PK, Conta Empresa, Baú Diário e Backup.">
+    <meta name="author" content="DxHub Tecnologia">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://menssagem-dx.web.app/manual.html">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://menssagem-dx.web.app/manual.html">
+    <meta property="og:title" content="Manual de Uso Oficial | VORTEX VIP ⚡">
+    <meta property="og:description" content="Guia passo a passo completo de como usar todas as funções do VORTEX VIP: chat, chamadas, grupos, Feed Reels, Canais, Lives, PK, Conta Empresa, Baú Diário e Backup.">
+    <meta property="og:image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
+    <meta name="theme-color" content="#0d0f17">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.406">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.406">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.406">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        :root {
+            --bg-base: #0a0c14;
+            --bg-card: rgba(18, 22, 36, 0.85);
+            --bg-card-border: rgba(57, 255, 20, 0.22);
+            --bg-card-hover: rgba(26, 32, 52, 0.95);
+            --accent: #39ff14;
+            --accent-glow: rgba(57, 255, 20, 0.35);
+            --accent-cyan: #00f5ff;
+            --accent-yellow: #fff01f;
+            --accent-red: #ff3b30;
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --text-muted: #64748b;
+            --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--bg-base);
+            color: var(--text-main);
+            line-height: 1.65;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(57, 255, 20, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 75%, rgba(0, 245, 255, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(10, 12, 20, 0.98) 0%, #0a0c14 100%);
+            background-attachment: fixed;
+        }
+
+        /* Top Navigation Header */
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            background: rgba(10, 12, 20, 0.82);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 14px 24px;
+        }
+
+        .header-container {
+            max-width: 1080px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .brand-logo-img {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            box-shadow: 0 0 12px rgba(57, 255, 20, 0.35);
+        }
+
+        .brand-text-col {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-name {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-name span {
+            color: var(--accent);
+            text-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        .brand-sub {
+            font-size: 0.72rem;
+            color: var(--text-dim);
+            font-weight: 500;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .header-btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-main);
+        }
+
+        .header-btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .header-btn-primary {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+
+        .header-btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 0 20px rgba(57, 255, 20, 0.6);
+        }
+
+        /* Main Content Layout */
+        .page-main {
+            flex: 1;
+            max-width: 1080px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 40px 24px 60px;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 36px;
+        }
+
+        /* Sidebar / Table of Contents */
+        .privacy-sidebar {
+            position: sticky;
+            top: 90px;
+            align-self: start;
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .sidebar-title {
+            font-size: 0.82rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .toc-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .toc-link {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .toc-link:hover {
+            color: var(--accent);
+            background: rgba(57, 255, 20, 0.08);
+        }
+
+        .sidebar-compliance-badge {
+            margin-top: 10px;
+            padding: 12px;
+            background: rgba(57, 255, 20, 0.06);
+            border: 1px solid rgba(57, 255, 20, 0.2);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.74rem;
+            color: var(--text-dim);
+        }
+
+        .sidebar-compliance-badge strong {
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Content Area */
+        .privacy-content {
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        /* Hero Banner */
+        .hero-banner {
+            background: linear-gradient(135deg, rgba(20, 26, 46, 0.95), rgba(10, 28, 20, 0.95));
+            border: 1px solid var(--bg-card-border);
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(57, 255, 20, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-banner::after {
+            content: '';
+            position: absolute;
+            top: -50px;
+            right: -50px;
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle, rgba(57, 255, 20, 0.25) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .hero-pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(57, 255, 20, 0.15);
+            border: 1px solid rgba(57, 255, 20, 0.4);
+            color: var(--accent);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 14px;
+        }
+
+        .hero-title {
+            font-size: 2rem;
+            font-weight: 800;
+            line-height: 1.25;
+            margin-bottom: 12px;
+            color: #ffffff;
+        }
+
+        .hero-title span {
+            color: var(--accent);
+            text-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        .hero-desc {
+            font-size: 0.96rem;
+            color: var(--text-dim);
+            max-width: 680px;
+            margin-bottom: 18px;
+        }
+
+        .hero-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 14px;
+        }
+
+        .hero-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hero-meta-item strong {
+            color: var(--text-main);
+        }
+
+        /* Privacy Cards & Sections */
+        .policy-card {
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 28px;
+            backdrop-filter: blur(12px);
+            transition: border-color 0.2s ease;
+        }
+
+        .policy-card:hover {
+            border-color: rgba(57, 255, 20, 0.3);
+        }
+
+        .card-header-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 14px;
+        }
+
+        .card-icon-wrap {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(57, 255, 20, 0.12);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 0 10px rgba(57, 255, 20, 0.15);
+        }
+
+        .card-icon-wrap.cyan {
+            background: rgba(0, 245, 255, 0.12);
+            border-color: rgba(0, 245, 255, 0.3);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 245, 255, 0.15);
+        }
+
+        .card-icon-wrap.yellow {
+            background: rgba(255, 240, 31, 0.12);
+            border-color: rgba(255, 240, 31, 0.3);
+            color: var(--accent-yellow);
+            box-shadow: 0 0 10px rgba(255, 240, 31, 0.15);
+        }
+
+        .card-icon-wrap.red {
+            background: rgba(255, 59, 48, 0.12);
+            border-color: rgba(255, 59, 48, 0.3);
+            color: var(--accent-red);
+            box-shadow: 0 0 10px rgba(255, 59, 48, 0.15);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: 0.2px;
+        }
+
+        .card-body p {
+            margin-bottom: 14px;
+            font-size: 0.92rem;
+            color: var(--text-dim);
+            line-height: 1.65;
+        }
+
+        .card-body p:last-child {
+            margin-bottom: 0;
+        }
+
+        .card-body ul, .card-body ol {
+            margin: 12px 0 18px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.91rem;
+            color: var(--text-dim);
+        }
+
+        .card-body li strong {
+            color: var(--text-main);
+        }
+
+        /* Highlight Grid */
+        .highlight-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin: 18px 0;
+        }
+
+        .highlight-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .highlight-item-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .highlight-item-header i {
+            color: var(--accent);
+            width: 18px;
+            height: 18px;
+        }
+
+        .highlight-item-desc {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            line-height: 1.45;
+        }
+
+        /* Callout Box */
+        .callout-box {
+            background: rgba(57, 255, 20, 0.06);
+            border-left: 4px solid var(--accent);
+            border-radius: 0 12px 12px 0;
+            padding: 14px 18px;
+            margin: 16px 0;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        .callout-box.danger {
+            background: rgba(255, 59, 48, 0.08);
+            border-left-color: var(--accent-red);
+        }
+
+        .callout-box i {
+            color: var(--accent);
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .callout-box.danger i {
+            color: var(--accent-red);
+        }
+
+        .callout-text {
+            font-size: 0.86rem;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        .callout-text strong {
+            color: var(--text-main);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* Table styles */
+        .policy-table-wrap {
+            overflow-x: auto;
+            margin: 18px 0;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .policy-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            text-align: left;
+        }
+
+        .policy-table th {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--accent);
+            font-weight: 700;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            white-space: nowrap;
+        }
+
+        .policy-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-dim);
+            vertical-align: top;
+        }
+
+        .policy-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .policy-table td strong {
+            color: var(--text-main);
+        }
+
+        /* Contact DPO Card */
+        .dpo-card {
+            background: linear-gradient(135deg, rgba(26, 32, 54, 0.9), rgba(15, 20, 35, 0.9));
+            border: 1px solid rgba(0, 245, 255, 0.3);
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .dpo-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .dpo-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dpo-email {
+            font-family: var(--font-mono);
+            color: var(--accent-cyan);
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .dpo-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent-cyan);
+            color: #000;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 12px rgba(0, 245, 255, 0.3);
+        }
+
+        .dpo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 18px rgba(0, 245, 255, 0.5);
+        }
+
+        /* Footer */
+        .site-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(10, 12, 20, 0.95);
+            padding: 30px 24px;
+            margin-top: auto;
+        }
+
+        .footer-container {
+            max-width: 1080px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .footer-links {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .footer-link {
+            color: var(--text-dim);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .footer-link:hover {
+            color: var(--accent);
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                background: #fff;
+                color: #000;
+            }
+            .site-header, .privacy-sidebar, .site-footer, .header-actions {
+                display: none !important;
+            }
+            .page-main {
+                display: block;
+                max-width: 100%;
+                padding: 0;
+            }
+            .policy-card, .hero-banner {
+                border: 1px solid #ccc;
+                box-shadow: none;
+                background: #fff;
+                color: #000;
+                break-inside: avoid;
+            }
+            .card-title, .hero-title {
+                color: #000;
+            }
+            .card-body p, .card-body li {
+                color: #333;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 860px) {
+            .page-main {
+                grid-template-columns: 1fr;
+                padding: 24px 16px 40px;
+                gap: 24px;
+            }
+
+            .privacy-sidebar {
+                position: relative;
+                top: 0;
+                display: none; /* Hide sticky sidebar on mobile */
+            }
+
+            .hero-title {
+                font-size: 1.5rem;
+            }
+
+            .hero-banner {
+                padding: 22px 18px;
+            }
+
+            .policy-card {
+                padding: 20px 16px;
+            }
+        }
+    
+        .extra-doc-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .extra-doc-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-decoration: none;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .extra-doc-pill:hover, .extra-doc-pill.active {
+            border-color: var(--accent);
+            background: rgba(57, 255, 20, 0.14);
+            color: var(--accent);
+        }
+        .extra-doc-pill.cyan.active, .extra-doc-pill.cyan:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 245, 255, 0.14);
+            color: var(--accent-cyan);
+        }
+        .extra-doc-pill.yellow.active, .extra-doc-pill.yellow:hover {
+            border-color: var(--accent-yellow);
+            background: rgba(255, 240, 31, 0.14);
+            color: var(--accent-yellow);
+        }
+        .doc-callout {
+            padding: 14px 16px;
+            border-radius: 12px;
+            margin: 12px 0;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            background: rgba(57, 255, 20, 0.08);
+        }
+        .doc-callout.warn {
+            border-color: rgba(255, 240, 31, 0.42);
+            background: rgba(255, 240, 31, 0.08);
+            color: #fef9c3;
+        }
+        .doc-callout.danger {
+            border-color: rgba(255, 59, 48, 0.45);
+            background: rgba(255, 59, 48, 0.1);
+            color: #fecaca;
+        }
+        .doc-callout.cyan {
+            border-color: rgba(0, 245, 255, 0.4);
+            background: rgba(0, 245, 255, 0.08);
+            color: #cffafe;
+        }
+        .doc-table-wrap {
+            overflow-x: auto;
+            margin: 12px 0;
+        }
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+        }
+        .doc-table th, .doc-table td {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 9px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+        .doc-table th {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--accent-cyan);
+            font-weight: 700;
+        }
+        .step-badge-inline {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 24px;
+            padding: 0 7px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            background: rgba(57, 255, 20, 0.18);
+            border: 1px solid rgba(57, 255, 20, 0.48);
+            color: var(--accent);
+            margin-right: 6px;
+        }
+        .golden-rules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .golden-rule-item {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(57, 255, 20, 0.22);
+            font-size: 0.86rem;
+            line-height: 1.48;
+        }
+        .golden-rule-item strong {
+            color: var(--accent);
+            display: block;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-container">
+            <a href="/" class="brand-link" title="Voltar ao VORTEX VIP">
+                <img src="icons/vortex-vip-192.png?v=1.0.406" alt="VORTEX VIP" class="brand-logo-img">
+                <div class="brand-text-col">
+                    <span class="brand-name">VORTEX <span>VIP</span> ⚡</span>
+                    <span class="brand-sub">Rede Segura &amp; Quântica</span>
+                </div>
+            </a>
+            <div class="header-actions">
+                <button type="button" class="header-btn header-btn-secondary" onclick="window.print()" title="Imprimir ou Salvar em PDF">
+                    <i data-lucide="printer"></i> <span>Imprimir</span>
+                </button>
+                <a href="/" class="header-btn header-btn-primary" title="Abrir o App">
+                    <i data-lucide="arrow-left"></i> <span>Voltar ao App</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-main">
+        <aside class="privacy-sidebar">
+            <div class="sidebar-title">
+                <i data-lucide="list"></i> Sumário Oficial
+            </div>
+            <ul class="toc-list">
+                <li><a href="#primeiros-passos" class="toc-link"><i data-lucide="rocket"></i> 1. Primeiros Passos</a></li>
+                <li><a href="#chats-grupos" class="toc-link"><i data-lucide="message-square"></i> 2. Chats, Áudios e Grupos</a></li>
+                <li><a href="#feed-reels" class="toc-link"><i data-lucide="film"></i> 3. Feed, Reels e Stories</a></li>
+                <li><a href="#meu-canal" class="toc-link"><i data-lucide="tv"></i> 4. Canal e Notificações</a></li>
+                <li><a href="#live-pk" class="toc-link"><i data-lucide="radio"></i> 5. Lives e Batalhas de PK</a></li>
+                <li><a href="#catalogo-empresa" class="toc-link"><i data-lucide="shopping-bag"></i> 6. Conta Empresa e Catálogo</a></li>
+                <li><a href="#bau-pix" class="toc-link"><i data-lucide="wallet"></i> 7. Baú Diário, Jogos e Pix</a></li>
+                <li><a href="#privacidade-backup" class="toc-link"><i data-lucide="cloud"></i> 8. Privacidade, Backup e Beta</a></li>
+            </ul>
+            <div class="sidebar-compliance-badge">
+                <strong><i data-lucide="shield-check"></i> Fácil e Prático</strong>
+                <span>Passo a passo atualizado com todos os recursos da versão v1.0.406.</span>
+            </div>
+        </aside>
+
+        <div class="privacy-content">
+            <section class="hero-banner">
+                <div class="hero-pill-badge">
+                    <i data-lucide="sparkles"></i> Guia Passo a Passo • VORTEX VIP
+                </div>
+                <h1 class="hero-title">Manual de Uso <span>VORTEX VIP</span> ⚡</h1>
+                <p class="hero-desc">Aprenda rapidamente como aproveitar cada recurso do VORTEX VIP no celular ou computador — desde o primeiro acesso com Google até monetização de canal, Lives com PK, vendas no Catálogo, Baú Diário e Copiar de Segurança.</p>
+                <div class="hero-meta-row">
+                    <div class="hero-meta-item">
+                        <i data-lucide="calendar"></i> Última Atualização: <strong>Dezembro de 2026</strong>
+                    </div>
+                    <div class="hero-meta-item">
+                        <i data-lucide="tag"></i> Versão Oficial: <strong>v1.0.406 ⚡</strong>
+                    </div>
+                    <div class="hero-meta-item">
+                        <i data-lucide="globe"></i> Jurisdição: <strong>República Federativa do Brasil</strong>
+                    </div>
+                </div>
+                <div class="extra-doc-links">
+                    <a href="terms.html" class="extra-doc-pill "><i data-lucide="file-text"></i> Termos de Uso</a>
+                    <a href="manual.html" class="extra-doc-pill cyan active"><i data-lucide="book-open"></i> Manual de Uso</a>
+                    <a href="rules.html" class="extra-doc-pill yellow "><i data-lucide="shield-alert"></i> Regras &amp; Segurança</a>
+                    <a href="privacy.html" class="extra-doc-pill"><i data-lucide="lock"></i> Privacidade &amp; LGPD</a>
+                </div>
+            </section>
+
+            
+            <section class="policy-card" id="primeiros-passos">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="rocket"></i></div>
+                    <div><h2 class="card-title">1. Primeiros Passos na Plataforma</h2><span class="card-subtitle">Acesso rápido, perfil e permissões</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><span class="step-badge-inline">1</span><strong>Entrar com Google:</strong> Na tela inicial, toque em <strong>Entrar com o Google</strong> para entrar ou criar sua conta automaticamente.</li>
+                        <li><span class="step-badge-inline">2</span><strong>Configurar Perfil:</strong> Escolha seu <code>@username</code>, nome e adicione uma <strong>foto de perfil real</strong> imediatamente para evitar desativação após o prazo de 30 dias úteis.</li>
+                        <li><span class="step-badge-inline">3</span><strong>Permissões do Aparelho:</strong> Aceite as permissões necessárias quando for usar <strong>Câmera</strong> (fotos/stories/lives), <strong>Microfone</strong> (áudios/chamadas), <strong>Localização</strong> (compartilhar local no chat) e <strong>Notificações</strong> (alertas em tempo real).</li>
+                        <li><span class="step-badge-inline">4</span><strong>Instalar como App (PWA):</strong> Você pode instalar o VORTEX VIP na tela inicial do celular para abrir mais rápido e em tela cheia.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="chats-grupos">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="message-square"></i></div>
+                    <div><h2 class="card-title">2. Conversas, Áudios, Chamadas e Grupos</h2><span class="card-subtitle">Comunicação completa com contatos</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Adicionar contatos:</strong> Use a busca por nome, <code>@username</code> ou e-mail para enviar solicitação de amizade e iniciar conversas.</li>
+                        <li><strong>Recursos da conversa:</strong> Envie textos, áudios, fotos, vídeos, figurinhas e localização; fixe ou silencie conversas importantes; ative <strong>Mensagens Temporárias</strong> (24h, 7d ou 30d) quando desejar limpeza automática.</li>
+                        <li><strong>Chamadas em HD:</strong> Toque nos ícones de telefone ou câmera dentro do chat para ligar por voz ou vídeo.</li>
+                        <li><strong>Grupos:</strong> Crie grupos com vários participantes, promova administradores, controle notificações e mantenha o ambiente seguro denunciando spam caso necessário.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="feed-reels">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="film"></i></div>
+                    <div><h2 class="card-title">3. Feed, Reels, Vídeos, Carrossel e Stories</h2><span class="card-subtitle">Como publicar e descobrir conteúdo</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Criar Publicação:</strong> Toque no botão de nova postagem (<strong>+</strong>), escolha foto, <strong>carrossel de imagens</strong> ou vídeo/Reels.</li>
+                        <li><strong>Campos obrigatórios:</strong> Preencha <strong>Título</strong> e <strong>Legenda</strong> (até 500 caracteres), adicione opcionalmente música, capa do vídeo e até <strong>3 hashtags (<code>#</code>)</strong>.</li>
+                        <li><strong>Visibilidade &amp; Agendamento:</strong> Escolha se o post será <strong>Público</strong> ou <strong>Privado</strong> e, se quiser, ative o <strong>agendamento</strong> para escolher data e hora.</li>
+                        <li><strong>Pesquisar no Feed Reels:</strong> Digite o termo desejado e toque na <strong>lupa de pesquisa</strong> para buscar criadores, vídeos e temas em alta.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="meu-canal">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="tv"></i></div>
+                    <div><h2 class="card-title">4. Meu Canal, Níveis, Notificações e Monetização</h2><span class="card-subtitle">Cresça sua comunidade e entenda Seguidores vs Inscritos</span></div>
+                </div>
+                <div class="card-body">
+                    <div class="doc-callout cyan">
+                        <strong>Diferença entre Seguidor e Inscrito nas Notificações:</strong><br>
+                        • <strong>Seguidores</strong> recebem avisos apenas de <strong>Imagem Nova</strong>, <strong>Vídeo Novo</strong> e <strong>Carrossel</strong> no Feed.<br>
+                        • <strong>Inscritos do Canal</strong> recebem avisos de <strong>Comunidade</strong> (enquete, imagem e texto), <strong>Playlists</strong>, <strong>Podcasts</strong>, <strong>Live iniciada</strong> e <strong>Batalha de PK</strong>!
+                    </div>
+                    <ul>
+                        <li><strong>Abas desbloqueadas por Nível:</strong> <strong>Comunidade</strong> (Nível 10), <strong>Podcasts</strong> (Nível 30), <strong>Playlists</strong> (Nível 50) e <strong>Fixar Shorts</strong> (Nível 70).</li>
+                        <li><strong>Gerenciar Mídias:</strong> Use o gerenciador do canal para editar título/legenda, alternar aba (Vídeo/Short/Podcast), mudar privacidade (Público/Privado) ou anexar música.</li>
+                        <li><strong>Monetização:</strong> Ao cumprir os requisitos do canal, você pode ativar <strong>Seja Membro</strong> e <strong>Super Fã</strong> para gerar receita recorrente com repasse via Pix.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="live-pk">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="radio"></i></div>
+                    <div><h2 class="card-title">5. Transmissões Ao Vivo (Live) e Batalhas de PK</h2><span class="card-subtitle">Interaja ao vivo com seus inscritos</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Abrir uma Live:</strong> Toque em <strong>Fazer Live</strong>, adicione <strong>capa obrigatória</strong>, <strong>título</strong> (máx. 59 caracteres), <strong>descrição</strong> (máx. 120 caracteres), escolha a <strong>categoria</strong> e clique em <strong>Iniciar Live</strong>.</li>
+                        <li><strong>Controles ao vivo:</strong> Ligue/desligue câmera e microfone, troque câmera frontal/traseira, ative modo lento no chat e acompanhe os espectadores em tempo real.</li>
+                        <li><strong>Batalha de PK:</strong> Com outra Live ativa na plataforma, convide ou aceite um duelo PK. Todos os inscritos dos dois criadores recebem alerta especial para apoiar na batalha!</li>
+                        <li><strong>Moedas &amp; Planos Pro:</strong> Adquira moedas para enviar presentes durante lives ou contrate um Plano Pro para impulsionar o alcance da sua transmissão.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="catalogo-empresa">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="shopping-bag"></i></div>
+                    <div><h2 class="card-title">6. Conta Empresa, Catálogo, Chatbot e Anúncios</h2><span class="card-subtitle">Ferramentas para vender e divulgar</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Solicitar Conta Empresa:</strong> Envie os dados comerciais para análise e liberação do perfil empresarial.</li>
+                        <li><strong>Catálogo:</strong> Cadastre produtos <strong>físicos</strong> ou <strong>digitais</strong> com foto, preço, categoria, descrição e links oficiais seguros.</li>
+                        <li><strong>Chatbot Automático:</strong> Configure perguntas e respostas rápidas para atender clientes automaticamente no chat.</li>
+                        <li><strong>Anúncios (24h):</strong> Contas empresa podem publicar posts marcados como <strong>Anúncio</strong> com botão de ação e categorias temporárias de 24 horas.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="bau-pix">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="wallet"></i></div>
+                    <div><h2 class="card-title">7. Baú Diário, Jogos e Saques Pix</h2><span class="card-subtitle">Como resgatar e preencher a chave corretamente</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Baú Diário &amp; Jogos:</strong> Abra seu Baú Diário todos os dias para coletar a recompensa e divirta-se nos jogos integrados do app.</li>
+                        <li><strong>Cadastrar Chave Pix sem erro:</strong> Primeiro selecione o tipo exato — <strong>CPF</strong>, <strong>CNPJ</strong>, <strong>E-mail</strong>, <strong>Telefone</strong> ou <strong>Chave Aleatória</strong>. O campo só aceita o formato escolhido:
+                            <ul>
+                                <li>Se aparecer <strong style="color:#ff6b6b;">vermelho (× As informações estão erradas!)</strong>, revise a digitação.</li>
+                                <li>Quando ficar <strong style="color:#39ff14;">verde (✓ Tudo certo.)</strong>, pode enviar o saque com segurança!</li>
+                            </ul>
+                        </li>
+                        <li>Você receberá notificação assim que o saque for marcado como <strong>Pago</strong> (ou aviso caso seja recusado/estornado).</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="privacidade-backup">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="cloud"></i></div>
+                    <div><h2 class="card-title">8. Privacidade, Copiar de Segurança, Tester Beta e Vortex Neon</h2><span class="card-subtitle">Proteja seus dados e explore novidades</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Privacidade no App:</strong> Em <strong>Configurações</strong>, ative <strong>Modo Fantasma</strong>, <strong>Privacidade Máxima</strong>, <strong>PIN de 4 dígitos</strong> e gerencie suas <strong>Preferências de Cookies (LGPD)</strong>.</li>
+                        <li><strong>Copiar de Segurança:</strong> Acesse <strong>Configurações → Copiar de Segurança</strong> para:
+                            <ul>
+                                <li>Conectar seu <strong>Google Drive</strong> pessoal e salvar tudo automaticamente na pasta <code>backup vortex1</code> com 7 subpastas separadas.</li>
+                                <li>Restaurar sua conta completa de volta para o site/app caso algo aconteça.</li>
+                                <li>Baixar ou restaurar um arquivo <strong><code>backup vortex1.zip</code></strong> diretamente no seu PC.</li>
+                            </ul>
+                        </li>
+                        <li><strong>Tester Beta:</strong> Em <strong>Configurações → Tester Beta</strong>, você pode solicitar entrada para testar novidades antes de todos — e também <strong>sair ou retornar</strong> quando quiser.</li>
+                        <li><strong>Vortex Neon:</strong> Toque no ícone <strong>VORTEX NEON</strong> na navegação para abrir diretamente a plataforma integrada <code>https://dx-vortex.web.app/</code>.</li>
+                        <li><strong>Perdeu acesso ao seu e-mail antigo?</strong> Fale com o suporte oficial (<code>dxhub.oficial@gmail.com</code>) — a administração pode transferir sua conta antiga para o novo e-mail com segurança sem perder seus dados!</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <span>© 2026 VORTEX VIP ⚡ — Todos os direitos reservados. DxHub Tecnologia &amp; Inovação.</span>
+            </div>
+            <div class="footer-links">
+                <a href="/" class="footer-link">Início</a>
+                <a href="terms.html" class="footer-link" >Termos de Uso</a>
+                <a href="manual.html" class="footer-link" style="color:var(--accent-cyan);">Manual</a>
+                <a href="rules.html" class="footer-link" >Regras</a>
+                <a href="privacy.html" class="footer-link">Privacidade</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.405",
-  "build": 405,
+  "version": "1.0.406",
+  "build": 406,
   "releaseDate": "2026-12-15",
-  "notes": "Correcao de Permissions-Policy para geolocalizacao (geolocation=(self)) no Hosting e guarda preventiva no cliente (v1.0.405)"
+  "notes": "Termos de Uso oficiais, Manual de Uso completo e Regras da Plataforma com guia do sistema de seguranca VORTEX Shield IA (v1.0.406)"
 }

@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Regras da Plataforma & Sistema de Segurança | VORTEX VIP ⚡</title>
+    <meta name="description" content="Regras de conduta do VORTEX VIP, funcionamento completo do sistema de segurança VORTEX Shield IA, restrições, bloqueios e como evitar banimento.">
+    <meta name="author" content="DxHub Tecnologia">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://menssagem-dx.web.app/rules.html">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://menssagem-dx.web.app/rules.html">
+    <meta property="og:title" content="Regras da Plataforma & Sistema de Segurança | VORTEX VIP ⚡">
+    <meta property="og:description" content="Regras de conduta do VORTEX VIP, funcionamento completo do sistema de segurança VORTEX Shield IA, restrições, bloqueios e como evitar banimento.">
+    <meta property="og:image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
+    <meta name="theme-color" content="#0d0f17">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.406">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.406">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.406">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        :root {
+            --bg-base: #0a0c14;
+            --bg-card: rgba(18, 22, 36, 0.85);
+            --bg-card-border: rgba(57, 255, 20, 0.22);
+            --bg-card-hover: rgba(26, 32, 52, 0.95);
+            --accent: #39ff14;
+            --accent-glow: rgba(57, 255, 20, 0.35);
+            --accent-cyan: #00f5ff;
+            --accent-yellow: #fff01f;
+            --accent-red: #ff3b30;
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --text-muted: #64748b;
+            --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--bg-base);
+            color: var(--text-main);
+            line-height: 1.65;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(57, 255, 20, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 75%, rgba(0, 245, 255, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(10, 12, 20, 0.98) 0%, #0a0c14 100%);
+            background-attachment: fixed;
+        }
+
+        /* Top Navigation Header */
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            background: rgba(10, 12, 20, 0.82);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 14px 24px;
+        }
+
+        .header-container {
+            max-width: 1080px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .brand-logo-img {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            box-shadow: 0 0 12px rgba(57, 255, 20, 0.35);
+        }
+
+        .brand-text-col {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-name {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-name span {
+            color: var(--accent);
+            text-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        .brand-sub {
+            font-size: 0.72rem;
+            color: var(--text-dim);
+            font-weight: 500;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .header-btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-main);
+        }
+
+        .header-btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .header-btn-primary {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+
+        .header-btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 0 20px rgba(57, 255, 20, 0.6);
+        }
+
+        /* Main Content Layout */
+        .page-main {
+            flex: 1;
+            max-width: 1080px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 40px 24px 60px;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 36px;
+        }
+
+        /* Sidebar / Table of Contents */
+        .privacy-sidebar {
+            position: sticky;
+            top: 90px;
+            align-self: start;
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .sidebar-title {
+            font-size: 0.82rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .toc-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .toc-link {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .toc-link:hover {
+            color: var(--accent);
+            background: rgba(57, 255, 20, 0.08);
+        }
+
+        .sidebar-compliance-badge {
+            margin-top: 10px;
+            padding: 12px;
+            background: rgba(57, 255, 20, 0.06);
+            border: 1px solid rgba(57, 255, 20, 0.2);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.74rem;
+            color: var(--text-dim);
+        }
+
+        .sidebar-compliance-badge strong {
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Content Area */
+        .privacy-content {
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        /* Hero Banner */
+        .hero-banner {
+            background: linear-gradient(135deg, rgba(20, 26, 46, 0.95), rgba(10, 28, 20, 0.95));
+            border: 1px solid var(--bg-card-border);
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(57, 255, 20, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-banner::after {
+            content: '';
+            position: absolute;
+            top: -50px;
+            right: -50px;
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle, rgba(57, 255, 20, 0.25) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .hero-pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(57, 255, 20, 0.15);
+            border: 1px solid rgba(57, 255, 20, 0.4);
+            color: var(--accent);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 14px;
+        }
+
+        .hero-title {
+            font-size: 2rem;
+            font-weight: 800;
+            line-height: 1.25;
+            margin-bottom: 12px;
+            color: #ffffff;
+        }
+
+        .hero-title span {
+            color: var(--accent);
+            text-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        .hero-desc {
+            font-size: 0.96rem;
+            color: var(--text-dim);
+            max-width: 680px;
+            margin-bottom: 18px;
+        }
+
+        .hero-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 14px;
+        }
+
+        .hero-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hero-meta-item strong {
+            color: var(--text-main);
+        }
+
+        /* Privacy Cards & Sections */
+        .policy-card {
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 28px;
+            backdrop-filter: blur(12px);
+            transition: border-color 0.2s ease;
+        }
+
+        .policy-card:hover {
+            border-color: rgba(57, 255, 20, 0.3);
+        }
+
+        .card-header-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 14px;
+        }
+
+        .card-icon-wrap {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(57, 255, 20, 0.12);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 0 10px rgba(57, 255, 20, 0.15);
+        }
+
+        .card-icon-wrap.cyan {
+            background: rgba(0, 245, 255, 0.12);
+            border-color: rgba(0, 245, 255, 0.3);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 245, 255, 0.15);
+        }
+
+        .card-icon-wrap.yellow {
+            background: rgba(255, 240, 31, 0.12);
+            border-color: rgba(255, 240, 31, 0.3);
+            color: var(--accent-yellow);
+            box-shadow: 0 0 10px rgba(255, 240, 31, 0.15);
+        }
+
+        .card-icon-wrap.red {
+            background: rgba(255, 59, 48, 0.12);
+            border-color: rgba(255, 59, 48, 0.3);
+            color: var(--accent-red);
+            box-shadow: 0 0 10px rgba(255, 59, 48, 0.15);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: 0.2px;
+        }
+
+        .card-body p {
+            margin-bottom: 14px;
+            font-size: 0.92rem;
+            color: var(--text-dim);
+            line-height: 1.65;
+        }
+
+        .card-body p:last-child {
+            margin-bottom: 0;
+        }
+
+        .card-body ul, .card-body ol {
+            margin: 12px 0 18px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.91rem;
+            color: var(--text-dim);
+        }
+
+        .card-body li strong {
+            color: var(--text-main);
+        }
+
+        /* Highlight Grid */
+        .highlight-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin: 18px 0;
+        }
+
+        .highlight-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .highlight-item-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .highlight-item-header i {
+            color: var(--accent);
+            width: 18px;
+            height: 18px;
+        }
+
+        .highlight-item-desc {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            line-height: 1.45;
+        }
+
+        /* Callout Box */
+        .callout-box {
+            background: rgba(57, 255, 20, 0.06);
+            border-left: 4px solid var(--accent);
+            border-radius: 0 12px 12px 0;
+            padding: 14px 18px;
+            margin: 16px 0;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        .callout-box.danger {
+            background: rgba(255, 59, 48, 0.08);
+            border-left-color: var(--accent-red);
+        }
+
+        .callout-box i {
+            color: var(--accent);
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .callout-box.danger i {
+            color: var(--accent-red);
+        }
+
+        .callout-text {
+            font-size: 0.86rem;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        .callout-text strong {
+            color: var(--text-main);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* Table styles */
+        .policy-table-wrap {
+            overflow-x: auto;
+            margin: 18px 0;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .policy-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            text-align: left;
+        }
+
+        .policy-table th {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--accent);
+            font-weight: 700;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            white-space: nowrap;
+        }
+
+        .policy-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-dim);
+            vertical-align: top;
+        }
+
+        .policy-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .policy-table td strong {
+            color: var(--text-main);
+        }
+
+        /* Contact DPO Card */
+        .dpo-card {
+            background: linear-gradient(135deg, rgba(26, 32, 54, 0.9), rgba(15, 20, 35, 0.9));
+            border: 1px solid rgba(0, 245, 255, 0.3);
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .dpo-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .dpo-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dpo-email {
+            font-family: var(--font-mono);
+            color: var(--accent-cyan);
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .dpo-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent-cyan);
+            color: #000;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 12px rgba(0, 245, 255, 0.3);
+        }
+
+        .dpo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 18px rgba(0, 245, 255, 0.5);
+        }
+
+        /* Footer */
+        .site-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(10, 12, 20, 0.95);
+            padding: 30px 24px;
+            margin-top: auto;
+        }
+
+        .footer-container {
+            max-width: 1080px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .footer-links {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .footer-link {
+            color: var(--text-dim);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .footer-link:hover {
+            color: var(--accent);
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                background: #fff;
+                color: #000;
+            }
+            .site-header, .privacy-sidebar, .site-footer, .header-actions {
+                display: none !important;
+            }
+            .page-main {
+                display: block;
+                max-width: 100%;
+                padding: 0;
+            }
+            .policy-card, .hero-banner {
+                border: 1px solid #ccc;
+                box-shadow: none;
+                background: #fff;
+                color: #000;
+                break-inside: avoid;
+            }
+            .card-title, .hero-title {
+                color: #000;
+            }
+            .card-body p, .card-body li {
+                color: #333;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 860px) {
+            .page-main {
+                grid-template-columns: 1fr;
+                padding: 24px 16px 40px;
+                gap: 24px;
+            }
+
+            .privacy-sidebar {
+                position: relative;
+                top: 0;
+                display: none; /* Hide sticky sidebar on mobile */
+            }
+
+            .hero-title {
+                font-size: 1.5rem;
+            }
+
+            .hero-banner {
+                padding: 22px 18px;
+            }
+
+            .policy-card {
+                padding: 20px 16px;
+            }
+        }
+    
+        .extra-doc-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .extra-doc-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-decoration: none;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .extra-doc-pill:hover, .extra-doc-pill.active {
+            border-color: var(--accent);
+            background: rgba(57, 255, 20, 0.14);
+            color: var(--accent);
+        }
+        .extra-doc-pill.cyan.active, .extra-doc-pill.cyan:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 245, 255, 0.14);
+            color: var(--accent-cyan);
+        }
+        .extra-doc-pill.yellow.active, .extra-doc-pill.yellow:hover {
+            border-color: var(--accent-yellow);
+            background: rgba(255, 240, 31, 0.14);
+            color: var(--accent-yellow);
+        }
+        .doc-callout {
+            padding: 14px 16px;
+            border-radius: 12px;
+            margin: 12px 0;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            background: rgba(57, 255, 20, 0.08);
+        }
+        .doc-callout.warn {
+            border-color: rgba(255, 240, 31, 0.42);
+            background: rgba(255, 240, 31, 0.08);
+            color: #fef9c3;
+        }
+        .doc-callout.danger {
+            border-color: rgba(255, 59, 48, 0.45);
+            background: rgba(255, 59, 48, 0.1);
+            color: #fecaca;
+        }
+        .doc-callout.cyan {
+            border-color: rgba(0, 245, 255, 0.4);
+            background: rgba(0, 245, 255, 0.08);
+            color: #cffafe;
+        }
+        .doc-table-wrap {
+            overflow-x: auto;
+            margin: 12px 0;
+        }
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+        }
+        .doc-table th, .doc-table td {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 9px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+        .doc-table th {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--accent-cyan);
+            font-weight: 700;
+        }
+        .step-badge-inline {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 24px;
+            padding: 0 7px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            background: rgba(57, 255, 20, 0.18);
+            border: 1px solid rgba(57, 255, 20, 0.48);
+            color: var(--accent);
+            margin-right: 6px;
+        }
+        .golden-rules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .golden-rule-item {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(57, 255, 20, 0.22);
+            font-size: 0.86rem;
+            line-height: 1.48;
+        }
+        .golden-rule-item strong {
+            color: var(--accent);
+            display: block;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-container">
+            <a href="/" class="brand-link" title="Voltar ao VORTEX VIP">
+                <img src="icons/vortex-vip-192.png?v=1.0.406" alt="VORTEX VIP" class="brand-logo-img">
+                <div class="brand-text-col">
+                    <span class="brand-name">VORTEX <span>VIP</span> ⚡</span>
+                    <span class="brand-sub">Rede Segura &amp; Quântica</span>
+                </div>
+            </a>
+            <div class="header-actions">
+                <button type="button" class="header-btn header-btn-secondary" onclick="window.print()" title="Imprimir ou Salvar em PDF">
+                    <i data-lucide="printer"></i> <span>Imprimir</span>
+                </button>
+                <a href="/" class="header-btn header-btn-primary" title="Abrir o App">
+                    <i data-lucide="arrow-left"></i> <span>Voltar ao App</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-main">
+        <aside class="privacy-sidebar">
+            <div class="sidebar-title">
+                <i data-lucide="list"></i> Sumário Oficial
+            </div>
+            <ul class="toc-list">
+                <li><a href="#conduta" class="toc-link"><i data-lucide="users"></i> 1. Regras de Convivência</a></li>
+                <li><a href="#proibido" class="toc-link"><i data-lucide="ban"></i> 2. Conteúdos Proibidos</a></li>
+                <li><a href="#shield-ia" class="toc-link"><i data-lucide="sparkles"></i> 3. Sistema VORTEX Shield IA</a></li>
+                <li><a href="#penalidades" class="toc-link"><i data-lucide="gavel"></i> 4. Restrições e Banimento</a></li>
+                <li><a href="#como-evitar" class="toc-link"><i data-lucide="shield-check"></i> 5. Como Evitar Banimento (10 Dicas)</a></li>
+                <li><a href="#denuncias" class="toc-link"><i data-lucide="flag"></i> 6. Denúncias e Contestação</a></li>
+            </ul>
+            <div class="sidebar-compliance-badge">
+                <strong><i data-lucide="shield-check"></i> Proteção Ativa 24h</strong>
+                <span>VORTEX Shield IA + Moderação ADM para manter a rede segura contra golpes, spam e clones.</span>
+            </div>
+        </aside>
+
+        <div class="privacy-content">
+            <section class="hero-banner">
+                <div class="hero-pill-badge">
+                    <i data-lucide="sparkles"></i> Regras & VORTEX Shield IA ✨
+                </div>
+                <h1 class="hero-title">Regras da Plataforma &amp; <span>Segurança</span> 🛡️</h1>
+                <p class="hero-desc">Conheça as regras de convivência do VORTEX VIP, entenda exatamente como o nosso sistema de segurança VORTEX Shield IA ✨ protege a comunidade e siga o guia prático para evitar restrições ou banimento da sua conta.</p>
+                <div class="hero-meta-row">
+                    <div class="hero-meta-item">
+                        <i data-lucide="calendar"></i> Última Atualização: <strong>Dezembro de 2026</strong>
+                    </div>
+                    <div class="hero-meta-item">
+                        <i data-lucide="tag"></i> Versão Oficial: <strong>v1.0.406 ⚡</strong>
+                    </div>
+                    <div class="hero-meta-item">
+                        <i data-lucide="globe"></i> Jurisdição: <strong>República Federativa do Brasil</strong>
+                    </div>
+                </div>
+                <div class="extra-doc-links">
+                    <a href="terms.html" class="extra-doc-pill "><i data-lucide="file-text"></i> Termos de Uso</a>
+                    <a href="manual.html" class="extra-doc-pill cyan "><i data-lucide="book-open"></i> Manual de Uso</a>
+                    <a href="rules.html" class="extra-doc-pill yellow active"><i data-lucide="shield-alert"></i> Regras &amp; Segurança</a>
+                    <a href="privacy.html" class="extra-doc-pill"><i data-lucide="lock"></i> Privacidade &amp; LGPD</a>
+                </div>
+            </section>
+
+            
+            <section class="policy-card" id="conduta">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="users"></i></div>
+                    <div><h2 class="card-title">1. Regras Gerais de Convivência</h2><span class="card-subtitle">Respeito e comunidade saudável</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Respeito Mútuo:</strong> Trate todos os usuários, criadores, moderadores e clientes com cordialidade em chats, grupos, comentários, Comunidade e Lives/PK.</li>
+                        <li><strong>Identidade Verdadeira:</strong> Use uma foto de perfil adequada e não tente se passar por administradores, marcas, empresas ou outras pessoas.</li>
+                        <li><strong>Comércio Honesto:</strong> Em Contas Empresa, descreva produtos, preços, prazos e links de forma clara e verdadeira.</li>
+                        <li><strong>Uso Legítimo:</strong> Utilize curtidas, comentários, mensagens, jogos e o Baú Diário de forma humana e natural — sem automações ou abuso.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="proibido">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="ban"></i></div>
+                    <div><h2 class="card-title">2. Condutas e Conteúdos Estritamente Proibidos</h2><span class="card-subtitle">Tolerância zero na plataforma</span></div>
+                </div>
+                <div class="card-body">
+                    <div class="doc-callout danger">
+                        Qualquer violação grave abaixo pode resultar em <strong>restrição imediata ou banimento definitivo</strong> da conta no VORTEX VIP:
+                    </div>
+                    <ul>
+                        <li><strong>Golpes, Fraudes e Phishing:</strong> Pedidos fraudulentos de Pix/dinheiro, promessas falsas de lucro fácil, links clonados, encurtadores suspeitos ou <em>IP loggers</em>.</li>
+                        <li><strong>Spam e Envio em Massa:</strong> Disparo repetitivo de mensagens idênticas, links em grupos, pedidos de amizade em rajada ou flood de mídias/chamadas.</li>
+                        <li><strong>Assédio, Discurso de Ódio e Ameaças:</strong> Xingamentos graves, perseguição, exposição de dados pessoais (doxxing), racismo, xenofobia ou incitação à violência.</li>
+                        <li><strong>Conteúdo Ilegal ou Impróprio:</strong> Pornografia explícita, exploração de menores, violência extrema, venda de itens ilícitos ou pirataria.</li>
+                        <li><strong>Anúncios e Produtos Falsos:</strong> Ofertas enganosas ou links maliciosos no Catálogo ou em anúncios de Contas Empresa.</li>
+                        <li><strong>Manipulação e Clones:</strong> Uso de auto-clickers, bots, scripts, contas falsas em massa, WebViews clandestinas ou tentativa de clonar o app.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="policy-card" id="shield-ia">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="sparkles"></i></div>
+                    <div><h2 class="card-title">3. Como Funciona o Sistema de Segurança (VORTEX Shield IA ✨)</h2><span class="card-subtitle">Defesas automáticas e moderação administrativa</span></div>
+                </div>
+                <div class="card-body">
+                    <p>O VORTEX VIP possui múltiplas camadas de segurança ativas em tempo real para proteger todos os membros:</p>
+                    <div class="doc-table-wrap">
+                        <table class="doc-table">
+                            <thead>
+                                <tr>
+                                    <th>Camada de Segurança</th>
+                                    <th>O que monitora</th>
+                                    <th>Ação automática</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Escudo Anti-Golpe &amp; Links de Risco</strong></td>
+                                    <td>Links maliciosos, phishing, golpes financeiros e textos suspeitos em chats, posts, anúncios e catálogo.</td>
+                                    <td>Bloqueio imediato do envio/publicação, alerta no Painel ADM e possibilidade de preencher <em>Formulário de Justificativa</em> em caso de link legítimo.</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Monitor Anti-Rajadas (Anti-Burst)</strong></td>
+                                    <td>Contas recém-criadas ou perfis enviando dezenas de mensagens, pedidos de amizade, chamadas, posts ou trocas de perfil em poucos segundos.</td>
+                                    <td>Interrupção temporária da ação para impedir ataques de spam ou bots.</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Anti-Spam de Grupos &amp; Mídias</strong></td>
+                                    <td>Mensagens idênticas repetidas e envio frenético de fotos/vídeos/áudios em sequência rápida.</td>
+                                    <td>Bloqueio temporário de envio com aviso imediato no chat/grupo.</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Proteção de Curtidas (24h)</strong></td>
+                                    <td>Cliques frenéticos, auto-clicker ou spam repetitivo de curtir/descurtir no mesmo post ou em vários posts em segundos.</td>
+                                    <td>Bloqueio automático de curtidas por <strong>24 horas</strong>.</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Moderação de Foto de Perfil IA</strong></td>
+                                    <td>Verificação de presença e adequação da foto de perfil para evitar contas fakes.</td>
+                                    <td>Prazo de <strong>30 dias úteis</strong> para enviar foto válida; se expirar, desativação com <strong>1 semana</strong> de prazo para reativar com foto real.</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Escudo Anti-Clone &amp; Ambiente Oficial</strong></td>
+                                    <td>Iframes terceiros, geradores de APK clandestinos, WebViews não autorizadas e navegadores falsos.</td>
+                                    <td>Bloqueio do acesso fora do ambiente oficial VORTEX VIP.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="policy-card" id="penalidades">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="gavel"></i></div>
+                    <div><h2 class="card-title">4. Escala de Penalidades: Restrição vs Banimento</h2><span class="card-subtitle">Entenda o que acontece em caso de infração</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>1. Bloqueio de Curtidas (24 horas):</strong> Aplicado automaticamente quando há cliques frenéticos ou suspeita de auto-clicker. Outras funções seguem normais após o aviso.</li>
+                        <li><strong>2. Restrição Temporária (3 horas):</strong> Durante as 3 horas, a conta fica impedida de <strong>enviar mensagens, curtir, comentar ou iniciar lives</strong>. Ainda é possível visualizar o app e aguardar o término automático do prazo.</li>
+                        <li><strong>3. Bloqueio de Conta Empresa:</strong> Caso uma conta comercial pratique spam, publique links perigosos ou anúncios falsos, o acesso empresarial é bloqueado.</li>
+                        <li><strong>4. Banimento Definitivo:</strong> Aplicado pelo Administrador em casos graves ou reincidentes (golpes financeiros, assédio extremo, conteúdo ilegal, fraude no Baú/Pix ou evasão de bloqueio). A conta é suspensa integralmente.</li>
+                    </ul>
+                    <div class="doc-callout warn">
+                        <strong>Atenção:</strong> Contas apagadas por expiração do prazo de foto de perfil <em>não são banimento permanente</em>: dentro da janela de reativação, basta entrar novamente e adicionar uma foto válida.
+                    </div>
+                </div>
+            </section>
+
+            <section class="policy-card" id="como-evitar">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="shield-check"></i></div>
+                    <div><h2 class="card-title">5. 10 Regras de Ouro: Como Evitar Banimento e Restrição</h2><span class="card-subtitle">Checklist prático para manter sua conta sempre segura</span></div>
+                </div>
+                <div class="card-body">
+                    <div class="golden-rules-grid">
+                        <div class="golden-rule-item"><strong>1. Adicione uma foto de perfil real</strong>Não deixe a conta sem foto para não correr risco de desativação após 30 dias úteis.</div>
+                        <div class="golden-rule-item"><strong>2. Nunca clique freneticamente em curtir</strong>Curta com moderação natural para evitar o bloqueio automático de 24 horas nas curtidas.</div>
+                        <div class="golden-rule-item"><strong>3. Não faça spam nem repita textos</strong>Evite colar a mesma mensagem, link ou mídia várias vezes seguidas em chats ou grupos.</div>
+                        <div class="golden-rule-item"><strong>4. Vá devagar com contas novas</strong>Nos primeiros dias, não dispare muitos pedidos de amizade, DMs ou chamadas ao mesmo tempo.</div>
+                        <div class="golden-rule-item"><strong>5. Use apenas links confiáveis</strong>Nunca compartilhe encurtadores desconhecidos, sites de golpe ou arquivos suspeitos.</div>
+                        <div class="golden-rule-item"><strong>6. Respeite limite de 3 hashtags (#)</strong>Escreva título e legenda verdadeiros, sem poluir o post ou enganar usuários.</div>
+                        <div class="golden-rule-item"><strong>7. Trate todos com respeito</strong>Em grupos, comentários, Comunidade e batalhas de PK, mantenha a conversa saudável.</div>
+                        <div class="golden-rule-item"><strong>8. Não use bots nem apps clones</strong>Acesse somente pelo site oficial ou VortexApp oficial, sem scripts ou auto-clickers.</div>
+                        <div class="golden-rule-item"><strong>9. Informe chave Pix correta</strong>Selecione o tipo exato (CPF, CNPJ, E-mail, Telefone ou Aleatória) até aparecer o selo verde <code>✓</code>.</div>
+                        <div class="golden-rule-item"><strong>10. Faça seu Copiar de Segurança</strong>Conecte seu Google Drive (<code>backup vortex1</code>) ou baixe seu <code>.ZIP</code> para nunca perder seus dados.</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="policy-card" id="denuncias">
+                <div class="card-header-row">
+                    <div class="card-icon-wrap"><i data-lucide="flag"></i></div>
+                    <div><h2 class="card-title">6. Denúncias, Justificativa de Links e Suporte Oficial</h2><span class="card-subtitle">Como contestar ou pedir ajuda</span></div>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Denunciar abuso:</strong> Use o botão de denúncia disponível em perfis, conversas, posts, stories e grupos para acionar nossa equipe de moderação.</li>
+                        <li><strong>Justificar um link legítimo:</strong> Se um link seu for sinalizado com risco, você pode preencher o <strong>Formulário de Justificativa</strong> diretamente pela notificação recebida no sininho.</li>
+                        <li><strong>Contestação de restrição, banimento ou troca de e-mail:</strong> Entre em contato com o suporte oficial em <code>dxhub.oficial@gmail.com</code> informando seu <code>@username</code>, e-mail da conta e o motivo do contato.</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <span>© 2026 VORTEX VIP ⚡ — Todos os direitos reservados. DxHub Tecnologia &amp; Inovação.</span>
+            </div>
+            <div class="footer-links">
+                <a href="/" class="footer-link">Início</a>
+                <a href="terms.html" class="footer-link" >Termos de Uso</a>
+                <a href="manual.html" class="footer-link" >Manual</a>
+                <a href="rules.html" class="footer-link" style="color:var(--accent-yellow);">Regras</a>
+                <a href="privacy.html" class="footer-link">Privacidade</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        });
+    </script>
+</body>
+</html>
