@@ -2055,6 +2055,112 @@ app.post('/api/delete-user-account', async (req, res) => {
     }
 });
 
+// 7. Troca Segura de E-mail & Transferência de Acesso da Conta pelo Painel ADM (sem criar conta nova e apagando o e-mail antigo)
+app.post('/api/admin-transfer-account-email', async (req, res) => {
+    try {
+        const {
+            sourceUid,
+            oldEmail = '',
+            newEmail = '',
+            requesterUid = '',
+            requesterEmail = '',
+            deleteOldAuthEmail = true,
+            reason = ''
+        } = req.body || {};
+
+        const adminEmails = [
+            'dxhub.oficial@gmail.com',
+            'vortex.dx.oficial@gmail.com',
+            'dxhubdigitalsuporte@gmail.com'
+        ];
+
+        const reqEmail = String(requesterEmail || '').toLowerCase().trim();
+        if (!adminEmails.includes(reqEmail)) {
+            return res.status(403).json({
+                error: 'Acesso negado. Apenas administradores autorizados podem transferir e-mail de conta.'
+            });
+        }
+
+        const cleanSourceUid = String(sourceUid || '').trim();
+        const cleanOldEmail = String(oldEmail || '').toLowerCase().trim();
+        const cleanNewEmail = String(newEmail || '').toLowerCase().trim();
+
+        if (!cleanSourceUid || !cleanNewEmail) {
+            return res.status(400).json({ error: 'UID da conta antiga e novo e-mail são obrigatórios.' });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+        if (!emailRegex.test(cleanNewEmail) || (cleanOldEmail && !emailRegex.test(cleanOldEmail))) {
+            return res.status(400).json({ error: 'Formato de e-mail inválido para transferência.' });
+        }
+
+        if (cleanOldEmail && cleanOldEmail === cleanNewEmail) {
+            return res.status(400).json({ error: 'O novo e-mail precisa ser diferente do e-mail antigo.' });
+        }
+
+        if (cleanOldEmail && adminEmails.includes(cleanOldEmail)) {
+            return res.status(403).json({ error: 'Contas administrativas oficiais não podem ser transferidas por esta ferramenta.' });
+        }
+
+        let authTokensRevoked = false;
+        let authOldEmailDeleted = false;
+
+        if (adminAuth) {
+            let oldAuthUser = null;
+            if (cleanOldEmail && typeof adminAuth.getUserByEmail === 'function') {
+                try {
+                    oldAuthUser = await adminAuth.getUserByEmail(cleanOldEmail);
+                } catch (_) {}
+            }
+            if (!oldAuthUser && typeof adminAuth.getUser === 'function') {
+                try {
+                    const candidate = await adminAuth.getUser(cleanSourceUid);
+                    const candidateEmail = String(candidate?.email || '').toLowerCase().trim();
+                    if (!cleanOldEmail || candidateEmail === cleanOldEmail) {
+                        oldAuthUser = candidate;
+                    }
+                } catch (_) {}
+            }
+
+            if (oldAuthUser && oldAuthUser.uid) {
+                try {
+                    if (typeof adminAuth.revokeRefreshTokens === 'function') {
+                        await adminAuth.revokeRefreshTokens(oldAuthUser.uid);
+                        authTokensRevoked = true;
+                    }
+                } catch (revErr) {
+                    console.warn('[ADMIN-TRANSFER] Aviso ao revogar tokens do Auth antigo:', revErr.message);
+                }
+
+                const resolvedOldEmail = String(oldAuthUser.email || '').toLowerCase().trim();
+                if (deleteOldAuthEmail !== false && resolvedOldEmail && resolvedOldEmail === cleanOldEmail && resolvedOldEmail !== cleanNewEmail) {
+                    try {
+                        await adminAuth.deleteUser(oldAuthUser.uid);
+                        authOldEmailDeleted = true;
+                    } catch (delErr) {
+                        console.warn('[ADMIN-TRANSFER] Aviso ao remover e-mail antigo do Firebase Auth:', delErr.message);
+                    }
+                }
+            }
+        }
+
+        res.json({
+            success: true,
+            sourceUid: cleanSourceUid,
+            oldEmail: cleanOldEmail,
+            newEmail: cleanNewEmail,
+            authTokensRevoked,
+            authOldEmailDeleted,
+            reason: String(reason || '').slice(0, 240),
+            requesterUid: String(requesterUid || ''),
+            message: `Acesso da conta ${cleanSourceUid} transferido para ${cleanNewEmail} com segurança.`
+        });
+    } catch (err) {
+        console.error('Erro na rota /api/admin-transfer-account-email:', err);
+        res.status(500).json({ error: 'Erro interno ao processar transferência segura de e-mail.' });
+    }
+});
+
 // Fallback SPA
 app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));

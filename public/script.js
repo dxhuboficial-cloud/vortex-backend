@@ -3018,9 +3018,136 @@ export async function ensureUsernameReservation(profile) {
 }
 
 /* ==========================================================================
-   AUTENTICAÇÃO COM GOOGLE & PRESENÇA
+   AUTENTICAÇÃO COM GOOGLE & PRESENÇA + RESOLUÇÃO DE CONTA TRANSFERIDA (v1.0.404)
    ========================================================================== */
-onAuthStateChanged(auth, async (user) => {
+export function normalizeAccountTransferEmail(email) {
+    return String(email || '').replace(/\//g, '').toLowerCase().trim();
+}
+
+export function isValidTransferEmail(email) {
+    const clean = normalizeAccountTransferEmail(email);
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean);
+}
+
+export function isCurrentAuthSessionRevokedByEmailTransfer(authUser, profileData) {
+    if (!authUser || !profileData) return false;
+    const authorized = normalizeAccountTransferEmail(profileData.authorizedAuthEmail || '');
+    const currentEmail = normalizeAccountTransferEmail(authUser.email || authUser.providerData?.[0]?.email || '');
+    if (!authorized || !isValidTransferEmail(authorized) || !currentEmail) return false;
+    return currentEmail !== authorized;
+}
+
+function buildTransferredEffectiveUser(rawAuthUser, targetUid, resolvedEmail) {
+    return {
+        ...rawAuthUser,
+        uid: targetUid,
+        authUid: rawAuthUser.uid,
+        email: rawAuthUser.email || resolvedEmail,
+        displayName: rawAuthUser.displayName || '',
+        photoURL: rawAuthUser.photoURL || '',
+        emailVerified: Boolean(rawAuthUser.emailVerified),
+        providerData: Array.isArray(rawAuthUser.providerData) ? rawAuthUser.providerData : [],
+        isTransferredAccount: true,
+        getIdToken: (...args) => (typeof rawAuthUser.getIdToken === 'function' ? rawAuthUser.getIdToken(...args) : Promise.resolve(''))
+    };
+}
+
+export async function resolveEffectiveAuthUserOnLogin(rawAuthUser) {
+    if (!rawAuthUser) return { blocked: false, effectiveUser: null };
+    const rawEmail = normalizeAccountTransferEmail(rawAuthUser.email || rawAuthUser.providerData?.[0]?.email || '');
+
+    // 1. Verificar vínculo ativo do novo e-mail -> UID da conta antiga
+    if (rawEmail && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const bindSnap = await getDoc(doc(db, 'account_email_bindings', rawEmail));
+            const bindExists = bindSnap && (typeof bindSnap.exists === 'function' ? bindSnap.exists() : !!bindSnap.exists);
+            if (bindExists && typeof bindSnap.data === 'function') {
+                const bindData = bindSnap.data() || {};
+                const targetUid = String(bindData.targetUid || '').trim();
+                if (bindData.status === 'active' && targetUid) {
+                    if (typeof setDoc === 'function' && rawAuthUser.uid) {
+                        setDoc(doc(db, 'account_email_bindings', rawEmail), {
+                            claimedByAuthUid: rawAuthUser.uid,
+                            claimedAt: Date.now()
+                        }, { merge: true }).catch(() => {});
+                        setDoc(doc(db, 'account_uid_aliases', rawAuthUser.uid), {
+                            targetUid,
+                            email: rawEmail,
+                            active: true,
+                            updatedAt: Date.now()
+                        }, { merge: true }).catch(() => {});
+                    }
+                    return {
+                        blocked: false,
+                        effectiveUser: buildTransferredEffectiveUser(rawAuthUser, targetUid, rawEmail),
+                        transferredFromUid: rawAuthUser.uid,
+                        targetUid
+                    };
+                }
+            }
+        } catch (_) {}
+    }
+
+    // 2. Fallback por alias de UID já reclamado anteriormente
+    if (rawAuthUser.uid && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const aliasSnap = await getDoc(doc(db, 'account_uid_aliases', rawAuthUser.uid));
+            const aliasExists = aliasSnap && (typeof aliasSnap.exists === 'function' ? aliasSnap.exists() : !!aliasSnap.exists);
+            if (aliasExists && typeof aliasSnap.data === 'function') {
+                const aliasData = aliasSnap.data() || {};
+                const targetUid = String(aliasData.targetUid || '').trim();
+                const aliasEmail = normalizeAccountTransferEmail(aliasData.email || '');
+                if (aliasData.active === true && targetUid && (!aliasEmail || !rawEmail || aliasEmail === rawEmail)) {
+                    return {
+                        blocked: false,
+                        effectiveUser: buildTransferredEffectiveUser(rawAuthUser, targetUid, rawEmail || aliasEmail),
+                        transferredFromUid: rawAuthUser.uid,
+                        targetUid
+                    };
+                }
+            }
+        } catch (_) {}
+    }
+
+    // 3. Bloquear imediatamente login pelo e-mail antigo revogado
+    if (rawEmail && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const revokedSnap = await getDoc(doc(db, 'revoked_account_emails', rawEmail));
+            const revokedExists = revokedSnap && (typeof revokedSnap.exists === 'function' ? revokedSnap.exists() : !!revokedSnap.exists);
+            if (revokedExists && typeof revokedSnap.data === 'function') {
+                const revokedData = revokedSnap.data() || {};
+                if (revokedData.revoked === true && (!revokedData.previousUid || revokedData.previousUid === rawAuthUser.uid)) {
+                    return {
+                        blocked: true,
+                        reason: 'old_email_revoked',
+                        migratedToEmail: revokedData.migratedToEmail || ''
+                    };
+                }
+            }
+        } catch (_) {}
+
+        if (rawAuthUser.uid) {
+            try {
+                const directUserSnap = await getDoc(doc(db, 'users', rawAuthUser.uid));
+                const directExists = directUserSnap && (typeof directUserSnap.exists === 'function' ? directUserSnap.exists() : !!directUserSnap.exists);
+                if (directExists && typeof directUserSnap.data === 'function') {
+                    const directData = directUserSnap.data() || {};
+                    if (isCurrentAuthSessionRevokedByEmailTransfer(rawAuthUser, directData)) {
+                        return {
+                            blocked: true,
+                            reason: 'old_email_revoked',
+                            migratedToEmail: directData.authorizedAuthEmail || ''
+                        };
+                    }
+                }
+            } catch (_) {}
+        }
+    }
+
+    return { blocked: false, effectiveUser: rawAuthUser };
+}
+
+onAuthStateChanged(auth, async (rawUser) => {
     maintenanceAuthSettled = true;
     if (typeof markVortexLoadingAuthSettled === 'function') {
         markVortexLoadingAuthSettled();
@@ -3032,7 +3159,22 @@ onAuthStateChanged(auth, async (user) => {
     const authScreen = document.getElementById('auth-screen');
     const lockScreen = document.getElementById('lock-screen');
 
-    if (user) {
+    if (rawUser) {
+        const resolvedAuth = await resolveEffectiveAuthUserOnLogin(rawUser);
+        if (resolvedAuth?.blocked) {
+            try { await signOut(auth); } catch (_) {}
+            currentUser = null;
+            currentProfile = null;
+            if (authScreen) authScreen.classList.remove('unlocked');
+            updateAdminUIVisibility();
+            showToast(
+                'Acesso Transferido 🔐',
+                'Este e-mail antigo foi removido desta conta. Faça login usando o novo e-mail autorizado.',
+                'red'
+            );
+            return;
+        }
+        const user = resolvedAuth?.effectiveUser || rawUser;
         currentUser = user;
         updateAdminUIVisibility();
         if (typeof applyMaintenanceMode === 'function') applyMaintenanceMode();
@@ -3134,6 +3276,19 @@ onAuthStateChanged(auth, async (user) => {
         userDocUnsubscribe = onSnapshot(userDocRef, (docSnap) => {
             if (docSnap.exists()) {
                 const nextData = docSnap.data();
+                if (isCurrentAuthSessionRevokedByEmailTransfer(currentUser, nextData)) {
+                    try { signOut(auth); } catch (_) {}
+                    currentUser = null;
+                    currentProfile = null;
+                    if (authScreen) authScreen.classList.remove('unlocked');
+                    updateAdminUIVisibility();
+                    showToast(
+                        'E-mail Alterado pelo ADM 🔐',
+                        'O acesso desta conta foi transferido para um novo e-mail e o e-mail antigo foi desconectado.',
+                        'red'
+                    );
+                    return;
+                }
                 const onlyPresence = isOnlyPresenceProfileDiff(currentProfile, nextData);
                 currentProfile = { ...currentProfile, ...nextData };
                 if (onlyPresence) return;
@@ -3308,7 +3463,8 @@ export function listenToNotifications() {
                         const data = change.doc.data();
                         const notifId = change.doc.id;
                         if (!readNotifIds.has(notifId) && !deletedNotifIds.has(notifId)) {
-                            const toastColor = data.type === 'vip' ? 'green' : (data.type === 'alert' ? 'red' : 'blue');
+                            const creatorToastColor = CREATOR_NOTIFICATION_CATALOG[data.type]?.toastColor;
+                            const toastColor = creatorToastColor || (data.type === 'vip' ? 'green' : (data.type === 'alert' ? 'red' : 'blue'));
                             showToast(data.title || 'Notificação VIP', data.message || '', toastColor);
                             playSound(notificationSound);
                         }
@@ -3450,6 +3606,7 @@ export function attachNotificationSwipeHandlers(listEl) {
             currentX = 0;
             isDragging = true;
             isHorizontal = null;
+            card._didSwipeMove = false;
             if (card.style) card.style.transition = 'none';
         };
 
@@ -3466,6 +3623,7 @@ export function attachNotificationSwipeHandlers(listEl) {
             if (!isHorizontal) return;
 
             if (dx < 0) {
+                card._didSwipeMove = true;
                 if (ev && typeof ev.preventDefault === 'function' && ev.cancelable) {
                     ev.preventDefault();
                 }
@@ -3538,6 +3696,312 @@ export function attachNotificationSwipeHandlers(listEl) {
                 if (isDragging) handleEnd();
             });
         }
+    });
+}
+
+// ============================================================================
+// NOTIFICAÇÕES SEGMENTADAS DE CRIADORES: SEGUIDORES vs INSCRITOS (v1.0.403)
+// ============================================================================
+export const CREATOR_NOTIFICATION_CATALOG = {
+    creator_post_image: {
+        audience: 'followers',
+        title: 'Nova Imagem',
+        badgeText: 'IMAGEM',
+        cssClass: 'creator-post-image',
+        iconKey: 'creator-post-image',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} acabou de postar uma Imagem Nova`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-post-image" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="3.5"></rect>
+                <circle cx="8.5" cy="9.5" r="1.6" fill="currentColor" stroke="none"></circle>
+                <path d="M21 15.5l-4.5-4.5-6 6-2.5-2.5L3 19"></path>
+                <path d="M18.5 2.5v3M17 4h3" stroke-width="1.7"></path>
+            </svg>
+        `
+    },
+    creator_post_video: {
+        audience: 'followers',
+        title: 'Novo Vídeo',
+        badgeText: 'VÍDEO',
+        cssClass: 'creator-post-video',
+        iconKey: 'creator-post-video',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} acabou de postar um Vídeo Novo`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-post-video" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2.5" y="4.5" width="19" height="15" rx="3.5"></rect>
+                <path d="M10 9l6 3-6 3V9z" fill="currentColor" stroke="none"></path>
+                <path d="M6.5 4.5v2.5M17.5 4.5v2.5M6.5 17v2.5M17.5 17v2.5"></path>
+            </svg>
+        `
+    },
+    creator_post_carousel: {
+        audience: 'followers',
+        title: 'Novo Carrossel',
+        badgeText: 'CARROSSEL',
+        cssClass: 'creator-post-carousel',
+        iconKey: 'creator-post-carousel',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} acabou de postar um carrossel de imagens agora mesmo`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-post-carousel" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2.5" y="6.5" width="13.5" height="14" rx="2.8"></rect>
+                <path d="M7 4h11a3 3 0 0 1 3 3v10.5"></path>
+                <circle cx="7" cy="11" r="1.3" fill="currentColor" stroke="none"></circle>
+                <path d="M2.8 18l3.7-3.6 2.8 2.7 2.2-2 4.3 4.3"></path>
+            </svg>
+        `
+    },
+    creator_community_poll: {
+        audience: 'subscribers',
+        title: 'Enquete na Comunidade',
+        badgeText: 'ENQUETE',
+        cssClass: 'creator-community-poll',
+        iconKey: 'creator-community-poll',
+        toastColor: 'green',
+        formatMessage: (name) => `${name} postou uma enquete na Comunidade`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-community-poll" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3.5" width="18" height="17" rx="3"></rect>
+                <path d="M7.5 9h5M7.5 13h9M7.5 17h6.5" stroke-width="2.2"></path>
+                <circle cx="16.5" cy="9" r="1.4" fill="currentColor" stroke="none"></circle>
+            </svg>
+        `
+    },
+    creator_community_image: {
+        audience: 'subscribers',
+        title: 'Imagem na Comunidade',
+        badgeText: 'COMUNIDADE',
+        cssClass: 'creator-community-image',
+        iconKey: 'creator-community-image',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} postou uma imagem na Comunidade`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-community-image" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.5v5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4h7"></path>
+                <circle cx="8" cy="9.5" r="1.4" fill="currentColor" stroke="none"></circle>
+                <path d="M3.5 17.5l4.8-4.5 3.4 3.2 2.5-2.3 5.3 5.1"></path>
+                <path d="M18 3v5M15.5 5.5h5"></path>
+            </svg>
+        `
+    },
+    creator_community_text: {
+        audience: 'subscribers',
+        title: 'Post na Comunidade',
+        badgeText: 'TEXTO',
+        cssClass: 'creator-community-text',
+        iconKey: 'creator-community-text',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} postou um post de Texto na Comunidade`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-community-text" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9A2.5 2.5 0 0 1 17.5 17H9l-4.5 4v-4A2.5 2.5 0 0 1 4 14.5v-9z"></path>
+                <path d="M8 8h8M8 11.8h5.5"></path>
+            </svg>
+        `
+    },
+    creator_playlist_video: {
+        audience: 'subscribers',
+        title: 'Novidade nas Playlists',
+        badgeText: 'PLAYLIST',
+        cssClass: 'creator-playlist-video',
+        iconKey: 'creator-playlist-video',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} postou um Vídeo novo nas Playlists`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-playlist-video" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.5 6.5h12M3.5 11.5h9M3.5 16.5h7"></path>
+                <path d="M14.5 11.5l6.5 3.8-6.5 3.7v-7.5z" fill="currentColor" stroke="none"></path>
+            </svg>
+        `
+    },
+    creator_podcast_new: {
+        audience: 'subscribers',
+        title: 'Novo Podcast',
+        badgeText: 'PODCAST',
+        cssClass: 'creator-podcast-new',
+        iconKey: 'creator-podcast-new',
+        toastColor: 'blue',
+        formatMessage: (name) => `${name} postou um novo Podcast, confira agora`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-podcast-new" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9.5" y="4.5" width="5" height="9" rx="2.5" fill="currentColor" stroke="none"></rect>
+                <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0"></path>
+                <path d="M12 17v3.5M9 20.5h6"></path>
+                <path d="M4.2 7.5a8.5 8.5 0 0 0 0 8M19.8 7.5a8.5 8.5 0 0 1 0 8"></path>
+            </svg>
+        `
+    },
+    creator_live_started: {
+        audience: 'subscribers',
+        title: 'Transmissão Ao Vivo',
+        badgeText: 'AO VIVO',
+        cssClass: 'creator-live-started',
+        iconKey: 'creator-live-started',
+        toastColor: 'red',
+        formatMessage: (name) => `${name} iniciou uma Transmissão Ao Vivo`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-live-started" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"></circle>
+                <path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8"></path>
+                <path d="M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"></path>
+            </svg>
+        `
+    },
+    creator_live_pk: {
+        audience: 'subscribers',
+        title: 'Batalha de PK',
+        badgeText: 'PK LIVE',
+        cssClass: 'creator-live-pk',
+        iconKey: 'creator-live-pk',
+        toastColor: 'red',
+        formatMessage: (name) => `${name} entrou em uma Batalha de PK e precisa de sua ajuda agora 😱`,
+        iconSVG: `
+            <svg class="notif-custom-svg notif-svg-creator-live-pk" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.5 17.5L3.5 6.5V3.5h3l11 11"></path>
+                <path d="M13 19l6-6"></path>
+                <path d="M16 16l4.5 4.5"></path>
+                <path d="M9.5 17.5l11-11v-3h-3l-11 11"></path>
+                <path d="M11 19l-6-6"></path>
+                <path d="M8 16l-4.5 4.5"></path>
+            </svg>
+        `
+    }
+};
+
+export function resolveCreatorNotificationName(profile = null, fallbackName = '') {
+    const channelName = String(profile?.channelName || '').trim();
+    if (channelName) return channelName;
+    const fullName = [profile?.name, profile?.surname].filter(Boolean).join(' ').trim();
+    if (fullName) return fullName;
+    const username = String(profile?.username || '').trim();
+    if (username) return username;
+    const fb = String(fallbackName || '').trim();
+    return fb || 'Criador';
+}
+
+export function resolveCreatorNotificationRecipients(creatorProfile = null, audience = 'followers', creatorUid = '') {
+    const rawList = audience === 'subscribers'
+        ? (Array.isArray(creatorProfile?.channelSubscribers) ? creatorProfile.channelSubscribers : [])
+        : (Array.isArray(creatorProfile?.followers) ? creatorProfile.followers : []);
+    const selfUid = String(creatorUid || creatorProfile?.uid || '').trim();
+    const seen = new Set();
+    for (const entry of rawList) {
+        const uidStr = String(entry || '').trim();
+        if (!uidStr || uidStr === selfUid) continue;
+        seen.add(uidStr);
+    }
+    return Array.from(seen);
+}
+
+export async function dispatchCreatorActivityNotification(eventType, options = {}) {
+    const meta = CREATOR_NOTIFICATION_CATALOG[eventType];
+    if (!meta) return { ok: false, reason: 'unknown_event_type', sentCount: 0, recipients: [] };
+
+    const creatorUid = String(options.creatorUid || options.creatorProfile?.uid || currentUser?.uid || '').trim();
+    let creatorProfile = options.creatorProfile
+        || ((creatorUid && currentUser?.uid === creatorUid) ? currentProfile : (creatorUid ? contactUserDataMap.get(creatorUid) : null))
+        || {};
+
+    if (!options.skipProfileFetch && creatorUid && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const snap = await getDoc(doc(db, 'users', creatorUid));
+            const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap.exists);
+            if (exists && typeof snap.data === 'function') {
+                const remoteData = snap.data() || {};
+                creatorProfile = {
+                    ...creatorProfile,
+                    ...remoteData,
+                    followers: remoteData.followers !== undefined ? remoteData.followers : creatorProfile.followers,
+                    channelSubscribers: remoteData.channelSubscribers !== undefined ? remoteData.channelSubscribers : creatorProfile.channelSubscribers
+                };
+            }
+        } catch (_) {}
+    }
+
+    const recipients = Array.isArray(options.recipients)
+        ? Array.from(new Set(options.recipients.map(u => String(u || '').trim()).filter(u => u && u !== creatorUid)))
+        : resolveCreatorNotificationRecipients(creatorProfile, meta.audience, creatorUid);
+
+    const creatorName = String(options.creatorName || resolveCreatorNotificationName(creatorProfile, options.fallbackName || currentProfile?.name || 'Criador')).trim();
+    const message = meta.formatMessage(creatorName);
+
+    if (recipients.length === 0) {
+        return {
+            ok: true,
+            sentCount: 0,
+            recipients: [],
+            eventType,
+            audience: meta.audience,
+            title: meta.title,
+            message,
+            iconKey: meta.iconKey
+        };
+    }
+
+    if (typeof addDoc !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') {
+        return { ok: false, reason: 'db_unavailable', sentCount: 0, recipients };
+    }
+
+    const now = Number(options.createdAt) || Date.now();
+    const writes = recipients.map((toUid) => addDoc(collection(db, 'notifications'), {
+        toUid,
+        fromUid: creatorUid,
+        fromName: creatorName,
+        creatorUid,
+        creatorName,
+        creatorAvatar: creatorProfile?.avatar || '',
+        type: eventType,
+        audience: meta.audience,
+        iconKey: meta.iconKey,
+        title: meta.title,
+        message,
+        postId: String(options.postId || ''),
+        channelUid: String(options.channelUid || creatorUid || ''),
+        liveId: String(options.liveId || ''),
+        playlistId: String(options.playlistId || ''),
+        commPostId: String(options.commPostId || ''),
+        read: false,
+        createdAt: now
+    }));
+
+    const settled = await Promise.allSettled(writes);
+    const sentCount = settled.filter(r => r.status === 'fulfilled').length;
+
+    return {
+        ok: true,
+        sentCount,
+        recipients,
+        eventType,
+        audience: meta.audience,
+        title: meta.title,
+        message,
+        iconKey: meta.iconKey
+    };
+}
+
+export async function dispatchCreatorPostPublishedNotification(postDoc = {}, creatorProfileOverride = null, postId = '') {
+    if (!postDoc || postDoc.isPrivate || postDoc.visibility === 'private' || postDoc.scheduled || postDoc.isScheduled || postDoc.published === false) {
+        return { ok: false, skipped: true, reason: 'not_public_or_scheduled', sentCount: 0, recipients: [] };
+    }
+
+    const fmt = typeof classifyChannelPostFormat === 'function' ? classifyChannelPostFormat(postDoc) : '';
+    let eventType = 'creator_post_image';
+    if (fmt === 'podcasts') {
+        eventType = 'creator_podcast_new';
+    } else if (postDoc.type === 'video' || fmt === 'videos' || fmt === 'shorts') {
+        eventType = 'creator_post_video';
+    } else if (postDoc.isCarousel || Number(postDoc.imagesCount || 0) > 1 || (Array.isArray(postDoc.mediaItems) && postDoc.mediaItems.length > 1)) {
+        eventType = 'creator_post_carousel';
+    }
+
+    return await dispatchCreatorActivityNotification(eventType, {
+        creatorUid: postDoc.authorUid || currentUser?.uid || '',
+        creatorProfile: creatorProfileOverride,
+        fallbackName: postDoc.authorName || currentProfile?.name || 'Criador',
+        postId: String(postId || postDoc.id || ''),
+        channelUid: postDoc.authorUid || currentUser?.uid || ''
     });
 }
 
@@ -3621,6 +4085,7 @@ export function renderNotifications() {
             /Novo seguidor/i.test(titleRaw) ||
             /come[çc]ou a seguir voc[êe]/i.test(msgRaw)
         );
+        const creatorMeta = CREATOR_NOTIFICATION_CATALOG[type] || null;
         const isSecurityAdmin = (n.toUid === 'admin' || n.forAdmin || /Seguran[çc]a IA/i.test(titleRaw) || /algoritmo de den[úu]ncia/i.test(msgRaw) || /algoritmo de seguran[çc]a/i.test(msgRaw));
         const isLinkRisk = type === 'link_risk_warning' || n.hasJustificationAction || /taxa de risco enorme em links/i.test(msgRaw) || /taxa de risco enorme/i.test(titleRaw);
 
@@ -3736,6 +4201,10 @@ export function renderNotifications() {
             iconHTML = `
                 <img src="icons/new-follower.png?v=1.0.356" alt="Novo seguidor" class="notif-new-follower-img" width="30" height="30">
             `;
+        } else if (creatorMeta) {
+            typeClass = creatorMeta.cssClass;
+            badgeText = creatorMeta.badgeText;
+            iconHTML = creatorMeta.iconSVG;
         }
 
         const isUnread = !readNotifIds.has(n.id);
@@ -3747,7 +4216,7 @@ export function renderNotifications() {
                     <i data-lucide="trash-2"></i>
                     <span>Apagar</span>
                 </div>
-                <div class="notification-card card-${typeClass} ${isUnread ? 'unread' : ''}" data-id="${n.id}">
+                <div class="notification-card card-${typeClass} ${isUnread ? 'unread' : ''}" data-id="${n.id}" data-notif-type="${escapeHTML(type)}" data-channel-uid="${escapeHTML(String(n.channelUid || n.creatorUid || ''))}" data-live-id="${escapeHTML(String(n.liveId || ''))}" data-post-id="${escapeHTML(String(n.postId || ''))}">
                     <div class="notification-icon-box ${typeClass}">
                         ${iconHTML}
                     </div>
@@ -3773,6 +4242,35 @@ export function renderNotifications() {
 
     if (window.lucide) lucide.createIcons();
     attachNotificationSwipeHandlers(listEl);
+
+    if (typeof listEl.querySelectorAll === 'function') {
+        listEl.querySelectorAll('.notification-card[data-notif-type^="creator_"]').forEach(card => {
+            if (typeof card.addEventListener !== 'function') return;
+            card.addEventListener('click', () => {
+                if (card._didSwipeMove) return;
+                const notifType = card.dataset?.notifType || card.getAttribute?.('data-notif-type') || '';
+                const channelUid = card.dataset?.channelUid || card.getAttribute?.('data-channel-uid') || '';
+                const liveId = card.dataset?.liveId || card.getAttribute?.('data-live-id') || '';
+                closeNotificationsPanel();
+                if ((notifType === 'creator_live_started' || notifType === 'creator_live_pk') && liveId && typeof joinVortexLiveRoom === 'function') {
+                    joinVortexLiveRoom(liveId);
+                    return;
+                }
+                if (notifType.startsWith('creator_community_') && channelUid && typeof openUserChannelScreen === 'function') {
+                    openUserChannelScreen(channelUid).then(() => {
+                        if (typeof openChannelCommunityModal === 'function') openChannelCommunityModal();
+                    }).catch(() => {});
+                    return;
+                }
+                if (channelUid && typeof openUserChannelScreen === 'function') {
+                    openUserChannelScreen(channelUid).then(() => {
+                        if (notifType === 'creator_playlist_video' && typeof switchChannelTab === 'function') switchChannelTab('playlists');
+                        else if (notifType === 'creator_podcast_new' && typeof switchChannelTab === 'function') switchChannelTab('podcasts');
+                    }).catch(() => {});
+                }
+            });
+        });
+    }
 }
 
 export const ONLINE_PRESENCE_TTL_MS = 75000; // 75s de tolerância máxima (heartbeat a cada 25s)
@@ -14981,6 +15479,16 @@ export async function publishScheduledPostNow(postId) {
             createdAt: Date.now(),
             updatedAt: Date.now()
         });
+        const cachedSchedPost = (Array.isArray(cachedFeedPosts) ? cachedFeedPosts : []).find(p => p && String(p.id) === String(postId));
+        if (cachedSchedPost && typeof dispatchCreatorPostPublishedNotification === 'function') {
+            dispatchCreatorPostPublishedNotification({
+                ...cachedSchedPost,
+                id: postId,
+                scheduled: false,
+                isScheduled: false,
+                published: true
+            }, currentProfile, postId).catch(() => {});
+        }
         showToast('Post Publicado! 🎉', 'Sua postagem programada foi colocada no ar no Feed agora.', 'green');
         return true;
     } catch (e) {
@@ -15030,6 +15538,15 @@ export async function checkAndReleaseScheduledItems() {
                             createdAt: now,
                             updatedAt: now
                         });
+                        if (typeof dispatchCreatorPostPublishedNotification === 'function') {
+                            dispatchCreatorPostPublishedNotification({
+                                ...data,
+                                id: d.id,
+                                scheduled: false,
+                                isScheduled: false,
+                                published: true
+                            }, currentProfile, d.id).catch(() => {});
+                        }
                     } catch (err) {
                         console.warn('Erro ao auto-liberar post agendado:', err);
                     }
@@ -23493,6 +24010,16 @@ export function switchAdminTab(tabName) {
         if (typeof applyEnvironmentSecurityGuard === 'function') applyEnvironmentSecurityGuard();
         if (typeof applyDailyChestAdminConfig === 'function') applyDailyChestAdminConfig();
     }
+    if (tabName === 'account-transfer') {
+        loadAdminUsers().then(() => {
+            if (typeof renderAdminAccountTransferView === 'function') renderAdminAccountTransferView();
+        });
+        if (typeof loadAdminAccountTransferHistory === 'function') {
+            loadAdminAccountTransferHistory();
+        } else if (typeof renderAdminAccountTransferView === 'function') {
+            renderAdminAccountTransferView();
+        }
+    }
     if (window.lucide) lucide.createIcons();
 }
 
@@ -23752,6 +24279,9 @@ export function renderAdminUsers() {
                     <button type="button" class="admin-btn-action btn-accent admin-vip-action-btn" data-uid="${u.id}" data-vip="${!isVip}">
                         <i data-lucide="badge-check"></i> ${isVip ? 'Remover VIP' : 'Conceder VIP'}
                     </button>
+                    <button type="button" class="admin-btn-action admin-transfer-email-quick-btn" data-uid="${u.id}">
+                        <i data-lucide="key-round"></i> Trocar E-mail
+                    </button>
                     <button type="button" class="admin-btn-action btn-danger admin-purge-action-btn" data-uid="${u.id}" data-name="${escapeHTML(u.name || 'Usuário')}">
                         <i data-lucide="trash-2"></i> Apagar Conta Inteira
                     </button>
@@ -23775,6 +24305,9 @@ export function renderAdminUsers() {
     });
     container.querySelectorAll('.admin-vip-action-btn').forEach(btn => {
         btn.addEventListener('click', () => adminToggleUserVip(btn.dataset.uid, btn.dataset.vip === 'true'));
+    });
+    container.querySelectorAll('.admin-transfer-email-quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => openAdminAccountTransferForUser(btn.dataset.uid));
     });
     container.querySelectorAll('.admin-purge-action-btn').forEach(btn => {
         btn.addEventListener('click', () => openAdminPurgeModal(btn.dataset.uid, btn.dataset.name));
@@ -24601,6 +25134,457 @@ export async function adminDeleteBroadcast(id) {
         console.error('Erro ao excluir comunicado:', err);
         showToast("Erro", "Não foi possível excluir o comunicado.", "red");
     }
+}
+
+/* ==========================================================================
+   PAINEL ADM: TROCA SEGURA DE E-MAIL & IDENTIDADE DE CONTA (v1.0.404)
+   ========================================================================== */
+let adminTransferSelectedUid = null;
+let adminTransferHistory = [];
+
+export function isAccountSafeToOverwriteAsEmptyShell(userDoc) {
+    if (!userDoc || typeof userDoc !== 'object') return true;
+    const isAdminOrVip = Boolean(userDoc.isVip || userDoc.isVerified || checkIsAdminUser(userDoc));
+    const hasProgress = Number(userDoc.level || 1) > 1 || Number(userDoc.xp || 0) > 50 || Number(userDoc.coins || 0) > 0;
+    const hasAudience = (Array.isArray(userDoc.followers) && userDoc.followers.length > 0)
+        || (Array.isArray(userDoc.channelSubscribers) && userDoc.channelSubscribers.length > 0)
+        || (Array.isArray(userDoc.channelCommunityPosts) && userDoc.channelCommunityPosts.length > 0);
+    return !isAdminOrVip && !hasProgress && !hasAudience;
+}
+
+export function selectAdminTransferSourceUser(uid) {
+    adminTransferSelectedUid = uid ? String(uid).trim() : null;
+    renderAdminAccountTransferView();
+    return adminTransferSelectedUid;
+}
+
+export function openAdminAccountTransferForUser(uid) {
+    adminTransferSelectedUid = uid ? String(uid).trim() : null;
+    switchAdminTab('account-transfer');
+    const searchInp = document.getElementById('admin-transfer-source-search');
+    const targetUser = adminUsers.find(u => u && u.id === adminTransferSelectedUid);
+    if (searchInp && targetUser && targetUser.email) {
+        searchInp.value = targetUser.email;
+    }
+    renderAdminAccountTransferView();
+}
+
+export function updateAdminTransferEmailValidationUI() {
+    const newInp = document.getElementById('admin-transfer-new-email-input');
+    const confInp = document.getElementById('admin-transfer-confirm-email-input');
+    const feedbackEl = document.getElementById('admin-transfer-email-feedback');
+    if (!newInp || !feedbackEl) return { valid: false };
+
+    const newVal = normalizeAccountTransferEmail(newInp.value || '');
+    const confVal = confInp ? normalizeAccountTransferEmail(confInp.value || '') : newVal;
+
+    if (!newVal && !confVal) {
+        feedbackEl.className = 'admin-transfer-email-feedback';
+        feedbackEl.textContent = 'Informe o novo e-mail que passará a acessar a conta antiga.';
+        return { valid: false };
+    }
+
+    if (!isValidTransferEmail(newVal)) {
+        feedbackEl.className = 'admin-transfer-email-feedback is-error';
+        feedbackEl.textContent = 'Digite um endereço de e-mail válido para o novo acesso.';
+        return { valid: false };
+    }
+
+    const selected = adminUsers.find(u => u && u.id === adminTransferSelectedUid);
+    const oldVal = normalizeAccountTransferEmail(selected?.email || '');
+    if (oldVal && oldVal === newVal) {
+        feedbackEl.className = 'admin-transfer-email-feedback is-error';
+        feedbackEl.textContent = 'O novo e-mail precisa ser diferente do e-mail atual da conta.';
+        return { valid: false };
+    }
+
+    if (confInp && confVal && confVal !== newVal) {
+        feedbackEl.className = 'admin-transfer-email-feedback is-error';
+        feedbackEl.textContent = 'Os dois e-mails digitados não coincidem.';
+        return { valid: false };
+    }
+
+    feedbackEl.className = 'admin-transfer-email-feedback is-valid';
+    feedbackEl.textContent = 'Novo e-mail válido e pronto para receber a conta antiga com segurança.';
+    return { valid: true, newEmail: newVal };
+}
+
+export async function loadAdminAccountTransferHistory() {
+    try {
+        if (typeof getDocs !== 'function' || typeof collection !== 'function' || typeof db === 'undefined') return [];
+        const snap = await getDocs(collection(db, 'account_transfer_logs'));
+        adminTransferHistory = (snap?.docs || [])
+            .map(d => ({ id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) }))
+            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (currentAdminTab === 'account-transfer') {
+            renderAdminAccountTransferView();
+        }
+        return adminTransferHistory;
+    } catch (e) {
+        console.warn('Erro ao carregar histórico de trocas de e-mail:', e);
+        return [];
+    }
+}
+
+export async function adminTransferAccountEmail({
+    sourceUid,
+    newEmail,
+    confirmEmail,
+    reason = '',
+    deleteOldEmail = true,
+    fetchImpl = null
+} = {}) {
+    const isAdmin = isUserAdmin(currentUser, currentProfile) || checkIsAdminUser(currentUser, currentProfile);
+    if (!isAdmin) {
+        return { ok: false, error: 'Apenas administradores podem realizar a troca de e-mail.' };
+    }
+
+    const cleanUid = String(sourceUid || '').trim();
+    if (!cleanUid) {
+        return { ok: false, error: 'Selecione primeiro a conta antiga que deseja transferir.' };
+    }
+
+    const newEmailNorm = normalizeAccountTransferEmail(newEmail);
+    const confirmNorm = confirmEmail !== undefined ? normalizeAccountTransferEmail(confirmEmail) : newEmailNorm;
+    if (!isValidTransferEmail(newEmailNorm)) {
+        return { ok: false, error: 'Digite um novo e-mail válido.' };
+    }
+    if (confirmNorm !== newEmailNorm) {
+        return { ok: false, error: 'A confirmação do novo e-mail não confere.' };
+    }
+
+    let sourceData = null;
+    if (typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const snap = await getDoc(doc(db, 'users', cleanUid));
+            const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap.exists);
+            if (exists && typeof snap.data === 'function') {
+                sourceData = snap.data() || {};
+            }
+        } catch (_) {}
+    }
+    if (!sourceData) {
+        sourceData = adminUsers.find(u => u && u.id === cleanUid) || null;
+    }
+    if (!sourceData || sourceData.isDeleted || sourceData.deleted) {
+        return { ok: false, error: 'Conta antiga não encontrada ou já excluída.' };
+    }
+
+    const oldEmailNorm = normalizeAccountTransferEmail(sourceData.email || '');
+    if (oldEmailNorm && VORTEX_ADMIN_EMAILS.includes(oldEmailNorm)) {
+        return { ok: false, error: 'Contas administrativas oficiais não podem ser transferidas.' };
+    }
+    if (oldEmailNorm && oldEmailNorm === newEmailNorm) {
+        return { ok: false, error: 'O novo e-mail deve ser diferente do e-mail atual da conta.' };
+    }
+
+    // Verificar se o novo e-mail já pertence a outra conta com dados ou vínculo ativo
+    if (typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        try {
+            const existingBindSnap = await getDoc(doc(db, 'account_email_bindings', newEmailNorm));
+            const bindExists = existingBindSnap && (typeof existingBindSnap.exists === 'function' ? existingBindSnap.exists() : !!existingBindSnap.exists);
+            if (bindExists && typeof existingBindSnap.data === 'function') {
+                const bData = existingBindSnap.data() || {};
+                if (bData.status === 'active' && bData.targetUid && bData.targetUid !== cleanUid) {
+                    return { ok: false, error: 'Este novo e-mail já está vinculado a outra conta transferida.' };
+                }
+            }
+        } catch (_) {}
+    }
+
+    let allUsersList = Array.isArray(adminUsers) ? [...adminUsers] : [];
+    if (typeof getDocs === 'function' && typeof collection === 'function' && typeof db !== 'undefined') {
+        try {
+            const uSnap = await getDocs(collection(db, 'users'));
+            if (uSnap?.docs?.length) {
+                allUsersList = uSnap.docs.map(d => ({ id: d.id, ...(typeof d.data === 'function' ? d.data() : {}) }));
+            }
+        } catch (_) {}
+    }
+
+    let shellUidToCleanup = null;
+    const conflictUser = allUsersList.find(u =>
+        u && u.id !== cleanUid && !u.isDeleted && !u.deleted && normalizeAccountTransferEmail(u.email || '') === newEmailNorm
+    );
+    if (conflictUser) {
+        if (!isAccountSafeToOverwriteAsEmptyShell(conflictUser)) {
+            return { ok: false, error: 'Este novo e-mail já pertence a outra conta ativa com dados na VORTEX VIP. Troca bloqueada por segurança.' };
+        }
+        shellUidToCleanup = conflictUser.id;
+    }
+
+    const now = Date.now();
+    const cleanReason = String(reason || '').trim().slice(0, 240);
+    const shouldDeleteOld = Boolean(deleteOldEmail);
+
+    // 1. Gravar vínculo do novo e-mail para o UID da conta antiga
+    await setDoc(doc(db, 'account_email_bindings', newEmailNorm), {
+        email: newEmailNorm,
+        targetUid: cleanUid,
+        previousEmail: oldEmailNorm || '',
+        status: 'active',
+        revokedOldEmail: shouldDeleteOld,
+        transferredByUid: currentUser?.uid || '',
+        transferredByEmail: currentUser?.email || '',
+        reason: cleanReason,
+        transferredAt: now,
+        claimedByAuthUid: shellUidToCleanup || null,
+        claimedAt: shellUidToCleanup ? now : null
+    }, { merge: true });
+
+    // 2. Revogar imediatamente o e-mail antigo quando solicitado
+    if (oldEmailNorm && shouldDeleteOld) {
+        await setDoc(doc(db, 'revoked_account_emails', oldEmailNorm), {
+            email: oldEmailNorm,
+            previousUid: cleanUid,
+            migratedToEmail: newEmailNorm,
+            revoked: true,
+            revokedAt: now,
+            revokedBy: currentUser?.email || ''
+        }, { merge: true });
+
+        await setDoc(doc(db, 'account_email_bindings', oldEmailNorm), {
+            email: oldEmailNorm,
+            targetUid: cleanUid,
+            status: 'revoked',
+            revokedAt: now,
+            supersededBy: newEmailNorm
+        }, { merge: true });
+    }
+
+    // 3. Limpar possível revogação antiga caso esteja revertendo para um e-mail anterior
+    await setDoc(doc(db, 'revoked_account_emails', newEmailNorm), {
+        email: newEmailNorm,
+        revoked: false,
+        restoredAt: now,
+        targetUid: cleanUid
+    }, { merge: true });
+
+    // 4. Atualizar somente metadados de identidade na conta antiga (merge: true preserva 100% dos dados)
+    const prevEmails = Array.from(new Set([
+        ...(Array.isArray(sourceData.previousEmails) ? sourceData.previousEmails : []),
+        ...(oldEmailNorm ? [oldEmailNorm] : [])
+    ]));
+    await setDoc(doc(db, 'users', cleanUid), {
+        email: newEmailNorm,
+        authorizedAuthEmail: newEmailNorm,
+        previousEmails: prevEmails,
+        emailMigratedFrom: oldEmailNorm || null,
+        emailMigratedAt: now,
+        emailMigratedBy: currentUser?.email || '',
+        sessionRevokedAt: shouldDeleteOld ? now : (sourceData.sessionRevokedAt || null),
+        sessionRevokedEmail: shouldDeleteOld ? (oldEmailNorm || null) : (sourceData.sessionRevokedEmail || null),
+        updatedAt: now
+    }, { merge: true });
+
+    // 5. Se havia uma conta vazia recém-criada no novo e-mail, redirecionar seu UID e limpar documento vazio
+    if (shellUidToCleanup) {
+        await setDoc(doc(db, 'account_uid_aliases', shellUidToCleanup), {
+            targetUid: cleanUid,
+            email: newEmailNorm,
+            active: true,
+            mergedAt: now
+        }, { merge: true });
+        await deleteDoc(doc(db, 'users', shellUidToCleanup)).catch(() => {});
+    }
+
+    // 6. Chamar rota backend para revogar tokens e excluir e-mail antigo no Firebase Auth (se configurado)
+    let authApiStatus = 'local_firestore_only';
+    const requesterFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (requesterFetch) {
+        try {
+            const apiResp = await requesterFetch('/api/admin-transfer-account-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sourceUid: cleanUid,
+                    oldEmail: oldEmailNorm,
+                    newEmail: newEmailNorm,
+                    requesterUid: currentUser?.uid || '',
+                    requesterEmail: currentUser?.email || currentProfile?.email || '',
+                    deleteOldAuthEmail: shouldDeleteOld,
+                    reason: cleanReason
+                })
+            });
+            if (apiResp && apiResp.ok) {
+                const apiJson = typeof apiResp.json === 'function' ? await apiResp.json().catch(() => ({})) : {};
+                authApiStatus = apiJson.authOldEmailDeleted ? 'auth_deleted_and_revoked' : 'auth_api_ok';
+            } else {
+                authApiStatus = 'auth_api_fallback';
+            }
+        } catch (_) {
+            authApiStatus = 'auth_api_offline';
+        }
+    }
+
+    // 7. Auditoria + Notificação de segurança na conta transferida
+    const accountName = [sourceData.name, sourceData.surname].filter(Boolean).join(' ').trim() || sourceData.channelName || 'Usuário';
+    const accountUsername = sourceData.username || '';
+    const logPayload = {
+        sourceUid: cleanUid,
+        accountName,
+        accountUsername,
+        oldEmail: oldEmailNorm,
+        newEmail: newEmailNorm,
+        oldEmailDeleted: shouldDeleteOld,
+        mergedEmptyShellUid: shellUidToCleanup || null,
+        reason: cleanReason,
+        transferredByUid: currentUser?.uid || '',
+        transferredByEmail: currentUser?.email || '',
+        authApiStatus,
+        createdAt: now
+    };
+    try {
+        const logRef = await addDoc(collection(db, 'account_transfer_logs'), logPayload);
+        adminTransferHistory.unshift({ id: logRef?.id || `tr_${now}`, ...logPayload });
+    } catch (_) {}
+
+    try {
+        await addDoc(collection(db, 'notifications'), {
+            toUid: cleanUid,
+            fromUid: currentUser?.uid || 'admin',
+            type: 'warning',
+            title: 'Acesso de E-mail Atualizado 🔐',
+            message: `Seu acesso foi transferido com segurança para ${newEmailNorm}. Todos os seus dados foram preservados${shouldDeleteOld ? ' e o e-mail antigo foi removido' : ''}.`,
+            read: false,
+            createdAt: now
+        });
+    } catch (_) {}
+
+    // 8. Sincronizar cache em memória do Painel ADM e do perfil local se aplicável
+    const memUser = adminUsers.find(u => u && u.id === cleanUid);
+    if (memUser) {
+        memUser.email = newEmailNorm;
+        memUser.authorizedAuthEmail = newEmailNorm;
+        memUser.previousEmails = prevEmails;
+        memUser.emailMigratedFrom = oldEmailNorm || null;
+        memUser.emailMigratedAt = now;
+    }
+    if (shellUidToCleanup) {
+        adminUsers = adminUsers.filter(u => u && u.id !== shellUidToCleanup);
+    }
+    if (currentUser && currentUser.uid === cleanUid && currentProfile) {
+        currentProfile.email = newEmailNorm;
+        currentProfile.authorizedAuthEmail = newEmailNorm;
+        currentProfile.previousEmails = prevEmails;
+    }
+
+    if (currentAdminTab === 'users') renderAdminUsers();
+    renderAdminAccountTransferView();
+    if (typeof showToast === 'function') {
+        showToast(
+            'E-mail Transferido 🔐',
+            `Acesso de ${accountName} movido para ${newEmailNorm} sem perder nenhum dado.`,
+            'green'
+        );
+    }
+
+    return {
+        ok: true,
+        sourceUid: cleanUid,
+        oldEmail: oldEmailNorm,
+        newEmail: newEmailNorm,
+        oldEmailDeleted: shouldDeleteOld,
+        mergedEmptyShellUid: shellUidToCleanup || null,
+        authApiStatus
+    };
+}
+
+export function renderAdminAccountTransferView() {
+    const resultsEl = document.getElementById('admin-transfer-source-results');
+    const selectedEl = document.getElementById('admin-transfer-selected-card');
+    const historyEl = document.getElementById('admin-transfer-history-list');
+    const searchVal = (document.getElementById('admin-transfer-source-search')?.value || '').toLowerCase().trim();
+
+    if (resultsEl) {
+        const candidates = (Array.isArray(adminUsers) ? adminUsers : []).filter(u => {
+            if (!u || isUserAccountDeleted(u.id) || u.isDeleted || u.deleted) return false;
+            if (!searchVal) return true;
+            return (u.name || '').toLowerCase().includes(searchVal)
+                || (u.username || '').toLowerCase().includes(searchVal)
+                || (u.email || '').toLowerCase().includes(searchVal)
+                || (u.id || '').toLowerCase().includes(searchVal);
+        }).slice(0, 12);
+
+        resultsEl.innerHTML = candidates.length
+            ? candidates.map(u => {
+                const isSelected = adminTransferSelectedUid === u.id;
+                const displayName = [u.name, u.surname].filter(Boolean).join(' ').trim() || u.channelName || 'Usuário';
+                return `
+                    <button type="button" class="admin-transfer-candidate-btn${isSelected ? ' selected' : ''}" data-transfer-uid="${escapeHTML(u.id)}">
+                        <div class="admin-transfer-candidate-main">
+                            <strong>${escapeHTML(displayName)}</strong>
+                            <span>${escapeHTML(u.username || '@' + u.id.slice(0, 8))} • ${escapeHTML(u.email || 'Sem e-mail')}</span>
+                        </div>
+                        <span class="admin-transfer-candidate-tag">${isSelected ? 'Selecionada ✓' : 'Selecionar'}</span>
+                    </button>
+                `;
+            }).join('')
+            : '<div class="admin-transfer-empty-hint">Nenhuma conta encontrada para essa busca.</div>';
+
+        resultsEl.querySelectorAll?.('.admin-transfer-candidate-btn')?.forEach(btn => {
+            btn.addEventListener?.('click', () => {
+                selectAdminTransferSourceUser(btn.dataset?.transferUid || btn.getAttribute?.('data-transfer-uid'));
+            });
+        });
+    }
+
+    if (selectedEl) {
+        const selectedUser = (Array.isArray(adminUsers) ? adminUsers : []).find(u => u && u.id === adminTransferSelectedUid);
+        if (!selectedUser) {
+            selectedEl.innerHTML = `
+                <div class="admin-transfer-selected-empty">
+                    <i data-lucide="user-search"></i>
+                    <span>Selecione acima a conta antiga que será transferida para o novo e-mail.</span>
+                </div>
+            `;
+        } else {
+            const displayName = [selectedUser.name, selectedUser.surname].filter(Boolean).join(' ').trim() || 'Usuário';
+            const followersCount = Array.isArray(selectedUser.followers) ? selectedUser.followers.length : 0;
+            const subsCount = Array.isArray(selectedUser.channelSubscribers) ? selectedUser.channelSubscribers.length : 0;
+            selectedEl.innerHTML = `
+                <div class="admin-transfer-selected-header">
+                    <div>
+                        <div class="admin-transfer-selected-name">${escapeHTML(displayName)} ${checkIsVipUser(selectedUser) ? '⭐ VIP' : ''}</div>
+                        <div class="admin-transfer-selected-sub">E-mail atual (será substituído): <strong>${escapeHTML(selectedUser.email || 'Sem e-mail')}</strong></div>
+                    </div>
+                    <span class="admin-transfer-uid-pill">UID: ${escapeHTML(selectedUser.id)}</span>
+                </div>
+                <div class="admin-transfer-preserved-chips">
+                    <span>Nível ${Number(selectedUser.level || 1)}</span>
+                    <span>${followersCount} seguidores</span>
+                    <span>${subsCount} inscritos</span>
+                    <span>${Number(selectedUser.coins || 0)} moedas</span>
+                    <span>Posts, chats e configurações 100% preservados</span>
+                </div>
+            `;
+        }
+    }
+
+    updateAdminTransferEmailValidationUI();
+
+    if (historyEl) {
+        historyEl.innerHTML = adminTransferHistory.length
+            ? adminTransferHistory.slice(0, 20).map(item => `
+                <div class="admin-transfer-history-item">
+                    <div class="admin-transfer-history-top">
+                        <strong>${escapeHTML(item.accountName || item.sourceUid)}</strong>
+                        <span>${item.createdAt ? new Date(item.createdAt).toLocaleString('pt-BR') : 'Agora'}</span>
+                    </div>
+                    <div class="admin-transfer-history-route">
+                        <span class="old-email">${escapeHTML(item.oldEmail || '—')}</span>
+                        <i data-lucide="arrow-right"></i>
+                        <span class="new-email">${escapeHTML(item.newEmail || '—')}</span>
+                    </div>
+                    <div class="admin-transfer-history-meta">
+                        UID: <code>${escapeHTML(item.sourceUid || '')}</code> • ${item.oldEmailDeleted ? 'E-mail antigo apagado/revogado ✓' : 'E-mail antigo mantido'} ${item.reason ? `• Motivo: ${escapeHTML(item.reason)}` : ''}
+                    </div>
+                </div>
+            `).join('')
+            : '<div class="admin-transfer-empty-hint">Nenhuma troca de e-mail registrada ainda.</div>';
+    }
+
+    if (window.lucide) lucide.createIcons();
 }
 
 /* ==========================================================================
@@ -25620,7 +26604,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.401';
+export const CURRENT_APP_VERSION = '1.0.405';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -26310,6 +27294,11 @@ if (typeof window !== 'undefined') {
     window.attachNotificationSwipeHandlers = attachNotificationSwipeHandlers;
     window.renderNotifications = renderNotifications;
     window.setAllNotifications = setAllNotifications;
+    window.CREATOR_NOTIFICATION_CATALOG = CREATOR_NOTIFICATION_CATALOG;
+    window.resolveCreatorNotificationName = resolveCreatorNotificationName;
+    window.resolveCreatorNotificationRecipients = resolveCreatorNotificationRecipients;
+    window.dispatchCreatorActivityNotification = dispatchCreatorActivityNotification;
+    window.dispatchCreatorPostPublishedNotification = dispatchCreatorPostPublishedNotification;
     window.getAllNotifications = getAllNotifications;
     window.updateNotificationsBadge = updateNotificationsBadge;
     window.adminSendBroadcast = adminSendBroadcast;
@@ -26362,6 +27351,17 @@ if (typeof window !== 'undefined') {
     window.updateSystemThemeColor = updateSystemThemeColor;
     window.getSystemThemeColorForProfile = getSystemThemeColorForProfile;
     window.shareVortexApp = shareVortexApp;
+    window.normalizeAccountTransferEmail = normalizeAccountTransferEmail;
+    window.isValidTransferEmail = isValidTransferEmail;
+    window.isCurrentAuthSessionRevokedByEmailTransfer = isCurrentAuthSessionRevokedByEmailTransfer;
+    window.resolveEffectiveAuthUserOnLogin = resolveEffectiveAuthUserOnLogin;
+    window.isAccountSafeToOverwriteAsEmptyShell = isAccountSafeToOverwriteAsEmptyShell;
+    window.selectAdminTransferSourceUser = selectAdminTransferSourceUser;
+    window.openAdminAccountTransferForUser = openAdminAccountTransferForUser;
+    window.updateAdminTransferEmailValidationUI = updateAdminTransferEmailValidationUI;
+    window.loadAdminAccountTransferHistory = loadAdminAccountTransferHistory;
+    window.adminTransferAccountEmail = adminTransferAccountEmail;
+    window.renderAdminAccountTransferView = renderAdminAccountTransferView;
     window.getStoryReactionsList = getStoryReactionsList;
     window.updateStoryViewersUI = updateStoryViewersUI;
     window.renderViewersSheetTab = renderViewersSheetTab;
@@ -27181,6 +28181,66 @@ document.getElementById('admin-tab-analytics-btn')?.addEventListener('click', ()
 
 document.getElementById('admin-tab-controls-btn')?.addEventListener('click', () => {
     switchAdminTab('controls');
+});
+
+document.getElementById('admin-tab-account-transfer-btn')?.addEventListener('click', () => {
+    switchAdminTab('account-transfer');
+});
+
+document.getElementById('admin-transfer-source-search')?.addEventListener('input', () => {
+    renderAdminAccountTransferView();
+});
+
+document.getElementById('admin-transfer-new-email-input')?.addEventListener('input', () => {
+    updateAdminTransferEmailValidationUI();
+});
+
+document.getElementById('admin-transfer-confirm-email-input')?.addEventListener('input', () => {
+    updateAdminTransferEmailValidationUI();
+});
+
+document.getElementById('admin-transfer-refresh-btn')?.addEventListener('click', async () => {
+    await loadAdminUsers();
+    await loadAdminAccountTransferHistory();
+    renderAdminAccountTransferView();
+});
+
+document.getElementById('admin-transfer-submit-btn')?.addEventListener('click', async () => {
+    const newEmail = document.getElementById('admin-transfer-new-email-input')?.value || '';
+    const confirmEmail = document.getElementById('admin-transfer-confirm-email-input')?.value || '';
+    const reason = document.getElementById('admin-transfer-reason-input')?.value || '';
+    const deleteToggle = document.getElementById('admin-transfer-delete-old-email-toggle');
+    const deleteOldEmail = deleteToggle ? Boolean(deleteToggle.checked) : true;
+    const submitBtn = document.getElementById('admin-transfer-submit-btn');
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+        const result = await adminTransferAccountEmail({
+            sourceUid: adminTransferSelectedUid,
+            newEmail,
+            confirmEmail,
+            reason,
+            deleteOldEmail
+        });
+        if (!result?.ok) {
+            const feedbackEl = document.getElementById('admin-transfer-email-feedback');
+            if (feedbackEl) {
+                feedbackEl.className = 'admin-transfer-email-feedback is-error';
+                feedbackEl.textContent = result?.error || 'Não foi possível concluir a troca de e-mail.';
+            }
+            showToast('Troca Bloqueada 🛡️', result?.error || 'Verifique os dados informados.', 'red');
+            return;
+        }
+        const newInp = document.getElementById('admin-transfer-new-email-input');
+        const confInp = document.getElementById('admin-transfer-confirm-email-input');
+        const reasonInp = document.getElementById('admin-transfer-reason-input');
+        if (newInp) newInp.value = '';
+        if (confInp) confInp.value = '';
+        if (reasonInp) reasonInp.value = '';
+        updateAdminTransferEmailValidationUI();
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
 });
 
 document.getElementById('admin-open-analytics-quick-btn')?.addEventListener('click', () => {
@@ -44479,6 +45539,13 @@ document.getElementById('publish-post-btn')?.addEventListener('click', async () 
                 showToast('Post Privado Salvo 🔒', 'Sua publicação privada foi salva e só aparece para você.', 'yellow');
             } else {
                 showToast('Post publicado', 'Sua foto ou vídeo foi enviado com sucesso.', 'green');
+                if (typeof dispatchCreatorPostPublishedNotification === 'function') {
+                    dispatchCreatorPostPublishedNotification(
+                        { ...postDoc, id: postDocRef?.id || '' },
+                        currentProfile,
+                        postDocRef?.id || ''
+                    ).catch(() => {});
+                }
             }
             resetPostComposer();
             document.getElementById('screenshot-gallery-overlay')?.classList.remove('active');
@@ -51734,16 +52801,24 @@ export const APP_PERMISSIONS_CONFIG = [
         icon: 'map-pin',
         desc: 'Compartilhar localização em tempo real no chat',
         requestFn: async () => {
+            const policy = typeof document !== 'undefined' ? (document.permissionsPolicy || document.featurePolicy) : null;
+            if (policy && typeof policy.allowsFeature === 'function' && !policy.allowsFeature('geolocation')) {
+                return false;
+            }
             if (typeof navigator !== 'undefined' && navigator.geolocation && navigator.geolocation.getCurrentPosition) {
                 return new Promise((resolve) => {
-                    navigator.geolocation.getCurrentPosition(
-                        () => resolve(true),
-                        (err) => {
-                            if (err && err.code === 1) resolve(false);
-                            else resolve(true);
-                        },
-                        { timeout: 6000 }
-                    );
+                    try {
+                        navigator.geolocation.getCurrentPosition(
+                            () => resolve(true),
+                            (err) => {
+                                if (err && err.code === 1) resolve(false);
+                                else resolve(true);
+                            },
+                            { timeout: 6000 }
+                        );
+                    } catch (_) {
+                        resolve(false);
+                    }
                 });
             }
             return true;
@@ -66115,6 +67190,9 @@ export async function saveChannelPlaylist(overrideData = null) {
 
     const targetId = (overrideData && overrideData.id) ? String(overrideData.id) : editingChannelPlaylistId;
     const existingList = getChannelPlaylistsForUser(currentProfile);
+    const existingTargetPl = targetId ? (existingList.find(pl => pl.id === targetId) || null) : null;
+    const prevPlaylistVideoIds = Array.isArray(existingTargetPl?.videoIds) ? existingTargetPl.videoIds.map(String) : [];
+    const addedPlaylistVideoIds = selectedVideoIds.filter(vid => !prevPlaylistVideoIds.includes(String(vid)));
     const now = Date.now();
     let savedPlaylist = null;
     let nextList = [];
@@ -66146,6 +67224,14 @@ export async function saveChannelPlaylist(overrideData = null) {
     }
 
     await persistChannelPlaylistsList(nextList);
+    if (addedPlaylistVideoIds.length > 0 && typeof dispatchCreatorActivityNotification === 'function') {
+        dispatchCreatorActivityNotification('creator_playlist_video', {
+            creatorUid: currentUser.uid,
+            creatorProfile: currentProfile,
+            channelUid: currentUser.uid,
+            playlistId: savedPlaylist?.id || ''
+        }).catch(() => {});
+    }
     closeChannelPlaylistScreen();
     renderChannelScreen();
     showToast(
@@ -69110,6 +70196,17 @@ export async function deleteChannelCommunityPost(commPostId, options = {}) {
         try {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
+        if (typeof dispatchCreatorActivityNotification === 'function') {
+            const commEventType = pollPayload
+                ? 'creator_community_poll'
+                : (savedMediaIds.length > 0 ? 'creator_community_image' : 'creator_community_text');
+            dispatchCreatorActivityNotification(commEventType, {
+                creatorUid: currentUser.uid,
+                creatorProfile: currentProfile,
+                channelUid: currentUser.uid,
+                commPostId: commId
+            }).catch(() => {});
+        }
         if (typeof trackPlatformBehaviorEvent === 'function') {
             trackPlatformBehaviorEvent('channel_post', { force: true });
         }
@@ -69670,6 +70767,17 @@ export async function publishChannelCommunityPost() {
         try {
             await setDoc(doc(db, 'users', currentUser.uid), { channelCommunityPosts: nextList, updatedAt: Date.now() }, { merge: true });
         } catch (_) {}
+        if (typeof dispatchCreatorActivityNotification === 'function') {
+            const commEventType = pollPayload
+                ? 'creator_community_poll'
+                : (savedMediaIds.length > 0 ? 'creator_community_image' : 'creator_community_text');
+            dispatchCreatorActivityNotification(commEventType, {
+                creatorUid: currentUser.uid,
+                creatorProfile: currentProfile,
+                channelUid: currentUser.uid,
+                commPostId: commId
+            }).catch(() => {});
+        }
         if (typeof trackPlatformBehaviorEvent === 'function') {
             trackPlatformBehaviorEvent('channel_post', { force: true });
         }
@@ -69891,6 +70999,7 @@ export async function updateChannelManagedPost(postId, updates = {}) {
     }
     if (Object.keys(payload).length === 0) return { success: false, reason: 'empty_updates' };
 
+    const prevChannelFmt = post ? classifyChannelPostFormat(post) : '';
     if (post) {
         Object.assign(post, payload);
     }
@@ -69898,6 +71007,14 @@ export async function updateChannelManagedPost(postId, updates = {}) {
         await updateDoc(doc(db, 'posts', idStr), payload);
     } catch (err) {
         console.warn('Erro ao atualizar mídia do canal no Firestore:', err);
+    }
+    if (payload.channelFormat === 'podcast' && prevChannelFmt !== 'podcasts' && (!post || !isPostPrivate(post)) && typeof dispatchCreatorActivityNotification === 'function') {
+        dispatchCreatorActivityNotification('creator_podcast_new', {
+            creatorUid: post?.authorUid || currentUser?.uid || '',
+            creatorProfile: currentProfile,
+            channelUid: post?.authorUid || currentUser?.uid || '',
+            postId: idStr
+        }).catch(() => {});
     }
 
     if (activeChannelViewerPostId && String(activeChannelViewerPostId) === idStr) {
@@ -73234,6 +74351,26 @@ export async function acceptLivePkInvite(inviteOverride = null) {
     setVortexLiveMode('pk');
     updateLivePlayerIdentityUI();
     startLivePkTimer();
+    if (typeof dispatchCreatorActivityNotification === 'function') {
+        if (recipientUid) {
+            dispatchCreatorActivityNotification('creator_live_pk', {
+                creatorUid: recipientUid,
+                creatorProfile: recipientUid === currentUser.uid ? currentProfile : null,
+                fallbackName: recipientHandle,
+                channelUid: recipientUid,
+                liveId: myLiveId
+            }).catch(() => {});
+        }
+        if (invite.fromHostUid && invite.fromHostUid !== recipientUid) {
+            dispatchCreatorActivityNotification('creator_live_pk', {
+                creatorUid: invite.fromHostUid,
+                creatorProfile: invite.fromHostUid === currentUser.uid ? currentProfile : null,
+                fallbackName: invite.fromHostName || partnerHandle,
+                channelUid: invite.fromHostUid,
+                liveId: fromLiveId
+            }).catch(() => {});
+        }
+    }
     await connectPkHostsWebRTC(pkMatchId, false);
     appendLiveChatItemToDOM({
         sender: 'SISTEMA',
@@ -74049,6 +75186,14 @@ export async function startVortexLive(options = {}) {
         try {
             await setDoc(doc(db, 'lives', liveId), liveDoc, { merge: true });
         } catch (_) {}
+    }
+    if (typeof dispatchCreatorActivityNotification === 'function') {
+        dispatchCreatorActivityNotification('creator_live_started', {
+            creatorUid: currentUser.uid,
+            creatorProfile: currentProfile,
+            channelUid: currentUser.uid,
+            liveId
+        }).catch(() => {});
     }
     if (typeof trackPlatformBehaviorEvent === 'function') trackPlatformBehaviorEvent('live', { force: true });
 
@@ -79191,6 +80336,28 @@ async function gdriveUploadFileMultipart(token, { name, mimeType, parentId, byte
     }, fetchFn);
 }
 
+export function formatGoogleDriveErrorPTBR(rawMsg = '') {
+    const msg = String(rawMsg || '').trim();
+    if (!msg) return 'Falha ao comunicar com o Google Drive. Tente novamente.';
+    const lower = msg.toLowerCase();
+    if (lower.includes('has not been used') || lower.includes('is disabled')) {
+        return 'A Google Drive API ainda está desativada ou em propagação no servidor. Aguarde 1 minuto e tente novamente.';
+    }
+    if (lower.includes('invalid credentials') || lower.includes('unauthenticated') || lower.includes('401')) {
+        return 'Sessão do Google Drive expirou. Clique em "Desconectar" e conecte com o Google Drive novamente.';
+    }
+    if (lower.includes('insufficient') || lower.includes('permission') || lower.includes('403')) {
+        return 'Permissão do Google Drive insuficiente. Reconecte autorizando o acesso à pasta de backup.';
+    }
+    if (lower.includes('storagequotaexceeded') || lower.includes('quota')) {
+        return 'Espaço do seu Google Drive está cheio ou limite de envios excedido. Você também pode baixar o ZIP no PC.';
+    }
+    if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network')) {
+        return 'Sem conexão com a internet no momento. Verifique sua rede e tente novamente.';
+    }
+    return msg.length > 220 ? `${msg.slice(0, 217)}...` : msg;
+}
+
 export async function uploadVortexBackupToGoogleDrive(options = {}) {
     const session = getGoogleDriveBackupSession();
     if (!session?.accessToken) {
@@ -79247,11 +80414,12 @@ export async function uploadVortexBackupToGoogleDrive(options = {}) {
         return { ok: true, folderName: pkg.folderName, rootFolderId, subfolderIds, counts: pkg.counts, filesCount: pkg.entries.length };
     } catch (err) {
         console.warn('[Backup Drive] Erro ao enviar backup:', err);
-        updateBackupProgressUI(0, `Erro: ${err?.message || 'Falha no Google Drive'}`, true);
+        const friendlyErr = formatGoogleDriveErrorPTBR(err?.message);
+        updateBackupProgressUI(0, `Erro: ${friendlyErr}`, true);
         if (!options.silent && typeof showToast === 'function') {
-            showToast('Erro no Backup', err?.message || 'Falha ao enviar para o Google Drive.', 'red');
+            showToast('Erro no Backup', friendlyErr, 'red');
         }
-        return { ok: false, error: err?.message || 'upload_error' };
+        return { ok: false, error: friendlyErr };
     }
 }
 
@@ -79444,11 +80612,12 @@ export async function restoreVortexBackupFromGoogleDrive(options = {}) {
         return res;
     } catch (err) {
         console.warn('[Backup Drive] Erro ao restaurar:', err);
-        updateBackupProgressUI(0, `Erro: ${err?.message || 'Falha ao restaurar'}`, true);
+        const friendlyErr = formatGoogleDriveErrorPTBR(err?.message);
+        updateBackupProgressUI(0, `Erro: ${friendlyErr}`, true);
         if (!options.silent && typeof showToast === 'function') {
-            showToast('Erro na Restauração', err?.message || 'Não foi possível restaurar o backup do Google Drive.', 'red');
+            showToast('Erro na Restauração', friendlyErr, 'red');
         }
-        return { ok: false, error: err?.message || 'restore_error' };
+        return { ok: false, error: friendlyErr };
     }
 }
 
@@ -79697,6 +80866,7 @@ if (typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
     window.VORTEX_BACKUP_DEFAULT_FOLDER = VORTEX_BACKUP_DEFAULT_FOLDER;
     window.VORTEX_BACKUP_SUBFOLDERS = VORTEX_BACKUP_SUBFOLDERS;
+    window.formatGoogleDriveErrorPTBR = formatGoogleDriveErrorPTBR;
     window.getVortexBackupConfig = getVortexBackupConfig;
     window.saveVortexBackupConfig = saveVortexBackupConfig;
     window.getGoogleDriveBackupSession = getGoogleDriveBackupSession;

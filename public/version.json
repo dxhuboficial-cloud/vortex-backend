@@ -1,6 +1,6 @@
 {
-  "version": "1.0.401",
-  "build": 401,
+  "version": "1.0.405",
+  "build": 405,
   "releaseDate": "2026-12-15",
-  "notes": "Tela propria Copiar de Segurança em Configuracoes com Google Drive (pasta backup vortex1 com subpastas separadas), Configurar Backup, Restaurar Backup e Download/Restauracao ZIP no PC (v1.0.401)"
+  "notes": "Correcao de Permissions-Policy para geolocalizacao (geolocation=(self)) no Hosting e guarda preventiva no cliente (v1.0.405)"
 }
