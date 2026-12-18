@@ -45789,13 +45789,34 @@ body.games-screen-active #main-fab-btn {
 }
 
 .backup-security-open-btn {
-    display: inline-flex;
+    display: inline-flex !important;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     background: linear-gradient(135deg, #0ea5e9, #38bdf8);
     color: #04131c;
-    font-weight: 800;
+    font-weight: 800 !important;
+    font-size: 0.8rem !important;
+    padding: 8px 14px !important;
+    border-radius: 10px !important;
     border: none;
+    cursor: pointer !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.2s ease !important;
+}
+
+.backup-security-open-btn i,
+.backup-security-open-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.backup-security-open-btn:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45) !important;
+    transform: translateY(-1px);
 }
 
 #backup-security-panel.backup-security-screen {
@@ -46523,6 +46544,26 @@ body.games-screen-active #main-fab-btn {
 .platform-rules-setting-row {
     border: 1px solid rgba(250, 204, 21, 0.32);
     background: linear-gradient(135deg, rgba(250, 204, 21, 0.09), rgba(15, 23, 42, 0.72));
+}
+
+.legal-guide-open-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px !important;
+    border-radius: 10px !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.2s ease !important;
+}
+
+.legal-guide-open-btn:hover {
+    filter: brightness(1.14);
+    transform: translateY(-1px);
 }
 
 .legal-guide-open-btn.is-terms {
