@@ -1,6 +1,6 @@
 {
-  "version": "1.0.407",
-  "build": 407,
+  "version": "1.0.408",
+  "build": 408,
   "releaseDate": "2026-12-15",
-  "notes": "Botoes arredondados e padronizados (Copiar de Seguranca, Ver Termos, Abrir Manual e Ver Regras) nas Configuracoes (v1.0.407)"
+  "notes": "Layout vertical organizado no card Copiar de Seguranca (sem amassar titulo, selo Google Drive & ZIP ou texto) e espacamento nos cards de Termos, Manual e Regras (v1.0.408)"
 }

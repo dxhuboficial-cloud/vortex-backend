@@ -2,7 +2,7 @@
    VORTEX VIP ⚡ - Service Worker Oficial PWA
    ========================================================================== */
 
-const CACHE_NAME = 'vortex-vip-v1.0.407';
+const CACHE_NAME = 'vortex-vip-v1.0.408';
 
 // App Shell enxuto para instalação/atualização rápida em redes móveis (~2MB mais leve);
 // ícones extras e sons são armazenados sob demanda pelo cache-first local.
@@ -13,8 +13,8 @@ const PRECACHE_ASSETS = [
   '/terms.html',
   '/manual.html',
   '/rules.html',
-  '/style.css?v=1.0.407',
-  '/script.js?v=1.0.407',
+  '/style.css?v=1.0.408',
+  '/script.js?v=1.0.408',
   '/manifest.json',
   '/icons/vortex-vip-192.png',
   '/favicon.ico'

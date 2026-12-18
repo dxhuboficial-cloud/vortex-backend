@@ -45764,24 +45764,46 @@ body.games-screen-active #main-fab-btn {
 .backup-security-setting-row {
     border: 1px solid rgba(56, 189, 248, 0.34);
     background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(57, 255, 20, 0.06));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.backup-security-setting-row .setting-info {
+    width: 100%;
+    min-width: 0;
+}
+
+.backup-security-setting-row .beta-tester-setting-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 8px;
 }
 
 .backup-security-setting-title {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
 }
 
 .backup-inline-icon {
     width: 16px;
     height: 16px;
     color: #38bdf8;
+    flex-shrink: 0;
 }
 
 .backup-setting-status-badge {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    line-height: 1.2;
     font-size: 0.68rem;
     font-weight: 800;
-    padding: 2px 8px;
+    padding: 3px 9px;
     border-radius: 999px;
     background: rgba(56, 189, 248, 0.16);
     border: 1px solid rgba(56, 189, 248, 0.42);
@@ -45793,6 +45815,7 @@ body.games-screen-active #main-fab-btn {
     align-items: center;
     justify-content: center;
     gap: 6px;
+    width: 100%;
     background: linear-gradient(135deg, #0ea5e9, #38bdf8);
     color: #04131c;
     font-weight: 800 !important;
@@ -46534,16 +46557,26 @@ body.games-screen-active #main-fab-btn {
 .terms-of-use-setting-row {
     border: 1px solid rgba(57, 255, 20, 0.28);
     background: linear-gradient(135deg, rgba(57, 255, 20, 0.08), rgba(15, 23, 42, 0.72));
+    gap: 12px;
 }
 
 .user-manual-setting-row {
     border: 1px solid rgba(56, 189, 248, 0.28);
     background: linear-gradient(135deg, rgba(14, 165, 233, 0.08), rgba(15, 23, 42, 0.72));
+    gap: 12px;
 }
 
 .platform-rules-setting-row {
     border: 1px solid rgba(250, 204, 21, 0.32);
     background: linear-gradient(135deg, rgba(250, 204, 21, 0.09), rgba(15, 23, 42, 0.72));
+    gap: 12px;
+}
+
+.terms-of-use-setting-row .setting-info,
+.user-manual-setting-row .setting-info,
+.platform-rules-setting-row .setting-info {
+    min-width: 0;
+    flex: 1;
 }
 
 .legal-guide-open-btn {
