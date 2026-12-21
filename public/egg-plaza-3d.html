@@ -583,6 +583,73 @@
             padding: 8px 10px;
             font-size: 13px;
         }
+        .modal-subtabs {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            flex-shrink: 0;
+        }
+        .modal-subtab-btn {
+            flex: 1;
+            border: 1.5px solid rgba(255,255,255,0.25);
+            background: rgba(255,255,255,0.08);
+            color: #e2e8f0;
+            border-radius: 8px;
+            padding: 7px 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .modal-subtab-btn.active {
+            background: #ffcc00;
+            color: #000;
+            border-color: #fff;
+        }
+        .buy-btn {
+            background: #16a34a;
+            color: #fff;
+        }
+        .buy-btn:disabled {
+            background: #444;
+            color: #999;
+            cursor: not-allowed;
+        }
+        .cancel-btn {
+            background: #dc2626;
+            color: #fff;
+        }
+        .online-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #39ff14;
+            margin-right: 5px;
+            box-shadow: 0 0 6px #39ff14;
+        }
+        .trade-incoming-card {
+            background: #1e2d3d;
+            border: 1.5px solid #00ced1;
+            border-radius: 8px;
+            padding: 8px;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        .trade-incoming-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .trade-select {
+            width: 100%;
+            background: #0f172a;
+            color: #fff;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            padding: 6px;
+            margin-top: 5px;
+            font-size: 12px;
+        }
 
         /* Janela de Conquistas */
         #achievements-window {
@@ -849,30 +916,44 @@
         <p id="code-status"></p>
     </div>
 
-    <!-- JANELA DE TROCA -->
+    <!-- JANELA DE TROCA REAL ONLINE -->
     <div id="trade-window" class="modal-window">
         <div class="window-header">
-            <span>🔄 Troca de Pets</span>
+            <span>🔄 Troca de Pets Online</span>
             <span id="close-trade" class="close-btn">&times;</span>
         </div>
-        <div class="trade-container">
-            <div class="trade-side">
-                <strong>Seus Pets</strong>
-                <div id="player-trade-list" class="trade-list"></div>
-            </div>
-            <div class="trade-side">
-                <strong>Oferta do NPC</strong>
-                <div id="npc-trade-offer" class="trade-list"></div>
-            </div>
+        <div class="modal-subtabs">
+            <button type="button" id="trade-tab-send" class="modal-subtab-btn active">🟢 Enviar Proposta</button>
+            <button type="button" id="trade-tab-incoming" class="modal-subtab-btn">📩 Recebidas (<span id="trade-incoming-count">0</span>)</button>
         </div>
-        <button id="confirm-trade-btn" class="quest-claim-btn">Confirmar Troca</button>
+        <div id="trade-send-view" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+            <div class="trade-container">
+                <div class="trade-side">
+                    <strong>Seus Pets</strong>
+                    <div id="player-trade-list" class="trade-list"></div>
+                </div>
+                <div class="trade-side">
+                    <strong>Online no Jogo</strong>
+                    <div id="online-players-list" class="trade-list"></div>
+                </div>
+            </div>
+            <button id="confirm-trade-btn" class="quest-claim-btn">Enviar Proposta de Troca</button>
+            <div id="trade-outgoing-list" style="margin-top:8px;max-height:92px;overflow-y:auto;"></div>
+        </div>
+        <div id="trade-incoming-view" style="display:none;flex-direction:column;flex:1;overflow-y:auto;margin-top:8px;">
+            <div id="trade-incoming-list"></div>
+        </div>
     </div>
 
-    <!-- JANELA DO MERCADO -->
+    <!-- JANELA DO MERCADO REAL -->
     <div id="marketplace-window" class="modal-window">
         <div class="window-header">
-            <span>🛒 Mercado de Pets (Cliques)</span>
+            <span>🛒 Mercado de Pets (Real • Cliques)</span>
             <span id="close-marketplace" class="close-btn">&times;</span>
+        </div>
+        <div class="modal-subtabs">
+            <button type="button" id="market-tab-buy" class="modal-subtab-btn active">🛍️ Comprar Pets</button>
+            <button type="button" id="market-tab-sell" class="modal-subtab-btn">🏷️ Vender Meus Pets</button>
         </div>
         <div id="marketplace-list"></div>
     </div>
@@ -935,7 +1016,33 @@
             // --- PARÂMETROS VORTEX VIP ---
             const urlParams = new URLSearchParams(window.location.search);
             const currentUid = (urlParams.get('uid') || 'guest').replace(/[^a-zA-Z0-9_-]/g, '');
+            const currentPlayerName = (urlParams.get('name') || 'Jogador VIP').trim().slice(0, 60) || 'Jogador VIP';
             const initialBalance = Number(urlParams.get('balance'));
+
+            function gerarPetId(prefix = 'pet') {
+                return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+            }
+
+            function garantirPetId(pet) {
+                if (pet && !pet.petId) pet.petId = gerarPetId('pet');
+                return pet;
+            }
+
+            // ESTADO SOCIAL EM TEMPO REAL (VORTEX VIP FIRESTORE)
+            const socialState = {
+                clicksRanking: [],
+                rebirthsRanking: [],
+                onlinePlayers: [],
+                marketListings: [],
+                incomingTrades: [],
+                outgoingTrades: []
+            };
+            let settledTradeIds = [];
+            let claimedSaleIds = [];
+            let activeMarketTab = 'buy';
+            let activeTradeTab = 'send';
+            let pendingMarketListPet = null;
+            let pendingTradeOfferPet = null;
 
             // --- REGRAS ECONÔMICAS OFICIAIS VORTEX VIP ---
             const VALOR_MOEDA_REAL = 0.01;
@@ -1152,6 +1259,26 @@
                 } catch (_) {}
             }
 
+            function enviarStatsParaVortex(isOnline = true) {
+                enviarMensagemPai({
+                    type: 'vortex_eggplaza_sync_stats',
+                    totalClicks: Math.floor(totalCliquesHistorico),
+                    currentClicks: Math.floor(cliques),
+                    rebirths: Math.floor(rebirths),
+                    petsCount: inventarioPets.length,
+                    online: isOnline
+                });
+            }
+
+            function atualizarBadgeTroca() {
+                const count = Array.isArray(socialState.incomingTrades) ? socialState.incomingTrades.length : 0;
+                const badgeEl = document.getElementById('trade-incoming-count');
+                if (badgeEl) badgeEl.innerText = String(count);
+                if (btnTrade) {
+                    btnTrade.innerText = count > 0 ? `🔄 TROCAR (${count})` : '🔄 TROCAR';
+                }
+            }
+
             function adicionarCliques(qtd) {
                 const inc = Math.max(0, Math.floor(qtd));
                 if (inc <= 0) return;
@@ -1361,19 +1488,111 @@
                 });
             }
 
-            // --- SISTEMA DE MERCADO (VENDA DE PETS POR CLIQUES) ---
+            // --- SISTEMA DE MERCADO REAL (COMPRAR / VENDER / CANCELAR COM CLIQUES) ---
+            function calcularPrecoMercadoPet(pet) {
+                return Math.max(25, Math.min(999999, Math.floor((pet.yield * 15) * (pet.level || 1) * (pet.isShiny ? 2 : 1))));
+            }
+
+            function serializarPetParaRede(pet) {
+                garantirPetId(pet);
+                return {
+                    petId: pet.petId,
+                    petNome: pet.petNome,
+                    petCor: pet.petCor,
+                    corHex: pet.corHex,
+                    yield: pet.yield,
+                    level: pet.level || 1,
+                    isShiny: Boolean(pet.isShiny)
+                };
+            }
+
+            const marketTabBuyBtn = document.getElementById('market-tab-buy');
+            const marketTabSellBtn = document.getElementById('market-tab-sell');
+            if (marketTabBuyBtn) {
+                marketTabBuyBtn.addEventListener('click', () => {
+                    activeMarketTab = 'buy';
+                    marketTabBuyBtn.classList.add('active');
+                    marketTabSellBtn?.classList.remove('active');
+                    renderizarMercado();
+                });
+            }
+            if (marketTabSellBtn) {
+                marketTabSellBtn.addEventListener('click', () => {
+                    activeMarketTab = 'sell';
+                    marketTabSellBtn.classList.add('active');
+                    marketTabBuyBtn?.classList.remove('active');
+                    renderizarMercado();
+                });
+            }
+
             function renderizarMercado() {
                 const marketList = document.getElementById('marketplace-list');
+                if (!marketList) return;
                 marketList.innerHTML = "";
-                const petsVendaveis = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
 
+                if (activeMarketTab === 'buy') {
+                    const listings = Array.isArray(socialState.marketListings) ? socialState.marketListings : [];
+                    if (listings.length === 0) {
+                        marketList.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Nenhum pet anunciado no mercado agora.<br><small>Use a aba \"Vender Meus Pets\" para anunciar o seu!</small></div>";
+                        return;
+                    }
+                    listings.forEach(listing => {
+                        const pet = listing.pet || {};
+                        const isMine = String(listing.sellerUid) === String(currentUid);
+                        const preco = Math.max(25, Math.floor(Number(listing.priceClicks) || 25));
+                        const item = document.createElement('div');
+                        item.className = 'market-item';
+                        item.innerHTML = `
+                            <div style="min-width:0;">
+                                <strong style="color:${pet.isShiny ? '#ffd700' : (pet.corHex || '#fff')}">${pet.petNome || 'Pet'} (Nv. ${pet.level || 1})</strong><br>
+                                <span style="color:#00ffcc;font-size:11px;">+${pet.yield || 1} clq/s • ${isMine ? 'Seu anúncio' : ('Vendedor: ' + (listing.sellerName || 'Jogador VIP'))}</span>
+                            </div>
+                        `;
+                        const actionBtn = document.createElement('button');
+                        actionBtn.className = isMine ? 'pet-btn cancel-btn' : 'pet-btn buy-btn';
+                        actionBtn.style.cssText = 'width:auto;margin:0;padding:8px 11px;white-space:nowrap;';
+                        if (isMine) {
+                            actionBtn.innerText = 'CANCELAR';
+                            actionBtn.addEventListener('click', () => {
+                                actionBtn.disabled = true;
+                                enviarMensagemPai({
+                                    type: 'vortex_eggplaza_market_cancel',
+                                    listingId: listing.id
+                                });
+                            });
+                        } else {
+                            actionBtn.innerText = `COMPRAR (${preco.toLocaleString('pt-BR')} clq)`;
+                            if (cliques < preco) actionBtn.disabled = true;
+                            actionBtn.addEventListener('click', () => {
+                                if (cliques < preco) {
+                                    tocarSom('erro');
+                                    mostrarAviso(`Cliques insuficientes! Você precisa de ${preco.toLocaleString('pt-BR')} cliques.`, 'red');
+                                    return;
+                                }
+                                actionBtn.disabled = true;
+                                enviarMensagemPai({
+                                    type: 'vortex_eggplaza_market_buy',
+                                    listingId: listing.id,
+                                    buyerClicks: Math.floor(cliques)
+                                });
+                            });
+                        }
+                        item.appendChild(actionBtn);
+                        marketList.appendChild(item);
+                    });
+                    return;
+                }
+
+                // Aba Vender Meus Pets (anuncia no mercado real)
+                const petsVendaveis = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
                 if (petsVendaveis.length === 0) {
-                    marketList.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Nenhum pet disponível para venda.<br><small>(Desequipe ou retire da creche primeiro)</small></div>";
+                    marketList.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Nenhum pet disponível para anunciar.<br><small>(Desequipe ou retire da creche primeiro)</small></div>";
                     return;
                 }
 
                 petsVendaveis.forEach(pet => {
-                    const precoVenda = Math.max(25, Math.min(100000, Math.floor((pet.yield * 15) * (pet.level || 1) * (pet.isShiny ? 2 : 1))));
+                    garantirPetId(pet);
+                    const precoVenda = calcularPrecoMercadoPet(pet);
                     const item = document.createElement('div');
                     item.className = 'market-item';
                     item.innerHTML = `
@@ -1381,20 +1600,23 @@
                             <strong style="color:${pet.isShiny ? '#ffd700' : pet.corHex}">${pet.petNome} (Nv. ${pet.level || 1})</strong><br>
                             <span style="color:#00ffcc;font-size:11px;">+${pet.yield} clq/s</span>
                         </div>
-                        <button class="pet-btn sell-btn" style="width:auto;margin:0;padding:8px 12px;">VENDER (+${precoVenda.toLocaleString('pt-BR')} clq)</button>
+                        <button class="pet-btn sell-btn" style="width:auto;margin:0;padding:8px 12px;white-space:nowrap;">ANUNCIAR (${precoVenda.toLocaleString('pt-BR')} clq)</button>
                     `;
                     item.querySelector('.sell-btn').addEventListener('click', () => {
                         const idx = inventarioPets.indexOf(pet);
-                        if (idx > -1) {
-                            inventarioPets.splice(idx, 1);
-                            adicionarCliques(precoVenda);
-                            tocarSom('compra');
-                            verificarConquista('petsVendidos', 1);
-                            salvarProgresso();
-                            renderizarInventario();
-                            renderizarMercado();
-                            atualizarMultiplicadorUI();
-                        }
+                        if (idx === -1) return;
+                        pendingMarketListPet = { ...pet };
+                        inventarioPets.splice(idx, 1);
+                        salvarProgresso();
+                        renderizarInventario();
+                        renderizarMercado();
+                        atualizarMultiplicadorUI();
+                        enviarMensagemPai({
+                            type: 'vortex_eggplaza_market_list',
+                            pet: serializarPetParaRede(pet),
+                            priceClicks: precoVenda
+                        });
+                        enviarStatsParaVortex(true);
                     });
                     marketList.appendChild(item);
                 });
@@ -1410,27 +1632,43 @@
                 if (noPetHint) noPetHint.style.display = inventarioPets.length === 0 ? 'block' : 'none';
             }
 
-            // --- SISTEMA DE RANKING (SIMULADO) ---
+            // --- RANKING DE CLIQUES REAL (USUÁRIOS VORTEX VIP) ---
             function renderizarLeaderboard() {
-                const jogadoresFalsos = [
-                    { nome: 'xX_ProGamer_Xx', score: 1500000 },
-                    { nome: 'ReiDosPets', score: 980000 },
-                    { nome: 'DonaDoJogo', score: 750000 },
-                    { nome: 'NoobMaster69', score: 420000 },
-                    { nome: 'ClickerGod', score: 210000 },
-                    { nome: 'Moedeiro', score: 85000 },
-                    { nome: 'AFK_Player', score: 12000 },
-                ];
+                const remoteList = Array.isArray(socialState.clicksRanking) ? socialState.clicksRanking : [];
+                const mapPlayers = new Map();
+                remoteList.forEach(p => {
+                    if (!p || !p.uid) return;
+                    mapPlayers.set(String(p.uid), {
+                        uid: String(p.uid),
+                        nome: String(p.displayName || 'Jogador VIP'),
+                        score: Math.max(0, Math.floor(Number(p.totalClicks) || 0)),
+                        online: Boolean(p.online),
+                        isPlayer: String(p.uid) === String(currentUid)
+                    });
+                });
+                const myExisting = mapPlayers.get(String(currentUid));
+                mapPlayers.set(String(currentUid), {
+                    uid: String(currentUid),
+                    nome: myExisting?.nome || currentPlayerName,
+                    score: Math.max(myExisting?.score || 0, Math.floor(totalCliquesHistorico)),
+                    online: true,
+                    isPlayer: true
+                });
 
-                const jogadorAtual = { nome: 'Você', score: totalCliquesHistorico, isPlayer: true };
-                const listaCompleta = [...jogadoresFalsos, jogadorAtual];
+                const listaCompleta = Array.from(mapPlayers.values());
                 listaCompleta.sort((a, b) => b.score - a.score);
 
                 listaRanking.innerHTML = "";
+                if (listaCompleta.length === 0) {
+                    listaRanking.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Aguardando jogadores da VORTEX VIP...</div>";
+                    return;
+                }
                 listaCompleta.forEach((p, index) => {
                     const item = document.createElement('div');
                     item.className = `rank-item ${p.isPlayer ? 'player' : ''}`;
-                    item.innerHTML = `<span class="rank-name">${index + 1}. ${p.nome}</span> <span class="rank-score">${Math.floor(p.score).toLocaleString('pt-BR')} clq</span>`;
+                    const dot = p.online ? '<span class="online-dot"></span>' : '';
+                    const youTag = p.isPlayer ? ' (Você)' : '';
+                    item.innerHTML = `<span class="rank-name">${index + 1}. ${dot}${p.nome}${youTag}</span> <span class="rank-score">${Math.floor(p.score).toLocaleString('pt-BR')} clq</span>`;
                     listaRanking.appendChild(item);
                 });
             }
@@ -1484,26 +1722,46 @@
                 }
             });
 
-            // --- SISTEMA DE RANKING DE REBIRTHS (SIMULADO) ---
+            // --- RANKING DE REBIRTHS REAL (USUÁRIOS VORTEX VIP) ---
             function renderizarRebirthLeaderboard() {
                 const rebirthLeaderboardList = document.getElementById('rebirth-leaderboard-list');
-                const jogadoresFalsos = [
-                    { nome: 'ReiDoRebirth', score: 50 },
-                    { nome: 'Eterno', score: 35 },
-                    { nome: 'LoopMaster', score: 22 },
-                    { nome: 'Ascendido', score: 15 },
-                    { nome: 'Novato+', score: 5 },
-                ];
+                const remoteList = Array.isArray(socialState.rebirthsRanking) ? socialState.rebirthsRanking : [];
+                const mapPlayers = new Map();
+                remoteList.forEach(p => {
+                    if (!p || !p.uid) return;
+                    mapPlayers.set(String(p.uid), {
+                        uid: String(p.uid),
+                        nome: String(p.displayName || 'Jogador VIP'),
+                        score: Math.max(0, Math.floor(Number(p.rebirths) || 0)),
+                        totalClicks: Math.max(0, Math.floor(Number(p.totalClicks) || 0)),
+                        online: Boolean(p.online),
+                        isPlayer: String(p.uid) === String(currentUid)
+                    });
+                });
+                const myExisting = mapPlayers.get(String(currentUid));
+                mapPlayers.set(String(currentUid), {
+                    uid: String(currentUid),
+                    nome: myExisting?.nome || currentPlayerName,
+                    score: Math.max(myExisting?.score || 0, Math.floor(rebirths)),
+                    totalClicks: Math.max(myExisting?.totalClicks || 0, Math.floor(totalCliquesHistorico)),
+                    online: true,
+                    isPlayer: true
+                });
 
-                const jogadorAtual = { nome: 'Você', score: rebirths, isPlayer: true };
-                const listaCompleta = [...jogadoresFalsos, jogadorAtual];
-                listaCompleta.sort((a, b) => b.score - a.score);
+                const listaCompleta = Array.from(mapPlayers.values());
+                listaCompleta.sort((a, b) => (b.score - a.score) || (b.totalClicks - a.totalClicks));
 
                 rebirthLeaderboardList.innerHTML = "";
+                if (listaCompleta.length === 0) {
+                    rebirthLeaderboardList.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Nenhum jogador registrado ainda.</div>";
+                    return;
+                }
                 listaCompleta.forEach((p, index) => {
                     const item = document.createElement('div');
                     item.className = `rank-item ${p.isPlayer ? 'player' : ''}`;
-                    item.innerHTML = `<span class="rank-name">${index + 1}. ${p.nome}</span> <span class="rank-score">${Math.floor(p.score)} Rebirths</span>`;
+                    const dot = p.online ? '<span class="online-dot"></span>' : '';
+                    const youTag = p.isPlayer ? ' (Você)' : '';
+                    item.innerHTML = `<span class="rank-name">${index + 1}. ${dot}${p.nome}${youTag}</span> <span class="rank-score">${Math.floor(p.score)} Rebirths</span>`;
                     rebirthLeaderboardList.appendChild(item);
                 });
             }
@@ -1589,47 +1847,182 @@
                 });
             }
 
-            // --- SISTEMA DE TROCA (SIMULADO) ---
+            // --- SISTEMA DE TROCA REAL ONLINE (USUÁRIOS VORTEX VIP) ---
             let petSelecionadoParaTroca = null;
-            let ofertaNpc = null;
+            let jogadorSelecionadoParaTroca = null;
+
+            const tradeTabSendBtn = document.getElementById('trade-tab-send');
+            const tradeTabIncomingBtn = document.getElementById('trade-tab-incoming');
+            const tradeSendView = document.getElementById('trade-send-view');
+            const tradeIncomingView = document.getElementById('trade-incoming-view');
+            if (tradeTabSendBtn) {
+                tradeTabSendBtn.addEventListener('click', () => {
+                    activeTradeTab = 'send';
+                    tradeTabSendBtn.classList.add('active');
+                    tradeTabIncomingBtn?.classList.remove('active');
+                    if (tradeSendView) tradeSendView.style.display = 'flex';
+                    if (tradeIncomingView) tradeIncomingView.style.display = 'none';
+                    inicializarTroca();
+                });
+            }
+            if (tradeTabIncomingBtn) {
+                tradeTabIncomingBtn.addEventListener('click', () => {
+                    activeTradeTab = 'incoming';
+                    tradeTabIncomingBtn.classList.add('active');
+                    tradeTabSendBtn?.classList.remove('active');
+                    if (tradeSendView) tradeSendView.style.display = 'none';
+                    if (tradeIncomingView) tradeIncomingView.style.display = 'flex';
+                    inicializarTroca();
+                });
+            }
 
             function inicializarTroca() {
-                petSelecionadoParaTroca = null;
-                const todosOsPetsPossiveis = [...eggs, ...ilha2Ovos, ...ilha3Ovos];
-                const petOfertadoInfo = todosOsPetsPossiveis[Math.floor(Math.random() * todosOsPetsPossiveis.length)];
-                ofertaNpc = {
-                    petNome: petOfertadoInfo.petNome,
-                    petCor: petOfertadoInfo.petCor,
-                    yield: petOfertadoInfo.yield,
-                    corHex: petOfertadoInfo.corHex,
-                    isShiny: false,
-                    equipped: false,
-                    inDaycare: false,
-                    level: 1,
-                    mesh: null
-                };
-
-                document.getElementById('npc-trade-offer').innerHTML = `<div class="trade-pet-item">${ofertaNpc.petNome} (+${ofertaNpc.yield} clq/s)</div>`;
-
-                const listaTradeJogador = document.getElementById('player-trade-list');
-                listaTradeJogador.innerHTML = "";
-                const petsParaTroca = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
-
-                if (petsParaTroca.length === 0) {
-                    listaTradeJogador.innerHTML = "<span style='color:#999'>Nenhum pet disponível.</span>";
+                atualizarBadgeTroca();
+                if (activeTradeTab === 'incoming') {
+                    renderizarTrocasRecebidas();
                     return;
                 }
+                petSelecionadoParaTroca = null;
+                jogadorSelecionadoParaTroca = null;
 
-                petsParaTroca.forEach(pet => {
-                    const item = document.createElement('div');
-                    item.className = 'trade-pet-item';
-                    item.innerHTML = `${pet.petNome} (+${pet.yield} clq/s)`;
-                    item.addEventListener('click', () => {
-                        document.querySelectorAll('#player-trade-list .trade-pet-item').forEach(el => el.classList.remove('selected'));
-                        item.classList.add('selected');
-                        petSelecionadoParaTroca = pet;
+                const listaTradeJogador = document.getElementById('player-trade-list');
+                const listaOnline = document.getElementById('online-players-list');
+                const listaEnviadas = document.getElementById('trade-outgoing-list');
+                if (listaTradeJogador) {
+                    listaTradeJogador.innerHTML = "";
+                    const petsParaTroca = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
+                    if (petsParaTroca.length === 0) {
+                        listaTradeJogador.innerHTML = "<span style='color:#999'>Nenhum pet disponível (desequipe primeiro).</span>";
+                    } else {
+                        petsParaTroca.forEach(pet => {
+                            garantirPetId(pet);
+                            const item = document.createElement('div');
+                            item.className = 'trade-pet-item';
+                            item.innerHTML = `${pet.petNome} (+${pet.yield} clq/s)`;
+                            item.addEventListener('click', () => {
+                                document.querySelectorAll('#player-trade-list .trade-pet-item').forEach(el => el.classList.remove('selected'));
+                                item.classList.add('selected');
+                                petSelecionadoParaTroca = pet;
+                            });
+                            listaTradeJogador.appendChild(item);
+                        });
+                    }
+                }
+
+                if (listaOnline) {
+                    listaOnline.innerHTML = "";
+                    const online = Array.isArray(socialState.onlinePlayers) ? socialState.onlinePlayers : [];
+                    if (online.length === 0) {
+                        listaOnline.innerHTML = "<span style='color:#999'>Nenhum outro jogador online agora no Egg Plaza 3D.</span>";
+                    } else {
+                        online.forEach(pl => {
+                            const item = document.createElement('div');
+                            item.className = 'trade-pet-item';
+                            item.innerHTML = `<span class="online-dot"></span>${pl.displayName || 'Jogador VIP'}`;
+                            item.addEventListener('click', () => {
+                                document.querySelectorAll('#online-players-list .trade-pet-item').forEach(el => el.classList.remove('selected'));
+                                item.classList.add('selected');
+                                jogadorSelecionadoParaTroca = pl;
+                            });
+                            listaOnline.appendChild(item);
+                        });
+                    }
+                }
+
+                if (listaEnviadas) {
+                    listaEnviadas.innerHTML = "";
+                    const outgoing = Array.isArray(socialState.outgoingTrades) ? socialState.outgoingTrades : [];
+                    if (outgoing.length > 0) {
+                        const titulo = document.createElement('div');
+                        titulo.style.cssText = 'font-size:11px;color:#00ced1;font-weight:bold;margin-bottom:4px;';
+                        titulo.innerText = 'Propostas Enviadas:';
+                        listaEnviadas.appendChild(titulo);
+                        outgoing.forEach(tr => {
+                            const row = document.createElement('div');
+                            row.className = 'market-item';
+                            row.style.marginBottom = '4px';
+                            row.innerHTML = `<span style="font-size:11px;">${tr.offeredPet?.petNome || 'Pet'} → ${tr.toName || 'Jogador'}</span>`;
+                            const cBtn = document.createElement('button');
+                            cBtn.className = 'pet-btn cancel-btn';
+                            cBtn.style.cssText = 'width:auto;margin:0;padding:4px 8px;font-size:10px;';
+                            cBtn.innerText = 'Cancelar';
+                            cBtn.addEventListener('click', () => {
+                                cBtn.disabled = true;
+                                enviarMensagemPai({ type: 'vortex_eggplaza_trade_cancel', tradeId: tr.id });
+                            });
+                            row.appendChild(cBtn);
+                            listaEnviadas.appendChild(row);
+                        });
+                    }
+                }
+            }
+
+            function renderizarTrocasRecebidas() {
+                const container = document.getElementById('trade-incoming-list');
+                if (!container) return;
+                container.innerHTML = "";
+                const incoming = Array.isArray(socialState.incomingTrades) ? socialState.incomingTrades : [];
+                if (incoming.length === 0) {
+                    container.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Nenhuma proposta de troca recebida no momento.</div>";
+                    return;
+                }
+                const meusPets = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
+                incoming.forEach(tr => {
+                    const card = document.createElement('div');
+                    card.className = 'trade-incoming-card';
+                    const petOf = tr.offeredPet || {};
+                    card.innerHTML = `
+                        <div><strong>${tr.fromName || 'Jogador VIP'}</strong> quer trocar:</div>
+                        <div style="color:#00ffcc;margin:3px 0;">Oferece: <strong>${petOf.petNome || 'Pet'} (Nv. ${petOf.level || 1})</strong> (+${petOf.yield || 1} clq/s)</div>
+                        <label style="font-size:11px;color:#cbd5e1;">Escolha qual pet seu dar em troca:</label>
+                    `;
+                    const sel = document.createElement('select');
+                    sel.className = 'trade-select';
+                    if (meusPets.length === 0) {
+                        const opt = document.createElement('option');
+                        opt.value = '';
+                        opt.innerText = 'Sem pets livres (desequipe um pet primeiro)';
+                        sel.appendChild(opt);
+                    } else {
+                        meusPets.forEach(mp => {
+                            garantirPetId(mp);
+                            const opt = document.createElement('option');
+                            opt.value = mp.petId;
+                            opt.innerText = `${mp.petNome} (Nv.${mp.level || 1} • +${mp.yield} clq/s)`;
+                            sel.appendChild(opt);
+                        });
+                    }
+                    card.appendChild(sel);
+
+                    const actions = document.createElement('div');
+                    actions.className = 'trade-incoming-actions';
+                    const acceptBtn = document.createElement('button');
+                    acceptBtn.className = 'pet-btn buy-btn';
+                    acceptBtn.style.margin = '0';
+                    acceptBtn.innerText = '✅ Aceitar e Trocar';
+                    acceptBtn.disabled = meusPets.length === 0;
+                    acceptBtn.addEventListener('click', () => {
+                        const chosen = meusPets.find(p => p.petId === sel.value);
+                        if (!chosen) return;
+                        acceptBtn.disabled = true;
+                        enviarMensagemPai({
+                            type: 'vortex_eggplaza_trade_accept',
+                            tradeId: tr.id,
+                            requestedPet: serializarPetParaRede(chosen)
+                        });
                     });
-                    listaTradeJogador.appendChild(item);
+                    const rejectBtn = document.createElement('button');
+                    rejectBtn.className = 'pet-btn cancel-btn';
+                    rejectBtn.style.margin = '0';
+                    rejectBtn.innerText = '❌ Recusar';
+                    rejectBtn.addEventListener('click', () => {
+                        rejectBtn.disabled = true;
+                        enviarMensagemPai({ type: 'vortex_eggplaza_trade_reject', tradeId: tr.id });
+                    });
+                    actions.appendChild(acceptBtn);
+                    actions.appendChild(rejectBtn);
+                    card.appendChild(actions);
+                    container.appendChild(card);
                 });
             }
 
@@ -1638,23 +2031,27 @@
                     mostrarAviso("Selecione um pet seu para trocar!", 'red');
                     return;
                 }
-                if (!ofertaNpc) {
-                    mostrarAviso("Erro na oferta do NPC. Tente novamente.", 'red');
+                if (!jogadorSelecionadoParaTroca) {
+                    mostrarAviso("Selecione um jogador online na plataforma!", 'red');
                     return;
                 }
-
-                const indexParaRemover = inventarioPets.indexOf(petSelecionadoParaTroca);
-                if (indexParaRemover > -1) {
-                    inventarioPets.splice(indexParaRemover, 1);
-                    inventarioPets.push(ofertaNpc);
-                    tocarSom('recompensa');
-                    mostrarAviso(`Troca realizada! Recebeu ${ofertaNpc.petNome}!`, 'green');
-                    petSelecionadoParaTroca = null;
-                    ofertaNpc = null;
-                    renderizarInventario();
-                    salvarProgresso();
-                    inicializarTroca();
-                }
+                const idx = inventarioPets.indexOf(petSelecionadoParaTroca);
+                if (idx === -1) return;
+                const petCopy = { ...petSelecionadoParaTroca };
+                pendingTradeOfferPet = petCopy;
+                inventarioPets.splice(idx, 1);
+                salvarProgresso();
+                renderizarInventario();
+                atualizarMultiplicadorUI();
+                enviarMensagemPai({
+                    type: 'vortex_eggplaza_trade_create',
+                    toUid: jogadorSelecionadoParaTroca.uid,
+                    toName: jogadorSelecionadoParaTroca.displayName || 'Jogador VIP',
+                    offeredPet: serializarPetParaRede(petCopy)
+                });
+                petSelecionadoParaTroca = null;
+                jogadorSelecionadoParaTroca = null;
+                inicializarTroca();
             });
 
             // --- SISTEMA DE CÓDIGOS (Recompensa exclusivamente em Cliques ou Pet) ---
@@ -1761,7 +2158,9 @@
                             totalYield: inventarioPets.filter(p => p.inDaycare).reduce((sum, p) => sum + p.yield, 0)
                         },
                         conquistas,
-                        portaisAtivados: portais.map(p => p.ativado)
+                        portaisAtivados: portais.map(p => p.ativado),
+                        settledTradeIds: settledTradeIds.slice(-100),
+                        claimedSaleIds: claimedSaleIds.slice(-100)
                     };
                     localStorage.setItem(CHAVE_SALVAMENTO, JSON.stringify(estadoJogo));
                 } catch (e) {}
@@ -1796,9 +2195,12 @@
 
                     inventarioPets = Array.isArray(estadoJogo.inventario) ? estadoJogo.inventario : [];
                     inventarioPets.forEach(pet => {
+                        garantirPetId(pet);
                         pet.mesh = null;
                         if (pet.equipped && !pet.inDaycare) spawnPetVisual(pet);
                     });
+                    settledTradeIds = Array.isArray(estadoJogo.settledTradeIds) ? estadoJogo.settledTradeIds : [];
+                    claimedSaleIds = Array.isArray(estadoJogo.claimedSaleIds) ? estadoJogo.claimedSaleIds : [];
 
                     if (Array.isArray(estadoJogo.portaisAbertos) && estadoJogo.portaisAbertos.length === gates.length) {
                         gates.forEach((gate, index) => {
@@ -1861,6 +2263,7 @@
                 atualizarDisplayCliques();
                 renderizarInventario();
                 atualizarMultiplicadorUI();
+                enviarStatsParaVortex(true);
                 mostrarAviso(`👑 Rebirth ${rebirths} concluído! Multiplicador agora é ${rebirths + 1}x!`, 'gold');
             }
 
@@ -2568,7 +2971,7 @@
                 trailParts.push(part);
             }
 
-            // Sincronização com o app pai VORTEX VIP
+            // Sincronização com o app pai VORTEX VIP (Saldo + Ranking/Mercado/Trocas Reais)
             window.addEventListener('message', (event) => {
                 if (event.origin !== window.location.origin) return;
                 const data = event.data;
@@ -2585,6 +2988,128 @@
                         atualizarVisualBausDiarios();
                     }
                     atualizarDisplayWallet();
+                } else if (data.type === 'vortex_eggplaza_social_sync') {
+                    socialState.clicksRanking = Array.isArray(data.clicksRanking) ? data.clicksRanking : [];
+                    socialState.rebirthsRanking = Array.isArray(data.rebirthsRanking) ? data.rebirthsRanking : [];
+                    socialState.onlinePlayers = Array.isArray(data.onlinePlayers) ? data.onlinePlayers : [];
+                    socialState.marketListings = Array.isArray(data.marketListings) ? data.marketListings : [];
+                    socialState.incomingTrades = Array.isArray(data.incomingTrades) ? data.incomingTrades : [];
+                    socialState.outgoingTrades = Array.isArray(data.outgoingTrades) ? data.outgoingTrades : [];
+                    atualizarBadgeTroca();
+                    if (janelaRanking.style.display === 'flex') renderizarLeaderboard();
+                    if (janelaRebirthRanking.style.display === 'flex') renderizarRebirthLeaderboard();
+                    if (janelaMarketplace.style.display === 'flex') renderizarMercado();
+                    if (janelaTrade.style.display === 'flex') inicializarTroca();
+                } else if (data.type === 'vortex_eggplaza_market_list_result') {
+                    if (data.ok) {
+                        pendingMarketListPet = null;
+                        tocarSom('compra');
+                        mostrarAviso('🏷️ Pet anunciado no Mercado Real da VORTEX VIP!', 'green');
+                    } else if (pendingMarketListPet) {
+                        inventarioPets.push({ ...pendingMarketListPet, mesh: null });
+                        pendingMarketListPet = null;
+                        salvarProgresso();
+                        renderizarInventario();
+                        mostrarAviso(data.error || 'Falha ao anunciar pet.', 'red');
+                    }
+                    renderizarMercado();
+                } else if (data.type === 'vortex_eggplaza_market_cancel_result') {
+                    if (data.ok && data.pet) {
+                        inventarioPets.push({ ...data.pet, equipped: false, inDaycare: false, mesh: null });
+                        salvarProgresso();
+                        renderizarInventario();
+                        atualizarMultiplicadorUI();
+                        mostrarAviso('Anúncio cancelado! Seu pet voltou ao inventário.', 'gold');
+                    } else {
+                        mostrarAviso(data.error || 'Não foi possível cancelar.', 'red');
+                    }
+                    renderizarMercado();
+                } else if (data.type === 'vortex_eggplaza_market_buy_result') {
+                    if (data.ok && data.pet) {
+                        const preco = Math.max(0, Math.floor(Number(data.priceClicks) || 0));
+                        cliques = Math.max(0, cliques - preco);
+                        inventarioPets.push({ ...data.pet, equipped: false, inDaycare: false, mesh: null });
+                        atualizarDisplayCliques();
+                        atualizarMultiplicadorUI();
+                        renderizarInventario();
+                        salvarProgresso();
+                        tocarSom('recompensa');
+                        mostrarAviso(`🛍️ Você comprou ${data.pet.petNome} de ${data.sellerName || 'Jogador VIP'} por ${preco.toLocaleString('pt-BR')} clq!`, 'green');
+                        enviarStatsParaVortex(true);
+                    } else {
+                        tocarSom('erro');
+                        mostrarAviso(data.error || 'Não foi possível comprar o pet.', 'red');
+                    }
+                    renderizarMercado();
+                } else if (data.type === 'vortex_eggplaza_market_sale_payout') {
+                    const lid = String(data.listingId || '');
+                    if (!lid || claimedSaleIds.includes(lid)) return;
+                    claimedSaleIds.push(lid);
+                    const earned = Math.max(0, Math.floor(Number(data.clicksEarned) || 0));
+                    adicionarCliques(earned);
+                    verificarConquista('petsVendidos', 1);
+                    salvarProgresso();
+                    tocarSom('recompensa');
+                    mostrarAviso(`💰 ${data.buyerName || 'Alguém'} comprou seu ${data.petNome || 'pet'}! +${earned.toLocaleString('pt-BR')} cliques!`, 'gold');
+                    enviarStatsParaVortex(true);
+                } else if (data.type === 'vortex_eggplaza_trade_create_result') {
+                    if (data.ok) {
+                        pendingTradeOfferPet = null;
+                        tocarSom('compra');
+                        mostrarAviso('📩 Proposta de troca enviada ao jogador online!', 'green');
+                    } else if (pendingTradeOfferPet) {
+                        inventarioPets.push({ ...pendingTradeOfferPet, mesh: null });
+                        pendingTradeOfferPet = null;
+                        salvarProgresso();
+                        renderizarInventario();
+                        mostrarAviso(data.error || 'Falha ao enviar proposta.', 'red');
+                    }
+                    inicializarTroca();
+                } else if (data.type === 'vortex_eggplaza_trade_cancel_result') {
+                    if (data.ok && data.returnedPet) {
+                        inventarioPets.push({ ...data.returnedPet, equipped: false, inDaycare: false, mesh: null });
+                        salvarProgresso();
+                        renderizarInventario();
+                        atualizarMultiplicadorUI();
+                        mostrarAviso('Proposta cancelada! Seu pet voltou ao inventário.', 'gold');
+                    }
+                    inicializarTroca();
+                } else if (data.type === 'vortex_eggplaza_trade_accept_result') {
+                    if (data.ok && data.receivedPet) {
+                        const givenIdx = inventarioPets.findIndex(p => p.petId === data.givenPetId);
+                        if (givenIdx > -1) inventarioPets.splice(givenIdx, 1);
+                        inventarioPets.push({ ...data.receivedPet, equipped: false, inDaycare: false, mesh: null });
+                        salvarProgresso();
+                        renderizarInventario();
+                        atualizarMultiplicadorUI();
+                        tocarSom('recompensa');
+                        mostrarAviso(`🔄 Troca concluída com ${data.fromName || 'Jogador VIP'}! Recebeu ${data.receivedPet.petNome}!`, 'green');
+                        enviarStatsParaVortex(true);
+                    } else {
+                        tocarSom('erro');
+                        mostrarAviso(data.error || 'Não foi possível concluir a troca.', 'red');
+                    }
+                    inicializarTroca();
+                } else if (data.type === 'vortex_eggplaza_trade_reject_result') {
+                    mostrarAviso('Proposta recusada.', 'gold');
+                    inicializarTroca();
+                } else if (data.type === 'vortex_eggplaza_trade_settlement') {
+                    const tid = String(data.tradeId || '');
+                    if (!tid || settledTradeIds.includes(tid)) return;
+                    settledTradeIds.push(tid);
+                    if (data.receivedPet) {
+                        inventarioPets.push({ ...data.receivedPet, equipped: false, inDaycare: false, mesh: null });
+                        salvarProgresso();
+                        renderizarInventario();
+                        atualizarMultiplicadorUI();
+                    }
+                    if (data.status === 'accepted') {
+                        tocarSom('recompensa');
+                        mostrarAviso(`🔄 ${data.partnerName || 'Jogador'} aceitou sua troca! Recebeu ${data.receivedPet?.petNome || 'um pet'}!`, 'green');
+                    } else {
+                        mostrarAviso(`Proposta recusada por ${data.partnerName || 'Jogador'}. Seu pet foi devolvido.`, 'gold');
+                    }
+                    enviarStatsParaVortex(true);
                 }
             });
 
@@ -2915,7 +3440,7 @@
                                 const finalYield = isShiny ? p.info.yield * 10 : p.info.yield;
                                 const finalPetName = isShiny ? `✨ ${p.info.petNome} Brilhante` : p.info.petNome;
                                 const equipAuto = inventarioPets.filter(pt => pt.equipped && !pt.inDaycare).length < 3;
-                                const novoPet = { petNome: finalPetName, petCor: p.info.petCor, yield: finalYield, corHex: p.info.corHex, equipped: equipAuto, inDaycare: false, mesh: null, isShiny, level: 1 };
+                                const novoPet = { petId: gerarPetId('egg'), petNome: finalPetName, petCor: p.info.petCor, yield: finalYield, corHex: p.info.corHex, equipped: equipAuto, inDaycare: false, mesh: null, isShiny, level: 1 };
                                 inventarioPets.push(novoPet);
                                 if (equipAuto) spawnPetVisual(novoPet);
                                 renderizarInventario();
@@ -3078,6 +3603,8 @@
             atualizarDisplayCliques();
             atualizarVisualBausDiarios();
             enviarMensagemPai({ type: 'vortex_eggplaza_ready' });
+            enviarStatsParaVortex(true);
+            setInterval(() => enviarStatsParaVortex(true), 8000);
             animate();
 
             window.addEventListener("resize", () => {
@@ -3087,7 +3614,10 @@
                 renderer.setSize(window.innerWidth, window.innerHeight);
             });
 
-            window.addEventListener('beforeunload', salvarProgresso);
+            window.addEventListener('beforeunload', () => {
+                salvarProgresso();
+                enviarStatsParaVortex(false);
+            });
         })();
     </script>
 </body>

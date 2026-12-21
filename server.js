@@ -13,8 +13,24 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const MERCADO_PAGO_ACCESS_TOKEN = process.env.MERCADO_PAGO_ACCESS_TOKEN || 'APP_USR-1207987773430651-091300-6f03f6c2011ba35013c01e3a052ace6e-1885251906';
-const MERCADO_PAGO_PUBLIC_KEY = process.env.MERCADO_PAGO_PUBLIC_KEY || 'APP_USR-2dc3e363-b4c1-43ca-a796-6466d7b3caf0';
+function getMercadoPagoAccessToken() {
+    return String(process.env.MERCADO_PAGO_ACCESS_TOKEN || '').trim();
+}
+
+function getMercadoPagoPublicKey() {
+    return String(process.env.MERCADO_PAGO_PUBLIC_KEY || 'APP_USR-2dc3e363-b4c1-43ca-a796-6466d7b3caf0').trim();
+}
+
+function requireMercadoPagoAccessToken(res) {
+    const token = getMercadoPagoAccessToken();
+    if (!token) {
+        res.status(503).json({
+            error: 'Gateway de pagamento não configurado no servidor (MERCADO_PAGO_ACCESS_TOKEN ausente).'
+        });
+        return null;
+    }
+    return token;
+}
 
 /**
  * Carrega as credenciais do Firebase Admin SDK a partir de (em ordem):
@@ -94,60 +110,78 @@ app.use(express.static(path.join(__dirname, 'public')));
  * Função utilitária para ativar VIP de 30 dias para um usuário no Firestore
  */
 async function activateUserVipInFirestore(uid, paymentId, paymentType = 'pix') {
-    if (!uid) return;
+    if (!uid || !paymentId) return { alreadyCredited: false, skipped: true, serverCredited: false };
+    const safeUid = String(uid);
+    const safePaymentId = String(paymentId);
     const now = Date.now();
     const vipExpiresAt = now + (30 * 24 * 60 * 60 * 1000); // 30 dias a partir da confirmação
 
-    if (db) {
-        try {
-            await db.collection('users').doc(uid).set({
-                isVip: true,
-                isVerified: true,
-                vipStatus: 'active',
-                vipExpiresAt: vipExpiresAt,
-                vipLastPaymentId: String(paymentId),
-                vipLastPaymentDate: now,
-                vipPaymentType: paymentType,
-                vipRequestStatus: 'approved'
-            }, { merge: true });
+    if (!db) {
+        return { alreadyCredited: false, serverCredited: false, vipExpiresAt };
+    }
 
-            await db.collection('vip_payments').doc(String(paymentId)).set({
-                uid,
-                paymentId: String(paymentId),
-                amount: 30.00,
-                status: 'approved',
-                paymentType,
-                approvedAt: now,
-                vipExpiresAt: vipExpiresAt
-            }, { merge: true });
-
-            await db.collection('vip_requests').doc(uid).set({
-                uid,
-                status: 'approved',
-                sealStatus: 'active',
-                paymentStatus: 'paid',
-                paid: true,
-                paymentId: String(paymentId),
-                paymentType,
-                paidAt: now,
-                approvedAt: now,
-                vipExpiresAt
-            }, { merge: true });
-
-            await db.collection('notifications').add({
-                toUid: uid,
-                type: 'vip',
-                title: 'Selo VIP Ativado! ⭐',
-                message: 'Seu pagamento de R$ 30,00 foi aprovado! Seu Selo de Verificado VIP foi ativado com sucesso pelos próximos 30 dias.',
-                read: false,
-                createdAt: now,
-                author: 'VORTEX VIP'
-            }).catch(() => {});
-
-            console.log(`[VIP] Ativado com sucesso para UID ${uid} até ${new Date(vipExpiresAt).toISOString()}`);
-        } catch (e) {
-            console.error('[VIP] Erro ao salvar ativação no Firestore:', e);
+    try {
+        const payRef = db.collection('vip_payments').doc(safePaymentId);
+        const existingSnap = await payRef.get();
+        if (existingSnap.exists && existingSnap.data()?.credited === true) {
+            const existing = existingSnap.data() || {};
+            return {
+                alreadyCredited: true,
+                serverCredited: true,
+                vipExpiresAt: Number(existing.vipExpiresAt || vipExpiresAt)
+            };
         }
+
+        await payRef.set({
+            uid: safeUid,
+            paymentId: safePaymentId,
+            amount: 30.00,
+            status: 'approved',
+            credited: true,
+            paymentType,
+            approvedAt: now,
+            vipExpiresAt: vipExpiresAt
+        }, { merge: true });
+
+        await db.collection('users').doc(safeUid).set({
+            isVip: true,
+            isVerified: true,
+            vipStatus: 'active',
+            vipExpiresAt: vipExpiresAt,
+            vipLastPaymentId: safePaymentId,
+            vipLastPaymentDate: now,
+            vipPaymentType: paymentType,
+            vipRequestStatus: 'approved'
+        }, { merge: true });
+
+        await db.collection('vip_requests').doc(safeUid).set({
+            uid: safeUid,
+            status: 'approved',
+            sealStatus: 'active',
+            paymentStatus: 'paid',
+            paid: true,
+            paymentId: safePaymentId,
+            paymentType,
+            paidAt: now,
+            approvedAt: now,
+            vipExpiresAt
+        }, { merge: true });
+
+        await db.collection('notifications').add({
+            toUid: safeUid,
+            type: 'vip',
+            title: 'Selo VIP Ativado! ⭐',
+            message: 'Seu pagamento de R$ 30,00 foi aprovado! Seu Selo de Verificado VIP foi ativado com sucesso pelos próximos 30 dias.',
+            read: false,
+            createdAt: now,
+            author: 'VORTEX VIP'
+        }).catch(() => {});
+
+        console.log(`[VIP] Ativado com sucesso para UID ${safeUid} até ${new Date(vipExpiresAt).toISOString()}`);
+        return { alreadyCredited: false, serverCredited: true, vipExpiresAt };
+    } catch (e) {
+        console.error('[VIP] Erro ao salvar ativação no Firestore:', e);
+        return { alreadyCredited: false, serverCredited: false, error: e.message };
     }
 }
 
@@ -382,6 +416,8 @@ async function activateUserStorageUpgradeInFirestore(uid, paymentId, amount = ST
     if (!db) {
         return {
             alreadyCredited: false,
+            alreadyCredited: false,
+            serverCredited: false,
             addedBytes: STORAGE_UPGRADE_EXTRA_BYTES,
             newBonusBytes: STORAGE_UPGRADE_EXTRA_BYTES,
             newLimitBytes: DEFAULT_USER_STORAGE_LIMIT_BYTES + STORAGE_UPGRADE_EXTRA_BYTES
@@ -395,9 +431,11 @@ async function activateUserStorageUpgradeInFirestore(uid, paymentId, amount = ST
             const existing = existingSnap.data() || {};
             return {
                 alreadyCredited: true,
+                serverCredited: true,
                 addedBytes: Number(existing.addedBytes || STORAGE_UPGRADE_EXTRA_BYTES),
                 newBonusBytes: Number(existing.newBonusBytes || STORAGE_UPGRADE_EXTRA_BYTES),
-                newLimitBytes: Number(existing.newLimitBytes || (DEFAULT_USER_STORAGE_LIMIT_BYTES + STORAGE_UPGRADE_EXTRA_BYTES))
+                newLimitBytes: Number(existing.newLimitBytes || (DEFAULT_USER_STORAGE_LIMIT_BYTES + STORAGE_UPGRADE_EXTRA_BYTES)),
+                upgradeCount: Number(existing.upgradeCount || 1)
             };
         }
 
@@ -444,6 +482,7 @@ async function activateUserStorageUpgradeInFirestore(uid, paymentId, amount = ST
 
         return {
             alreadyCredited: false,
+            serverCredited: true,
             addedBytes: STORAGE_UPGRADE_EXTRA_BYTES,
             newBonusBytes,
             newLimitBytes,
@@ -451,7 +490,7 @@ async function activateUserStorageUpgradeInFirestore(uid, paymentId, amount = ST
         };
     } catch (e) {
         console.error('[STORAGE UPGRADE] Erro ao ativar armazenamento extra no Firestore:', e);
-        return { alreadyCredited: false, error: e.message };
+        return { alreadyCredited: false, serverCredited: false, error: e.message };
     }
 }
 
@@ -471,6 +510,7 @@ async function activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amoun
     if (!db) {
         return {
             alreadyCredited: false,
+            serverCredited: false,
             coins: resolvedCoins,
             amount: resolvedAmount,
             newBalance: resolvedCoins
@@ -484,6 +524,7 @@ async function activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amoun
             const existing = existingSnap.data() || {};
             return {
                 alreadyCredited: true,
+                serverCredited: true,
                 coins: Number(existing.coins || resolvedCoins),
                 amount: Number(existing.amount || resolvedAmount),
                 newBalance: Number(existing.newBalance || resolvedCoins)
@@ -525,13 +566,14 @@ async function activateLiveCoinsPurchaseInFirestore(uid, paymentId, coins, amoun
 
         return {
             alreadyCredited: false,
+            serverCredited: true,
             coins: resolvedCoins,
             amount: resolvedAmount,
             newBalance
         };
     } catch (e) {
         console.error('[LIVE COINS PIX] Erro ao creditar moedas no Firestore:', e);
-        return { alreadyCredited: false, error: e.message };
+        return { alreadyCredited: false, serverCredited: false, error: e.message };
     }
 }
 
@@ -549,6 +591,7 @@ async function activateScratchcardPackInFirestore(uid, paymentId, qty = SCRATCHC
     if (!db) {
         return {
             alreadyCredited: false,
+            serverCredited: false,
             qty: resolvedQty,
             amount: resolvedAmount,
             newBalance: resolvedQty
@@ -562,6 +605,7 @@ async function activateScratchcardPackInFirestore(uid, paymentId, qty = SCRATCHC
             const existing = existingSnap.data() || {};
             return {
                 alreadyCredited: true,
+                serverCredited: true,
                 qty: Number(existing.qty || resolvedQty),
                 amount: Number(existing.amount || resolvedAmount),
                 newBalance: Number(existing.newBalance || resolvedQty)
@@ -603,13 +647,14 @@ async function activateScratchcardPackInFirestore(uid, paymentId, qty = SCRATCHC
 
         return {
             alreadyCredited: false,
+            serverCredited: true,
             qty: resolvedQty,
             amount: resolvedAmount,
             newBalance
         };
     } catch (e) {
         console.error('[SCRATCHCARD PIX] Erro ao creditar raspadinhas no Firestore:', e);
-        return { alreadyCredited: false, error: e.message };
+        return { alreadyCredited: false, serverCredited: false, error: e.message };
     }
 }
 
@@ -629,9 +674,11 @@ async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
     if (!db) {
         return {
             alreadyCredited: false,
+            serverCredited: false,
             tier: normalizedTier,
             amount: resolvedAmount,
-            planExpiresAt
+            planExpiresAt,
+            ...(normalizedTier === 'PRO' ? { newCoinsBalance: Number(plan.monthlyCoins || 500) } : {})
         };
     }
 
@@ -642,9 +689,13 @@ async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
             const existing = existingSnap.data() || {};
             return {
                 alreadyCredited: true,
+                serverCredited: true,
                 tier: existing.tier || normalizedTier,
                 amount: Number(existing.amount || resolvedAmount),
-                planExpiresAt: Number(existing.planExpiresAt || planExpiresAt)
+                planExpiresAt: Number(existing.planExpiresAt || planExpiresAt),
+                ...(existing.newCoinsBalance !== undefined && existing.newCoinsBalance !== null
+                    ? { newCoinsBalance: Number(existing.newCoinsBalance) }
+                    : {})
             };
         }
 
@@ -659,10 +710,12 @@ async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
             lastLivePlanActivatedAt: now
         };
 
+        let newCoinsBalance = null;
         if (normalizedTier === 'PRO') {
             const prevCoins = Math.max(0, Number(userData.liveCoinsBalance || 0));
             const liveExtraBytes = Number(plan.extraLiveStorageBytes || LIVE_PRO_STORAGE_EXTRA_BYTES);
-            userPatch.liveCoinsBalance = prevCoins + Number(plan.monthlyCoins || 500);
+            newCoinsBalance = prevCoins + Number(plan.monthlyCoins || 500);
+            userPatch.liveCoinsBalance = newCoinsBalance;
             userPatch.liveReachBoost = true;
             userPatch.liveStorageBonusBytes = liveExtraBytes;
             userPatch.liveStorageLimitBytes = liveExtraBytes;
@@ -682,6 +735,7 @@ async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
             tier: normalizedTier,
             amount: resolvedAmount,
             planExpiresAt,
+            ...(newCoinsBalance !== null ? { newCoinsBalance } : {}),
             status: 'approved',
             credited: true,
             approvedAt: now
@@ -703,20 +757,22 @@ async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
 
         return {
             alreadyCredited: false,
+            serverCredited: true,
             tier: normalizedTier,
             amount: resolvedAmount,
-            planExpiresAt
+            planExpiresAt,
+            ...(newCoinsBalance !== null ? { newCoinsBalance } : {})
         };
     } catch (e) {
         console.error('[LIVE PLAN PIX] Erro ao ativar plano no Firestore:', e);
-        return { alreadyCredited: false, error: e.message };
+        return { alreadyCredited: false, serverCredited: false, error: e.message };
     }
 }
 
 // 1. Configuração pública para o cliente (somente Public Key)
 app.get('/api/config', (req, res) => {
     res.json({
-        publicKey: MERCADO_PAGO_PUBLIC_KEY,
+        publicKey: getMercadoPagoPublicKey(),
         amount: 30.00,
         currency: 'BRL',
         plan: 'Assinatura Mensal Selo VIP - VORTEX VIP'
@@ -726,6 +782,9 @@ app.get('/api/config', (req, res) => {
 // 2. Criação de Pagamento PIX (R$ 30,00)
 app.post('/api/create-pix-payment', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const { uid, email, name, cpf } = req.body || {};
         if (!uid) {
             return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
@@ -764,7 +823,7 @@ app.post('/api/create-pix-payment', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${uid}_pix_${Date.now()}`
             },
@@ -812,6 +871,9 @@ app.post('/api/create-pix-payment', async (req, res) => {
 // 3. Criação de Pagamento via Cartão de Crédito ou Débito (R$ 30,00)
 app.post('/api/create-card-payment', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const {
             token,
             paymentMethodId,
@@ -826,13 +888,17 @@ app.post('/api/create-card-payment', async (req, res) => {
             return res.status(400).json({ error: 'Token do cartão e UID são obrigatórios.' });
         }
 
+        const host = req.get('host') || '';
+        const isPublicDomain = host && !host.includes('localhost') && !host.includes('127.0.0.1');
+
         const paymentPayload = {
             transaction_amount: 30.00,
             token: token,
             description: isDebit ? 'Assinatura Selo VIP (Débito) - VORTEX' : 'Assinatura Mensal Selo VIP (Crédito) - VORTEX',
             installments: Number(installments) || 1,
             payment_method_id: paymentMethodId || (isDebit ? 'debelo' : 'master'),
-            issuer_id: issuerId ? String(issuerId) : undefined,
+            ...(issuerId ? { issuer_id: String(issuerId) } : {}),
+            ...(isPublicDomain ? { notification_url: `${req.protocol}://${host}/api/mercadopago-webhook` } : {}),
             payer: {
                 email: payer?.email || 'cliente@vortex.vip',
                 identification: {
@@ -850,7 +916,7 @@ app.post('/api/create-card-payment', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${uid}_card_${Date.now()}`
             },
@@ -867,8 +933,19 @@ app.post('/api/create-card-payment', async (req, res) => {
             });
         }
 
+        const paymentType = isDebit ? 'card_debit' : 'card_credit';
         if (mpData.status === 'approved') {
-            await activateUserVipInFirestore(uid, mpData.id, isDebit ? 'card_debit' : 'card_credit');
+            await activateUserVipInFirestore(uid, mpData.id, paymentType);
+        } else if (db && mpData.id) {
+            db.collection('vip_payments').doc(String(mpData.id)).set({
+                uid,
+                paymentId: String(mpData.id),
+                type: paymentType,
+                amount: 30.00,
+                status: mpData.status || 'pending',
+                credited: false,
+                createdAt: Date.now()
+            }, { merge: true }).catch(() => {});
         }
 
         res.json({
@@ -889,10 +966,13 @@ app.get('/api/payment-status/:id', async (req, res) => {
     const paymentId = req.params.id;
     if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
 
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
     try {
         const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                'Authorization': `Bearer ${mpAccessToken}`
             }
         });
 
@@ -904,8 +984,9 @@ app.get('/api/payment-status/:id', async (req, res) => {
         const isApproved = mpData.status === 'approved';
         const uid = mpData.metadata?.uid;
 
+        let actRes = null;
         if (isApproved && uid) {
-            await activateUserVipInFirestore(uid, paymentId, mpData.payment_method_id || 'pix');
+            actRes = await activateUserVipInFirestore(uid, paymentId, mpData.payment_method_id || 'pix');
         }
 
         res.json({
@@ -913,7 +994,9 @@ app.get('/api/payment-status/:id', async (req, res) => {
             status: mpData.status,
             status_detail: mpData.status_detail,
             isApproved: isApproved,
-            uid: uid || null
+            uid: uid || null,
+            alreadyCredited: Boolean(actRes?.alreadyCredited),
+            serverCredited: Boolean(actRes?.serverCredited)
         });
     } catch (err) {
         console.error('Erro ao verificar status do pagamento:', err);
@@ -926,6 +1009,12 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
     res.status(200).send('OK');
 
     try {
+        const mpAccessToken = getMercadoPagoAccessToken();
+        if (!mpAccessToken) {
+            console.warn('[MP WEBHOOK] MERCADO_PAGO_ACCESS_TOKEN ausente; webhook ignorado.');
+            return;
+        }
+
         const query = req.query || {};
         const body = req.body || {};
         const paymentId = query['data.id'] || body?.data?.id || query.id || body.id;
@@ -934,7 +1023,7 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
         if ((topic === 'payment' || String(topic).includes('payment')) && paymentId) {
             const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
                 headers: {
-                    'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                    'Authorization': `Bearer ${mpAccessToken}`
                 }
             });
 
@@ -999,6 +1088,9 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
 // 5b. Criação de Pagamento Pix para Assinatura Seja Membro ou Super Fã do Canal (R$ 1,00 a R$ 5.000,00)
 app.post('/api/create-channel-membership-pix', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const {
             channelOwnerUid,
             subscriberUid,
@@ -1091,7 +1183,7 @@ app.post('/api/create-channel-membership-pix', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${isSuperFanTier ? 'csfan' : 'cmem'}_${channelOwnerUid}_${subscriberUid}_${Date.now()}`
             },
@@ -1153,10 +1245,13 @@ app.get('/api/channel-membership-payment-status/:id', async (req, res) => {
     const paymentId = req.params.id;
     if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
 
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
     try {
         const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                'Authorization': `Bearer ${mpAccessToken}`
             }
         });
         const mpData = await mpRes.json();
@@ -1237,6 +1332,9 @@ app.get('/api/channel-membership-payment-status/:id', async (req, res) => {
 // 5d. Criação de Pagamento Pix para Expansão de Armazenamento (+15 GB por R$ 20,00)
 app.post('/api/create-storage-pix-payment', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const { uid, name, cpf, email } = req.body || {};
         if (!uid) {
             return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
@@ -1280,7 +1378,7 @@ app.post('/api/create-storage-pix-payment', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${uid}_storage_${Date.now()}`
             },
@@ -1331,10 +1429,13 @@ app.get('/api/storage-payment-status/:id', async (req, res) => {
     const paymentId = req.params.id;
     if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
 
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
     try {
         const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                'Authorization': `Bearer ${mpAccessToken}`
             }
         });
         const mpData = await mpRes.json();
@@ -1367,7 +1468,11 @@ app.get('/api/storage-payment-status/:id', async (req, res) => {
             isApproved,
             uid: uid || null,
             addedBytes: actRes?.addedBytes || STORAGE_UPGRADE_EXTRA_BYTES,
-            newLimitBytes: actRes?.newLimitBytes || null
+            newBonusBytes: actRes?.newBonusBytes ?? null,
+            newLimitBytes: actRes?.newLimitBytes || null,
+            upgradeCount: actRes?.upgradeCount ?? null,
+            alreadyCredited: Boolean(actRes?.alreadyCredited),
+            serverCredited: Boolean(actRes?.serverCredited)
         });
     } catch (err) {
         console.error('Erro ao verificar status do pagamento de armazenamento:', err);
@@ -1378,6 +1483,9 @@ app.get('/api/storage-payment-status/:id', async (req, res) => {
 // 5f. Criação de Pagamento Pix Real para Moedas de Ouro da Loja (100 R$ 4,99 | 500 R$ 19,99 | 1.500 R$ 49,99)
 app.post('/api/create-live-coins-pix', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const { uid, coins, name, cpf, email } = req.body || {};
         if (!uid) {
             return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
@@ -1426,7 +1534,7 @@ app.post('/api/create-live-coins-pix', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${uid}_coins_${pack.coins}_${Date.now()}`
             },
@@ -1478,10 +1586,13 @@ app.get('/api/live-coins-payment-status/:id', async (req, res) => {
     const paymentId = req.params.id;
     if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
 
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
     try {
         const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                'Authorization': `Bearer ${mpAccessToken}`
             }
         });
         const mpData = await mpRes.json();
@@ -1519,7 +1630,9 @@ app.get('/api/live-coins-payment-status/:id', async (req, res) => {
             uid: uid || null,
             coins: actRes?.coins || coins,
             amount: actRes?.amount || amount,
-            newBalance: actRes?.newBalance ?? null
+            newBalance: actRes?.newBalance ?? null,
+            alreadyCredited: Boolean(actRes?.alreadyCredited),
+            serverCredited: Boolean(actRes?.serverCredited)
         });
     } catch (err) {
         console.error('Erro ao verificar status do pagamento de moedas:', err);
@@ -1530,6 +1643,9 @@ app.get('/api/live-coins-payment-status/:id', async (req, res) => {
 // 5g-2. Criação de Pagamento Pix Real para Pacote de 10 Raspadinhas VORTEX VIP Milionária (R$ 5,00)
 app.post('/api/create-scratchcard-pix', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const { uid, name, cpf, email } = req.body || {};
         if (!uid) {
             return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
@@ -1573,7 +1689,7 @@ app.post('/api/create-scratchcard-pix', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${uid}_scratchcard_${Date.now()}`
             },
@@ -1625,10 +1741,13 @@ app.get('/api/scratchcard-payment-status/:id', async (req, res) => {
     const paymentId = req.params.id;
     if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
 
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
     try {
         const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                'Authorization': `Bearer ${mpAccessToken}`
             }
         });
         const mpData = await mpRes.json();
@@ -1666,7 +1785,9 @@ app.get('/api/scratchcard-payment-status/:id', async (req, res) => {
             uid: uid || null,
             qty: actRes?.qty || qty,
             amount: actRes?.amount || amount,
-            newBalance: actRes?.newBalance ?? null
+            newBalance: actRes?.newBalance ?? null,
+            alreadyCredited: Boolean(actRes?.alreadyCredited),
+            serverCredited: Boolean(actRes?.serverCredited)
         });
     } catch (err) {
         console.error('Erro ao verificar status do pagamento da Raspadinha:', err);
@@ -1677,6 +1798,9 @@ app.get('/api/scratchcard-payment-status/:id', async (req, res) => {
 // 5h. Criação de Pagamento Pix Real para Planos PRO (R$ 19,90) e VIP (R$ 49,90)
 app.post('/api/create-live-plan-pix', async (req, res) => {
     try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
         const { uid, tier: rawTier, name, cpf, email } = req.body || {};
         if (!uid) {
             return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
@@ -1726,7 +1850,7 @@ app.post('/api/create-live-plan-pix', async (req, res) => {
         const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+                'Authorization': `Bearer ${mpAccessToken}`,
                 'Content-Type': 'application/json',
                 'X-Idempotency-Key': `${uid}_plan_${plan.tier}_${Date.now()}`
             },
@@ -1778,10 +1902,13 @@ app.get('/api/live-plan-payment-status/:id', async (req, res) => {
     const paymentId = req.params.id;
     if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
 
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
     try {
         const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
             headers: {
-                'Authorization': `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`
+                'Authorization': `Bearer ${mpAccessToken}`
             }
         });
         const mpData = await mpRes.json();
@@ -1819,7 +1946,10 @@ app.get('/api/live-plan-payment-status/:id', async (req, res) => {
             uid: uid || null,
             tier: actRes?.tier || tier || null,
             amount: actRes?.amount || amount,
-            planExpiresAt: actRes?.planExpiresAt || null
+            planExpiresAt: actRes?.planExpiresAt || null,
+            newCoinsBalance: actRes?.newCoinsBalance ?? null,
+            alreadyCredited: Boolean(actRes?.alreadyCredited),
+            serverCredited: Boolean(actRes?.serverCredited)
         });
     } catch (err) {
         console.error('Erro ao verificar status do pagamento do plano:', err);

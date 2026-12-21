@@ -1,6 +1,6 @@
 {
-  "version": "1.0.418",
-  "build": 418,
+  "version": "1.0.419",
+  "build": 419,
   "releaseDate": "2026-12-21",
-  "notes": "IA Quantum Master — URL pública do backend Render configurada como padrão (https://ia-quantum-master.onrender.com/api/v1/chat) em server.js e script.js (v1.0.418)"
+  "notes": "Egg Plaza 3D Multiplayer Real (Ranking de Cliques, Ranking de Rebirths, Mercado de Pets e Troca Online) + Correções visuais (Egg Plaza e Histórico IA) + Segurança e precisão de Pagamentos/Assinaturas (token Mercado Pago somente por variável de ambiente, idempotência no Selo VIP, detecção real de bandeira/webhook no cartão e bloqueio de crédito duplo) (v1.0.419)"
 }

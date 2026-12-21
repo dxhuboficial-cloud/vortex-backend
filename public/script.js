@@ -17512,7 +17512,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.418';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.419';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27239,7 +27239,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.418';
+export const CURRENT_APP_VERSION = '1.0.419';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -48685,6 +48685,32 @@ export function copyPixCode() {
     }
 }
 
+export function detectCardBrandFromNumber(cardNumber, isDebit = false) {
+    const digits = String(cardNumber || '').replace(/\D/g, '');
+    const prefix2 = Number(digits.slice(0, 2));
+    const prefix4 = Number(digits.slice(0, 4));
+    let brand = 'master';
+
+    if (/^(401178|401179|431274|438935|451416|457393|457631|457632|504175|506699|5067|509|627780|636297|636368|650|6516|6550)/.test(digits)) {
+        brand = 'elo';
+    } else if (/^(606282|384100|384140|384160)/.test(digits)) {
+        brand = 'hipercard';
+    } else if (prefix2 === 34 || prefix2 === 37) {
+        brand = 'amex';
+    } else if (digits.startsWith('4')) {
+        brand = 'visa';
+    } else if ((prefix2 >= 51 && prefix2 <= 55) || (prefix4 >= 2221 && prefix4 <= 2720)) {
+        brand = 'master';
+    }
+
+    if (isDebit) {
+        if (brand === 'visa') return 'debvisa';
+        if (brand === 'master') return 'debmaster';
+        if (brand === 'elo') return 'debelo';
+    }
+    return brand;
+}
+
 export async function submitCardPayment() {
     if (!currentUser) {
         showToast('Login necessário', 'Entre na sua conta para prosseguir com o pagamento.', 'red');
@@ -48692,14 +48718,18 @@ export async function submitCardPayment() {
     }
 
     const cardHolderName = document.getElementById('card-holder-name')?.value?.trim();
-    const cardNumber = document.getElementById('card-number')?.value?.replace(/\s+/g, '');
+    const cleanCardNumber = String(document.getElementById('card-number')?.value || '').replace(/\D/g, '');
     const cardExpiry = document.getElementById('card-expiry')?.value?.trim();
     const cardCvv = document.getElementById('card-cvv')?.value?.trim();
     const cardCpf = document.getElementById('card-doc-number')?.value?.replace(/\D/g, '') || '11144477735';
     const installments = document.getElementById('card-installments')?.value || '1';
-    const isDebit = document.getElementById('card-type-debit')?.classList.contains('active');
+    const isDebit = Boolean(document.getElementById('card-type-debit')?.classList.contains('active'));
 
-    if (!cardNumber || cardNumber.length < 13) {
+    if (!cardHolderName || cardHolderName.length < 2) {
+        showToast('Titular Inválido', 'Informe o nome completo impresso no cartão.', 'orange');
+        return;
+    }
+    if (!cleanCardNumber || cleanCardNumber.length < 13 || cleanCardNumber.length > 19) {
         showToast('Cartão Inválido', 'Informe um número de cartão válido.', 'orange');
         return;
     }
@@ -48723,6 +48753,9 @@ export async function submitCardPayment() {
 
     try {
         let cardToken = null;
+        let tokenErrorMsg = '';
+        let detectedPaymentMethodId = detectCardBrandFromNumber(cleanCardNumber, isDebit);
+        let detectedIssuerId = null;
 
         if (typeof MercadoPago === 'undefined' && typeof window !== 'undefined' && typeof window.loadMercadoPagoSDK === 'function') {
             try {
@@ -48740,10 +48773,28 @@ export async function submitCardPayment() {
             }
         }
 
+        if (currentMercadoPagoInstance && typeof currentMercadoPagoInstance.getPaymentMethods === 'function') {
+            try {
+                const bin = cleanCardNumber.slice(0, 6);
+                const pmRes = await currentMercadoPagoInstance.getPaymentMethods({ bin });
+                const results = Array.isArray(pmRes?.results) ? pmRes.results : [];
+                const desiredType = isDebit ? 'debit_card' : 'credit_card';
+                const matched = results.find(item => item?.payment_type_id === desiredType) || results[0];
+                if (matched?.id) {
+                    detectedPaymentMethodId = String(matched.id);
+                }
+                if (matched?.issuer?.id) {
+                    detectedIssuerId = String(matched.issuer.id);
+                }
+            } catch (pmErr) {
+                console.warn('Falha ao detectar bandeira/emissor do cartão via Mercado Pago:', pmErr);
+            }
+        }
+
         if (currentMercadoPagoInstance && typeof currentMercadoPagoInstance.createCardToken === 'function') {
             try {
                 const tokenRes = await currentMercadoPagoInstance.createCardToken({
-                    cardNumber: cardNumber,
+                    cardNumber: cleanCardNumber,
                     cardholderName: cardHolderName,
                     cardExpirationMonth: expMonth,
                     cardExpirationYear: expYear,
@@ -48751,14 +48802,15 @@ export async function submitCardPayment() {
                     identificationType: 'CPF',
                     identificationNumber: cardCpf
                 });
-                cardToken = tokenRes.id;
+                cardToken = tokenRes?.id || null;
             } catch (tokErr) {
                 console.warn('Falha na criação de token do cartão:', tokErr);
+                tokenErrorMsg = tokErr?.message || (Array.isArray(tokErr) ? tokErr[0]?.message : '') || '';
             }
         }
 
         if (!cardToken) {
-            cardToken = 'tok_card_' + Math.random().toString(36).substring(2, 12);
+            throw new Error(tokenErrorMsg || 'Não foi possível validar o cartão no Mercado Pago. Confira os dados do cartão e tente novamente.');
         }
 
         const response = await fetchApi('/api/create-card-payment', {
@@ -48766,8 +48818,10 @@ export async function submitCardPayment() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 token: cardToken,
+                paymentMethodId: detectedPaymentMethodId,
+                ...(detectedIssuerId ? { issuerId: String(detectedIssuerId) } : {}),
                 uid: currentUser.uid,
-                isDebit: Boolean(isDebit),
+                isDebit,
                 installments: Number(installments) || 1,
                 payer: {
                     email: currentUser.email || 'cliente@vortex.vip',
@@ -49011,6 +49065,7 @@ if (typeof window !== 'undefined') {
     window.switchPaymentTab = switchPaymentTab;
     window.generatePixPayment = generatePixPayment;
     window.copyPixCode = copyPixCode;
+    window.detectCardBrandFromNumber = detectCardBrandFromNumber;
     window.submitCardPayment = submitCardPayment;
     window.handleSuccessfulVipPayment = handleSuccessfulVipPayment;
     window.getVipSubscriptionState = getVipSubscriptionState;
@@ -49226,13 +49281,25 @@ export async function handleSuccessfulStorageUpgradePayment(paymentId, serverRes
         processedStoragePaymentIds.add(pid);
         playSound(unlockSound);
         const now = Date.now();
+        const serverCredited = serverResult?.serverCredited === true;
+        const serverLimit = Number(serverResult?.newLimitBytes || 0);
+        const hasAuthoritativeServerLimit = serverLimit >= DEFAULT_USER_STORAGE_LIMIT_BYTES;
         const prevBonus = Math.max(0, Number(currentProfile.storageBonusBytes || 0));
         const prevCount = Math.max(0, Number(currentProfile.storageUpgradeCount || 0));
-        const newBonusBytes = prevBonus + STORAGE_UPGRADE_EXTRA_BYTES;
-        const computedLimit = DEFAULT_USER_STORAGE_LIMIT_BYTES + newBonusBytes;
-        const serverLimit = Number(serverResult?.newLimitBytes || 0);
-        const newLimitBytes = Math.max(computedLimit, serverLimit);
-        const newUpgradeCount = prevCount + 1;
+
+        const newLimitBytes = hasAuthoritativeServerLimit
+            ? serverLimit
+            : (DEFAULT_USER_STORAGE_LIMIT_BYTES + prevBonus + STORAGE_UPGRADE_EXTRA_BYTES);
+        const newBonusBytes = hasAuthoritativeServerLimit
+            ? (serverResult?.newBonusBytes != null && Number.isFinite(Number(serverResult.newBonusBytes))
+                ? Math.max(0, Number(serverResult.newBonusBytes))
+                : Math.max(0, newLimitBytes - DEFAULT_USER_STORAGE_LIMIT_BYTES))
+            : (prevBonus + STORAGE_UPGRADE_EXTRA_BYTES);
+        const newUpgradeCount = hasAuthoritativeServerLimit
+            ? (serverResult?.upgradeCount != null && Number.isFinite(Number(serverResult.upgradeCount))
+                ? Math.max(prevCount, Number(serverResult.upgradeCount))
+                : Math.max(prevCount, 1))
+            : (prevCount + 1);
 
         currentProfile.storageBonusBytes = newBonusBytes;
         currentProfile.storageLimitBytes = newLimitBytes;
@@ -49240,7 +49307,7 @@ export async function handleSuccessfulStorageUpgradePayment(paymentId, serverRes
         currentProfile.lastStoragePaymentId = pid;
         currentProfile.lastStorageUpgradeAt = now;
 
-        if (currentUser && currentUser.uid) {
+        if (!serverCredited && currentUser && currentUser.uid) {
             try {
                 await setDoc(doc(db, 'users', currentUser.uid), {
                     storageBonusBytes: newBonusBytes,
@@ -52251,8 +52318,20 @@ export const EGGPLAZA_COIN_VALUE = 0.01;
 export const EGGPLAZA_CLICKS_TARGET = 1000000;
 export const EGGPLAZA_COINS_PER_MILLION = 3;
 export const EGGPLAZA_ISLANDS = ['plaza', 'vulcao', 'gelo', 'obby'];
+export const EGGPLAZA_PLAYERS_COLLECTION = 'eggplaza_players';
+export const EGGPLAZA_MARKET_COLLECTION = 'eggplaza_market';
+export const EGGPLAZA_TRADES_COLLECTION = 'eggplaza_trades';
+export const EGGPLAZA_ONLINE_TTL_MS = 60000;
 const eggPlazaCreditedCoinKeys = new Set();
 let eggPlazaMessageListenerBound = false;
+let eggPlazaPlayersCache = [];
+let eggPlazaMarketCache = [];
+let eggPlazaTradesCache = [];
+let eggPlazaPlayersUnsub = null;
+let eggPlazaMarketUnsub = null;
+let eggPlazaTradesUnsub = null;
+const eggPlazaClaimingSaleIds = new Set();
+const eggPlazaClaimingTradeIds = new Set();
 
 export const PLATFORM_EVENT_CONFETTI_SYMBOLS = ['✨', '⚡', '🌟', '💥', '🎊', '🎉', '💫', '🍀', '🌲'];
 const PLATFORM_EVENT_CONFETTI_COLORS = ['#39ff14', '#facc15', '#38bdf8', '#f43f5e', '#a855f7', '#22d3ee', '#fb923c'];
@@ -59592,10 +59671,237 @@ function saveEggPlazaClaimedChestToday(islandId) {
     } catch (_) {}
 }
 
+export function getEggPlazaCurrentUserName() {
+    if (!currentProfile || typeof currentProfile !== 'object') return 'Jogador VIP';
+    const fullName = [currentProfile.name, currentProfile.surname].filter(Boolean).join(' ').trim();
+    if (fullName) return fullName;
+    if (currentProfile.username) return String(currentProfile.username).replace(/^@+/, '').trim() || 'Jogador VIP';
+    if (currentUser?.displayName) return String(currentUser.displayName).trim();
+    return 'Jogador VIP';
+}
+
+function sanitizeEggPlazaPet(rawPet, fallbackPrefix = 'pet') {
+    if (!rawPet || typeof rawPet !== 'object') return null;
+    const petNome = String(rawPet.petNome || '').trim().slice(0, 60);
+    if (!petNome) return null;
+    const petId = String(rawPet.petId || '').trim() || `${fallbackPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    return {
+        petId,
+        petNome,
+        petCor: Number.isFinite(Number(rawPet.petCor)) ? Number(rawPet.petCor) : 0x999999,
+        corHex: String(rawPet.corHex || '#ffffff').slice(0, 20),
+        yield: Math.max(1, Math.floor(Number(rawPet.yield) || 1)),
+        level: Math.max(1, Math.floor(Number(rawPet.level) || 1)),
+        isShiny: Boolean(rawPet.isShiny),
+        equipped: false,
+        inDaycare: false
+    };
+}
+
+function postMessageToEggPlazaIframe(payload, explicitTargetWindow = null) {
+    try {
+        const targetOrigin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '*';
+        const winTarget = explicitTargetWindow || document.getElementById('eggplaza-game-iframe')?.contentWindow;
+        if (winTarget && typeof winTarget.postMessage === 'function') {
+            winTarget.postMessage(payload, targetOrigin);
+            return true;
+        }
+    } catch (_) {}
+    return false;
+}
+
+export function buildEggPlazaSocialSnapshot(uid = null) {
+    const myUid = String(uid || currentUser?.uid || 'guest');
+    const now = Date.now();
+    const players = Array.isArray(eggPlazaPlayersCache) ? eggPlazaPlayersCache : [];
+    const normalizedPlayers = players
+        .filter(p => p && p.uid)
+        .map(p => ({
+            uid: String(p.uid),
+            displayName: String(p.displayName || 'Jogador VIP'),
+            avatar: String(p.avatar || ''),
+            totalClicks: Math.max(0, Math.floor(Number(p.totalClicks) || 0)),
+            currentClicks: Math.max(0, Math.floor(Number(p.currentClicks) || 0)),
+            rebirths: Math.max(0, Math.floor(Number(p.rebirths) || 0)),
+            petsCount: Math.max(0, Math.floor(Number(p.petsCount) || 0)),
+            online: Boolean(p.online && (now - (Number(p.lastSeen) || 0)) <= EGGPLAZA_ONLINE_TTL_MS),
+            lastSeen: Number(p.lastSeen) || 0
+        }));
+
+    const clicksRanking = [...normalizedPlayers]
+        .sort((a, b) => (b.totalClicks - a.totalClicks) || (b.rebirths - a.rebirths))
+        .slice(0, 50);
+
+    const rebirthsRanking = [...normalizedPlayers]
+        .sort((a, b) => (b.rebirths - a.rebirths) || (b.totalClicks - a.totalClicks))
+        .slice(0, 50);
+
+    const onlinePlayers = normalizedPlayers
+        .filter(p => p.uid !== myUid && p.online)
+        .sort((a, b) => b.lastSeen - a.lastSeen);
+
+    const marketListings = (Array.isArray(eggPlazaMarketCache) ? eggPlazaMarketCache : [])
+        .filter(l => l && l.status === 'active' && l.id && l.pet)
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+        .slice(0, 80);
+
+    const trades = Array.isArray(eggPlazaTradesCache) ? eggPlazaTradesCache : [];
+    const incomingTrades = trades
+        .filter(t => t && t.status === 'pending' && String(t.toUid) === myUid)
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+    const outgoingTrades = trades
+        .filter(t => t && t.status === 'pending' && String(t.fromUid) === myUid)
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+    return {
+        clicksRanking,
+        rebirthsRanking,
+        onlinePlayers,
+        marketListings,
+        incomingTrades,
+        outgoingTrades,
+        updatedAt: now
+    };
+}
+
+export function syncEggPlazaSocialToIframe(explicitTargetWindow = null) {
+    const snapshot = buildEggPlazaSocialSnapshot();
+    return postMessageToEggPlazaIframe({
+        type: 'vortex_eggplaza_social_sync',
+        ...snapshot
+    }, explicitTargetWindow);
+}
+
+function processEggPlazaPendingSettlements(explicitTargetWindow = null) {
+    const myUid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? String(currentUser.uid) : '';
+    if (!myUid) return;
+
+    // 1. Vendas concluídas do Mercado cujo vendedor ainda não recebeu os cliques
+    (Array.isArray(eggPlazaMarketCache) ? eggPlazaMarketCache : []).forEach(listing => {
+        if (!listing || listing.status !== 'sold' || String(listing.sellerUid) !== myUid || listing.sellerClaimed) return;
+        const lid = String(listing.id || '');
+        if (!lid || eggPlazaClaimingSaleIds.has(lid)) return;
+        eggPlazaClaimingSaleIds.add(lid);
+        listing.sellerClaimed = true;
+        if (typeof updateDoc === 'function' && typeof db !== 'undefined') {
+            updateDoc(doc(db, EGGPLAZA_MARKET_COLLECTION, lid), {
+                sellerClaimed: true,
+                sellerClaimedAt: Date.now()
+            }).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({
+            type: 'vortex_eggplaza_market_sale_payout',
+            listingId: lid,
+            clicksEarned: Math.max(0, Math.floor(Number(listing.priceClicks) || 0)),
+            petNome: listing.pet?.petNome || 'Pet',
+            buyerName: listing.buyerName || 'Jogador VIP'
+        }, explicitTargetWindow);
+    });
+
+    // 2. Trocas aceitas/recusadas cujo remetente ainda não recebeu o pet de volta/novo pet
+    (Array.isArray(eggPlazaTradesCache) ? eggPlazaTradesCache : []).forEach(trade => {
+        if (!trade || String(trade.fromUid) !== myUid || trade.fromClaimed) return;
+        if (trade.status !== 'accepted' && trade.status !== 'rejected') return;
+        const tid = String(trade.id || '');
+        if (!tid || eggPlazaClaimingTradeIds.has(tid)) return;
+        eggPlazaClaimingTradeIds.add(tid);
+        trade.fromClaimed = true;
+        if (typeof updateDoc === 'function' && typeof db !== 'undefined') {
+            updateDoc(doc(db, EGGPLAZA_TRADES_COLLECTION, tid), {
+                fromClaimed: true,
+                fromClaimedAt: Date.now()
+            }).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({
+            type: 'vortex_eggplaza_trade_settlement',
+            tradeId: tid,
+            status: trade.status,
+            receivedPet: trade.status === 'accepted' ? trade.requestedPet : trade.offeredPet,
+            partnerName: trade.toName || 'Jogador VIP'
+        }, explicitTargetWindow);
+    });
+}
+
+export function startEggPlazaRealtimeListeners() {
+    if (typeof onSnapshot !== 'function' || typeof collection !== 'function' || typeof db === 'undefined' || !db) {
+        return false;
+    }
+    if (!eggPlazaPlayersUnsub) {
+        try {
+            eggPlazaPlayersUnsub = onSnapshot(collection(db, EGGPLAZA_PLAYERS_COLLECTION), (snap) => {
+                const list = [];
+                snap?.forEach?.((d) => {
+                    const data = d.data ? d.data() : d;
+                    if (data) list.push({ ...data, uid: String(data.uid || d.id || '') });
+                });
+                eggPlazaPlayersCache = list;
+                syncEggPlazaSocialToIframe();
+            }, (err) => {
+                console.warn('[EggPlaza] Aviso listener players:', err?.message || err);
+            });
+        } catch (_) {}
+    }
+    if (!eggPlazaMarketUnsub) {
+        try {
+            eggPlazaMarketUnsub = onSnapshot(collection(db, EGGPLAZA_MARKET_COLLECTION), (snap) => {
+                const list = [];
+                snap?.forEach?.((d) => {
+                    const data = d.data ? d.data() : d;
+                    if (data) list.push({ ...data, id: String(data.id || d.id || '') });
+                });
+                eggPlazaMarketCache = list;
+                processEggPlazaPendingSettlements();
+                syncEggPlazaSocialToIframe();
+            }, (err) => {
+                console.warn('[EggPlaza] Aviso listener market:', err?.message || err);
+            });
+        } catch (_) {}
+    }
+    if (!eggPlazaTradesUnsub) {
+        try {
+            eggPlazaTradesUnsub = onSnapshot(collection(db, EGGPLAZA_TRADES_COLLECTION), (snap) => {
+                const list = [];
+                snap?.forEach?.((d) => {
+                    const data = d.data ? d.data() : d;
+                    if (data) list.push({ ...data, id: String(data.id || d.id || '') });
+                });
+                eggPlazaTradesCache = list;
+                processEggPlazaPendingSettlements();
+                syncEggPlazaSocialToIframe();
+            }, (err) => {
+                console.warn('[EggPlaza] Aviso listener trades:', err?.message || err);
+            });
+        } catch (_) {}
+    }
+    return true;
+}
+
+export function stopEggPlazaRealtimeListeners() {
+    if (typeof eggPlazaPlayersUnsub === 'function') { try { eggPlazaPlayersUnsub(); } catch (_) {} }
+    if (typeof eggPlazaMarketUnsub === 'function') { try { eggPlazaMarketUnsub(); } catch (_) {} }
+    if (typeof eggPlazaTradesUnsub === 'function') { try { eggPlazaTradesUnsub(); } catch (_) {} }
+    eggPlazaPlayersUnsub = null;
+    eggPlazaMarketUnsub = null;
+    eggPlazaTradesUnsub = null;
+
+    const myUid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? String(currentUser.uid) : '';
+    if (myUid && typeof updateDoc === 'function' && typeof db !== 'undefined' && db) {
+        updateDoc(doc(db, EGGPLAZA_PLAYERS_COLLECTION, myUid), {
+            online: false,
+            lastSeen: Date.now()
+        }).catch(() => {});
+    }
+    const existing = eggPlazaPlayersCache.find(p => String(p.uid) === myUid);
+    if (existing) existing.online = false;
+    return true;
+}
+
 export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
-    return `egg-plaza-3d.html?v=1.0.418&uid=${uid}&balance=${bal}`;
+    const name = encodeURIComponent(getEggPlazaCurrentUserName());
+    return `egg-plaza-3d.html?v=1.0.419&uid=${uid}&balance=${bal}&name=${name}`;
 }
 
 export function updateEggPlazaParentUI() {
@@ -59628,12 +59934,15 @@ export function mountEggPlazaIframe(forceReload = false) {
         iframe.src = nextUrl;
     } else {
         syncEggPlazaBalanceToIframe();
+        syncEggPlazaSocialToIframe();
     }
+    startEggPlazaRealtimeListeners();
     updateEggPlazaParentUI();
     return true;
 }
 
 export function unmountEggPlazaIframe() {
+    stopEggPlazaRealtimeListeners();
     const iframe = document.getElementById('eggplaza-game-iframe');
     if (iframe) {
         const currentSrc = iframe.getAttribute('src') || iframe.src || '';
@@ -59675,10 +59984,273 @@ export function handleEggPlazaMessage(event) {
         return false;
     }
     const data = event.data;
+    const replyWin = event.source || null;
     if (data.type === 'vortex_eggplaza_ready') {
+        startEggPlazaRealtimeListeners();
         syncEggPlazaBalanceToIframe();
+        processEggPlazaPendingSettlements(replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
         return true;
     }
+
+    const myUid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? String(currentUser.uid) : '';
+    const myName = getEggPlazaCurrentUserName();
+
+    if (data.type === 'vortex_eggplaza_sync_stats') {
+        if (!myUid) return false;
+        const now = Date.now();
+        const statsDoc = {
+            uid: myUid,
+            displayName: myName,
+            avatar: String(currentProfile?.avatar || currentProfile?.photoURL || ''),
+            totalClicks: Math.max(0, Math.floor(Number(data.totalClicks) || 0)),
+            currentClicks: Math.max(0, Math.floor(Number(data.currentClicks) || 0)),
+            rebirths: Math.max(0, Math.floor(Number(data.rebirths) || 0)),
+            petsCount: Math.max(0, Math.floor(Number(data.petsCount) || 0)),
+            online: data.online !== false,
+            lastSeen: now,
+            updatedAt: now
+        };
+        const idx = eggPlazaPlayersCache.findIndex(p => String(p.uid) === myUid);
+        if (idx >= 0) eggPlazaPlayersCache[idx] = { ...eggPlazaPlayersCache[idx], ...statsDoc };
+        else eggPlazaPlayersCache.push(statsDoc);
+        if (typeof setDoc === 'function' && typeof db !== 'undefined' && db) {
+            setDoc(doc(db, EGGPLAZA_PLAYERS_COLLECTION, myUid), statsDoc, { merge: true }).catch((err) => {
+                console.warn('[EggPlaza] Falha ao sincronizar stats:', err?.message || err);
+            });
+        }
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_market_list') {
+        if (!myUid) {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_list_result', ok: false, error: 'Faça login para anunciar pets.' }, replyWin);
+            return false;
+        }
+        const pet = sanitizeEggPlazaPet(data.pet, 'mkt');
+        const priceClicks = Math.max(25, Math.min(999999, Math.floor(Number(data.priceClicks) || 0)));
+        if (!pet || !Number.isFinite(priceClicks)) {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_list_result', ok: false, error: 'Dados do pet inválidos.' }, replyWin);
+            return false;
+        }
+        const listingId = `epm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const listing = {
+            id: listingId,
+            sellerUid: myUid,
+            sellerName: myName,
+            pet,
+            priceClicks,
+            status: 'active',
+            sellerClaimed: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+        eggPlazaMarketCache.unshift(listing);
+        if (typeof setDoc === 'function' && typeof db !== 'undefined' && db) {
+            setDoc(doc(db, EGGPLAZA_MARKET_COLLECTION, listingId), listing).catch((err) => {
+                console.warn('[EggPlaza] Falha ao criar anúncio:', err?.message || err);
+            });
+        }
+        postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_list_result', ok: true, listing }, replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_market_cancel') {
+        const listingId = String(data.listingId || '').trim();
+        const listing = eggPlazaMarketCache.find(l => String(l.id) === listingId);
+        if (!myUid || !listing || String(listing.sellerUid) !== myUid || listing.status !== 'active') {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_cancel_result', ok: false, error: 'Anúncio não pode ser cancelado.' }, replyWin);
+            return false;
+        }
+        listing.status = 'cancelled';
+        listing.updatedAt = Date.now();
+        if (typeof updateDoc === 'function' && typeof db !== 'undefined' && db) {
+            updateDoc(doc(db, EGGPLAZA_MARKET_COLLECTION, listingId), {
+                status: 'cancelled',
+                updatedAt: listing.updatedAt
+            }).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_cancel_result', ok: true, listingId, pet: listing.pet }, replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_market_buy') {
+        const listingId = String(data.listingId || '').trim();
+        const buyerClicks = Math.max(0, Math.floor(Number(data.buyerClicks) || 0));
+        const listing = eggPlazaMarketCache.find(l => String(l.id) === listingId);
+        if (!myUid || !listing || listing.status !== 'active') {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_buy_result', ok: false, error: 'Este pet já foi vendido ou removido.' }, replyWin);
+            return false;
+        }
+        if (String(listing.sellerUid) === myUid) {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_buy_result', ok: false, error: 'Você não pode comprar o próprio pet.' }, replyWin);
+            return false;
+        }
+        if (buyerClicks < Number(listing.priceClicks)) {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_buy_result', ok: false, error: 'Cliques insuficientes para comprar este pet.' }, replyWin);
+            return false;
+        }
+        const finalizeBuy = async () => {
+            const soldAt = Date.now();
+            const buyUpdate = {
+                status: 'sold',
+                buyerUid: myUid,
+                buyerName: myName,
+                soldAt,
+                updatedAt: soldAt,
+                sellerClaimed: false
+            };
+            let committed = false;
+            if (typeof runTransaction === 'function' && typeof db !== 'undefined' && db) {
+                try {
+                    await runTransaction(db, async (tx) => {
+                        const ref = doc(db, EGGPLAZA_MARKET_COLLECTION, listingId);
+                        const snap = await tx.get(ref);
+                        if (!snap.exists() || snap.data().status !== 'active') {
+                            throw new Error('SOLD');
+                        }
+                        tx.update(ref, buyUpdate);
+                    });
+                    committed = true;
+                } catch (txErr) {
+                    if (txErr && txErr.message === 'SOLD') {
+                        postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_market_buy_result', ok: false, error: 'Este pet acabou de ser comprado por outro jogador!' }, replyWin);
+                        return false;
+                    }
+                }
+            }
+            if (!committed && typeof updateDoc === 'function' && typeof db !== 'undefined' && db) {
+                await updateDoc(doc(db, EGGPLAZA_MARKET_COLLECTION, listingId), buyUpdate).catch(() => {});
+            }
+            Object.assign(listing, buyUpdate);
+            postMessageToEggPlazaIframe({
+                type: 'vortex_eggplaza_market_buy_result',
+                ok: true,
+                listingId,
+                priceClicks: Number(listing.priceClicks),
+                pet: listing.pet,
+                sellerName: listing.sellerName || 'Jogador VIP'
+            }, replyWin);
+            syncEggPlazaSocialToIframe(replyWin);
+            return true;
+        };
+        finalizeBuy();
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_trade_create') {
+        const toUid = String(data.toUid || '').trim();
+        const toName = String(data.toName || 'Jogador VIP').trim().slice(0, 60);
+        const offeredPet = sanitizeEggPlazaPet(data.offeredPet, 'trd');
+        if (!myUid || !toUid || toUid === myUid || !offeredPet) {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_create_result', ok: false, error: 'Selecione um jogador online e um pet válido.' }, replyWin);
+            return false;
+        }
+        const tradeId = `ept_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const trade = {
+            id: tradeId,
+            fromUid: myUid,
+            fromName: myName,
+            toUid,
+            toName,
+            offeredPet,
+            requestedPet: null,
+            status: 'pending',
+            fromClaimed: false,
+            toClaimed: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+        eggPlazaTradesCache.unshift(trade);
+        if (typeof setDoc === 'function' && typeof db !== 'undefined' && db) {
+            setDoc(doc(db, EGGPLAZA_TRADES_COLLECTION, tradeId), trade).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_create_result', ok: true, trade }, replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_trade_cancel') {
+        const tradeId = String(data.tradeId || '').trim();
+        const trade = eggPlazaTradesCache.find(t => String(t.id) === tradeId);
+        if (!myUid || !trade || String(trade.fromUid) !== myUid || trade.status !== 'pending') {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_cancel_result', ok: false, error: 'Proposta não encontrada ou já respondida.' }, replyWin);
+            return false;
+        }
+        trade.status = 'cancelled';
+        trade.fromClaimed = true;
+        trade.updatedAt = Date.now();
+        if (typeof updateDoc === 'function' && typeof db !== 'undefined' && db) {
+            updateDoc(doc(db, EGGPLAZA_TRADES_COLLECTION, tradeId), {
+                status: 'cancelled',
+                fromClaimed: true,
+                updatedAt: trade.updatedAt
+            }).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_cancel_result', ok: true, tradeId, returnedPet: trade.offeredPet }, replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_trade_accept') {
+        const tradeId = String(data.tradeId || '').trim();
+        const requestedPet = sanitizeEggPlazaPet(data.requestedPet, 'trd_acc');
+        const trade = eggPlazaTradesCache.find(t => String(t.id) === tradeId);
+        if (!myUid || !trade || String(trade.toUid) !== myUid || trade.status !== 'pending' || !requestedPet) {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_accept_result', ok: false, error: 'Proposta inválida ou já finalizada.' }, replyWin);
+            return false;
+        }
+        trade.status = 'accepted';
+        trade.requestedPet = requestedPet;
+        trade.toClaimed = true;
+        trade.fromClaimed = false;
+        trade.updatedAt = Date.now();
+        if (typeof updateDoc === 'function' && typeof db !== 'undefined' && db) {
+            updateDoc(doc(db, EGGPLAZA_TRADES_COLLECTION, tradeId), {
+                status: 'accepted',
+                requestedPet,
+                toClaimed: true,
+                fromClaimed: false,
+                updatedAt: trade.updatedAt
+            }).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({
+            type: 'vortex_eggplaza_trade_accept_result',
+            ok: true,
+            tradeId,
+            receivedPet: trade.offeredPet,
+            givenPetId: requestedPet.petId,
+            fromName: trade.fromName || 'Jogador VIP'
+        }, replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
+    if (data.type === 'vortex_eggplaza_trade_reject') {
+        const tradeId = String(data.tradeId || '').trim();
+        const trade = eggPlazaTradesCache.find(t => String(t.id) === tradeId);
+        if (!myUid || !trade || String(trade.toUid) !== myUid || trade.status !== 'pending') {
+            postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_reject_result', ok: false, error: 'Proposta inválida ou já finalizada.' }, replyWin);
+            return false;
+        }
+        trade.status = 'rejected';
+        trade.fromClaimed = false;
+        trade.updatedAt = Date.now();
+        if (typeof updateDoc === 'function' && typeof db !== 'undefined' && db) {
+            updateDoc(doc(db, EGGPLAZA_TRADES_COLLECTION, tradeId), {
+                status: 'rejected',
+                fromClaimed: false,
+                updatedAt: trade.updatedAt
+            }).catch(() => {});
+        }
+        postMessageToEggPlazaIframe({ type: 'vortex_eggplaza_trade_reject_result', ok: true, tradeId }, replyWin);
+        syncEggPlazaSocialToIframe(replyWin);
+        return true;
+    }
+
     if (data.type !== 'vortex_eggplaza_credit_brl') {
         return false;
     }
@@ -59767,6 +60339,16 @@ if (typeof window !== 'undefined') {
     window.EGGPLAZA_CLICKS_TARGET = EGGPLAZA_CLICKS_TARGET;
     window.EGGPLAZA_COINS_PER_MILLION = EGGPLAZA_COINS_PER_MILLION;
     window.EGGPLAZA_ISLANDS = EGGPLAZA_ISLANDS;
+    window.EGGPLAZA_PLAYERS_COLLECTION = EGGPLAZA_PLAYERS_COLLECTION;
+    window.EGGPLAZA_MARKET_COLLECTION = EGGPLAZA_MARKET_COLLECTION;
+    window.EGGPLAZA_TRADES_COLLECTION = EGGPLAZA_TRADES_COLLECTION;
+    window.EGGPLAZA_ONLINE_TTL_MS = EGGPLAZA_ONLINE_TTL_MS;
+    window.getEggPlazaCurrentUserName = getEggPlazaCurrentUserName;
+    window.buildEggPlazaSocialSnapshot = buildEggPlazaSocialSnapshot;
+    window.syncEggPlazaSocialToIframe = syncEggPlazaSocialToIframe;
+    window.startEggPlazaRealtimeListeners = startEggPlazaRealtimeListeners;
+    window.stopEggPlazaRealtimeListeners = stopEggPlazaRealtimeListeners;
+    window.processEggPlazaPendingSettlements = processEggPlazaPendingSettlements;
     window.getEggPlazaTodayKey = getEggPlazaTodayKey;
     window.getEggPlazaClaimedChestsToday = getEggPlazaClaimedChestsToday;
     window.getEggPlazaIframeUrl = getEggPlazaIframeUrl;
@@ -78300,6 +78882,7 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
 
     const cfg = checkoutOverride || activeLiveCheckoutConfig || {};
     if (!currentProfile) currentProfile = {};
+    const serverCredited = serverData?.serverCredited === true;
     const now = Date.now();
     let successTitle = 'Pagamento Aprovado!';
     let successMsg = 'Benefícios liberados com sucesso na sua conta.';
@@ -78318,12 +78901,19 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
 
         if (tier === 'PRO') {
             const addedCoins = Number(planInfo.monthlyCoins || 500);
-            const nextCoins = Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + addedCoins;
+            const hasServerCoinsBalance = serverData?.newCoinsBalance != null && Number.isFinite(Number(serverData.newCoinsBalance));
+            const alreadyAppliedPlanPayment = serverCredited || String(currentProfile.lastLivePlanPaymentId || '') === safePaymentId;
+            const nextCoins = hasServerCoinsBalance
+                ? Math.max(0, Number(serverData.newCoinsBalance))
+                : (alreadyAppliedPlanPayment
+                    ? Math.max(0, Number(currentProfile.liveCoinsBalance || 0))
+                    : Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + addedCoins);
             const liveExtraBytes = Number(planInfo.extraLiveStorageBytes || LIVE_PRO_STORAGE_EXTRA_BYTES);
 
             currentProfile.livePlan = 'PRO';
             currentProfile.livePlanActive = true;
             currentProfile.livePlanExpiresAt = planExpiresAt;
+            currentProfile.lastLivePlanPaymentId = safePaymentId;
             currentProfile.liveReachBoost = true;
             currentProfile.liveCoinsBalance = nextCoins;
             currentProfile.liveStorageBonusBytes = liveExtraBytes;
@@ -78342,6 +78932,7 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
             currentProfile.livePlan = 'VIP';
             currentProfile.livePlanActive = true;
             currentProfile.livePlanExpiresAt = planExpiresAt;
+            currentProfile.lastLivePlanPaymentId = safePaymentId;
             currentProfile.isVip = true;
             currentProfile.isVerified = true;
             currentProfile.vipStatus = 'active';
@@ -78360,7 +78951,7 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
             successMsg = 'Pagamento de R$ 49,90 aprovado! Selo Verificado Dourado, Suporte Vortex VIP e Conteúdo Exclusivo liberados.';
         }
 
-        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        if (!serverCredited && currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
             await setDoc(doc(db, 'users', currentUser.uid), userPatch, { merge: true }).catch(() => {});
         }
         if (tier === 'PRO' && activeLiveSession?.status === 'live' && activeLiveSession.hostUid === currentUser?.uid && !activeLiveSession.reachPromotion?.enabled) {
@@ -78369,11 +78960,18 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
         addLiveNotification(`${successTitle} (${planInfo.priceLabel}/mês)`, 'system');
     } else if (cfg.kind === 'scratchcard') {
         const addedQty = Math.max(1, Math.round(Number(serverData?.qty || cfg.qty || SCRATCHCARD_PAID_PACK_QTY)));
-        const nextPaid = Math.max(0, Math.floor(Number(currentProfile.scratchcardPaidBalance || 0))) + addedQty;
+        const hasServerBalance = serverData?.newBalance != null && Number.isFinite(Number(serverData.newBalance));
+        const alreadyAppliedScratch = serverCredited || String(currentProfile.lastScratchcardPaymentId || '') === safePaymentId;
+        const nextPaid = hasServerBalance
+            ? Math.max(0, Math.floor(Number(serverData.newBalance)))
+            : (alreadyAppliedScratch
+                ? Math.max(0, Math.floor(Number(currentProfile.scratchcardPaidBalance || 0)))
+                : Math.max(0, Math.floor(Number(currentProfile.scratchcardPaidBalance || 0))) + addedQty);
         currentProfile.scratchcardPaidBalance = nextPaid;
+        currentProfile.lastScratchcardPaymentId = safePaymentId;
         scratchcardSelectedMode = 'paid';
 
-        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        if (!serverCredited && currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
             await setDoc(doc(db, 'users', currentUser.uid), {
                 scratchcardPaidBalance: nextPaid,
                 lastScratchcardPaymentId: safePaymentId,
@@ -78385,10 +78983,17 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
         updateScratchcardUI();
     } else {
         const coins = Math.max(0, Math.round(Number(serverData?.coins || cfg.coins || 0)));
-        const nextCoins = Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + coins;
+        const hasServerBalance = serverData?.newBalance != null && Number.isFinite(Number(serverData.newBalance));
+        const alreadyAppliedCoins = serverCredited || String(currentProfile.lastLiveCoinsPaymentId || '') === safePaymentId;
+        const nextCoins = hasServerBalance
+            ? Math.max(0, Number(serverData.newBalance))
+            : (alreadyAppliedCoins
+                ? Math.max(0, Number(currentProfile.liveCoinsBalance || 0))
+                : Math.max(0, Number(currentProfile.liveCoinsBalance || 0)) + coins);
         currentProfile.liveCoinsBalance = nextCoins;
+        currentProfile.lastLiveCoinsPaymentId = safePaymentId;
 
-        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        if (!serverCredited && currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
             await setDoc(doc(db, 'users', currentUser.uid), {
                 liveCoinsBalance: nextCoins,
                 lastLiveCoinsPaymentId: safePaymentId,
