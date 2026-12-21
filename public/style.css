@@ -46958,6 +46958,583 @@ body.games-screen-active #main-fab-btn {
     display: none !important;
 }
 
+/* ==========================================================================
+   VORTEX VIP v1.0.414: IA QUANTUM MASTER (HISTÓRICO & PAINEL ADM COMPLETO)
+   ========================================================================== */
+.quantum-master-history-btn {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: rgba(0, 229, 255, 0.14);
+    color: #7ef6ff;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.quantum-master-history-btn:hover {
+    background: rgba(0, 229, 255, 0.26);
+    border-color: rgba(0, 229, 255, 0.8);
+}
+
+.quantum-master-history-btn i,
+.quantum-master-history-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+#chat-window.is-quantum-master-chat .quantum-master-history-btn {
+    display: inline-flex;
+}
+
+#quantum-master-history-modal.active {
+    display: flex;
+}
+
+.qm-history-modal-card {
+    width: min(94vw, 480px);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    background: #070d1a;
+}
+
+.qm-history-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.qm-history-modal-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.qm-history-modal-title-wrap i,
+.qm-history-modal-title-wrap svg {
+    width: 22px;
+    height: 22px;
+    color: #22e6f5;
+    flex-shrink: 0;
+}
+
+.qm-history-modal-title-wrap h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: #eef5ff;
+}
+
+.qm-history-modal-title-wrap small {
+    color: #94a3b8;
+    font-size: 0.76rem;
+}
+
+.qm-history-close-btn {
+    padding: 4px 10px;
+    font-size: 1.25rem;
+    line-height: 1;
+    border-radius: 10px;
+}
+
+.qm-history-modal-toolbar {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.qm-new-conv-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 229, 255, 0.5);
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(124, 58, 237, 0.22));
+    color: #e0faff;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.qm-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    overflow-y: auto;
+    max-height: 55vh;
+    padding-right: 4px;
+}
+
+.qm-history-item {
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.78);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.qm-history-item.active {
+    border-color: rgba(0, 229, 255, 0.75);
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25);
+}
+
+.qm-history-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.qm-history-item-main {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    padding: 0;
+}
+
+.qm-history-item-title {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #f1f5f9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.qm-history-item-meta {
+    display: block;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+
+.qm-history-cfg-toggle {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.85);
+    color: #cbd5e1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.qm-history-config-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.qm-history-config-panel.open {
+    display: flex;
+}
+
+.qm-history-rename-row {
+    display: flex;
+    gap: 6px;
+}
+
+.qm-history-rename-input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(2, 6, 23, 0.85);
+    color: #f8fafc;
+    font-size: 0.8rem;
+    outline: none;
+}
+
+.qm-history-config-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.qm-history-action-btn {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.9);
+    color: #e2e8f0;
+    cursor: pointer;
+}
+
+.qm-history-action-btn.is-save {
+    border-color: rgba(34, 211, 238, 0.55);
+    color: #67e8f9;
+}
+
+.qm-history-action-btn.is-backup {
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #6ee7b7;
+}
+
+.qm-history-action-btn.is-delete {
+    border-color: rgba(248, 113, 113, 0.55);
+    color: #fca5a5;
+}
+
+.admin-qm-header-bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.admin-qm-title {
+    margin: 0 0 4px;
+    font-size: 1.08rem;
+    color: #e0faff;
+}
+
+.admin-qm-subtitle {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #94a3b8;
+}
+
+@keyframes qmRefreshSpinOnce {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+#admin-qm-refresh-btn.is-spinning svg,
+#admin-qm-refresh-btn.is-spinning i {
+    animation: qmRefreshSpinOnce 0.65s linear 1;
+}
+
+.admin-qm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 12px;
+}
+
+.admin-qm-card {
+    background: rgba(9, 17, 32, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.admin-qm-card-full {
+    grid-column: 1 / -1;
+}
+
+.admin-qm-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-qm-card-head h4 {
+    margin: 0;
+    font-size: 0.92rem;
+    color: #f1f5f9;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-qm-card-desc,
+.admin-qm-muted {
+    margin: 4px 0 0;
+    font-size: 0.77rem;
+    color: #94a3b8;
+}
+
+.admin-qm-status-pill,
+.admin-qm-tier-pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.admin-qm-status-pill.is-on {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #6ee7b7;
+}
+
+.admin-qm-status-pill.is-off {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    color: #fca5a5;
+}
+
+.admin-qm-tier-pill {
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    color: #67e8f9;
+}
+
+.admin-qm-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.admin-qm-toggle-btn.is-disable {
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    color: #fecaca;
+}
+
+.admin-qm-toggle-btn.is-enable {
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.6);
+    color: #a7f3d0;
+}
+
+.admin-qm-score-layout {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.admin-qm-score-ring {
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    border: 4px solid #22e6f5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 229, 255, 0.08);
+    flex-shrink: 0;
+}
+
+.admin-qm-score-ring strong {
+    font-size: 1.55rem;
+    line-height: 1;
+    color: #f8fafc;
+}
+
+.admin-qm-score-ring small {
+    font-size: 0.66rem;
+    color: #94a3b8;
+}
+
+.admin-qm-kpi-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 8px;
+}
+
+.admin-qm-kpi-pill {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.admin-qm-kpi-pill span {
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+
+.admin-qm-kpi-pill strong {
+    font-size: 1rem;
+    color: #e2e8f0;
+}
+
+.admin-qm-kpi-pill.is-warn strong {
+    color: #fbbf24;
+}
+
+.admin-qm-kpi-pill.is-danger strong {
+    color: #fb7185;
+}
+
+.admin-qm-chart-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.admin-qm-filter-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.admin-qm-filter-btn,
+.admin-qm-preset-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.8);
+    color: #cbd5e1;
+    cursor: pointer;
+}
+
+.admin-qm-filter-btn.active {
+    border-color: rgba(0, 229, 255, 0.6);
+    background: rgba(0, 229, 255, 0.16);
+    color: #67e8f9;
+}
+
+.admin-qm-quota-track {
+    width: 100%;
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.9);
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.admin-qm-quota-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #00e5ff, #3b82f6);
+    transition: width 0.25s ease;
+}
+
+.admin-qm-quota-fill.is-warn {
+    background: linear-gradient(90deg, #fbbf24, #f97316);
+}
+
+.admin-qm-quota-fill.is-danger {
+    background: linear-gradient(90deg, #fb7185, #ef4444);
+}
+
+.admin-qm-quota-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px;
+}
+
+.admin-qm-quota-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.admin-qm-quota-label {
+    font-size: 0.74rem;
+    color: #cbd5e1;
+}
+
+.admin-qm-quota-input-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.admin-qm-quota-input-row input {
+    flex: 1;
+    min-width: 90px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(2, 6, 23, 0.85);
+    color: #f8fafc;
+    font-size: 0.82rem;
+}
+
+.admin-qm-quota-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-qm-btn-ghost {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+}
+
+.admin-qm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 290px;
+    overflow-y: auto;
+}
+
+.admin-qm-alert-item,
+.admin-qm-report-item {
+    border-radius: 10px;
+    padding: 10px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.admin-qm-alert-item.is-error {
+    border-color: rgba(251, 191, 36, 0.45);
+}
+
+.admin-qm-alert-item.is-sensitive,
+.admin-qm-report-item.is-pending {
+    border-color: rgba(251, 113, 133, 0.45);
+}
+
+.admin-qm-item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+}
+
+.admin-qm-item-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.admin-tab-quantum-ai .admin-tab-icon {
+    color: #22e6f5;
+}
+
 
 
 

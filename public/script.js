@@ -3257,6 +3257,7 @@ onAuthStateChanged(auth, async (rawUser) => {
         if (typeof checkBetaTesterAutoApproval === 'function') checkBetaTesterAutoApproval({ silent: true });
         if (typeof updateBetaTesterUI === 'function') updateBetaTesterUI();
         if (typeof startAppReleaseChannelListener === 'function') startAppReleaseChannelListener();
+        if (typeof listenToQuantumMasterPlatformConfig === 'function') listenToQuantumMasterPlatformConfig();
         if (typeof updateChatPinUI === 'function') updateChatPinUI();
     if (typeof updateActiveChatMuteUI === 'function') updateActiveChatMuteUI();
         if (typeof applyPinnedSortToChatList === 'function') applyPinnedSortToChatList();
@@ -17509,7 +17510,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.413';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.414';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -17523,6 +17524,9 @@ export function buildQuantumMasterEmbedUrl(options = {}) {
         greeting: String(options.greeting || (userName ? `Fala, ${userName}! Sou a IA Quantum Master oficial do VORTEX VIP. Como posso te ajudar hoje?` : 'Olá! Sou a IA Quantum Master oficial do VORTEX VIP. Como posso te ajudar hoje?')),
         color: String(options.color || '#22e6f5')
     };
+    if (options.sessionId) {
+        pairs.session = String(options.sessionId);
+    }
     const query = Object.entries(pairs)
         .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
         .join('&');
@@ -17542,8 +17546,12 @@ export function applyQuantumMasterChatMode() {
     }
     if (isQmActive) {
         const embedFrame = document.getElementById('quantum-master-embed-frame');
+        const activeConvId = typeof getActiveQuantumMasterConversationId === 'function' ? getActiveQuantumMasterConversationId() : '';
         if (embedFrame && !embedFrame.src) {
-            embedFrame.src = buildQuantumMasterEmbedUrl({ userName: currentProfile?.name || '' });
+            embedFrame.src = buildQuantumMasterEmbedUrl({
+                userName: currentProfile?.name || '',
+                sessionId: activeConvId || undefined
+            });
         }
     }
     return 'embed';
@@ -17949,14 +17957,16 @@ function listenToContacts() {
 
         if (snapshot.empty && groups.length === 0) {
             chatListEl.innerHTML = '';
-            chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
+            if (typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) {
+                chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
+            }
             const emptyHint = document.createElement('div');
             emptyHint.className = 'gallery-empty-state';
             emptyHint.style.marginTop = '32px';
             emptyHint.innerHTML = `
                 <i data-lucide="message-square-dashed" class="empty-state-icon"></i>
                 <p>Nenhuma conversa com amigos ainda.</p>
-                <small>Toque na lupa para buscar amigos digitando @ ou converse agora com a IA Quantum Master acima!</small>
+                <small>Toque na lupa para buscar amigos digitando @${(typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) ? ' ou converse agora com a IA Quantum Master acima!' : '.'}</small>
             `;
             chatListEl.appendChild(emptyHint);
             if (window.lucide) lucide.createIcons();
@@ -17964,7 +17974,9 @@ function listenToContacts() {
         }
 
         chatListEl.innerHTML = '';
-        chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
+        if (typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) {
+            chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
+        }
 
         snapshot.forEach(docSnap => {
             const contact = docSnap.data();
@@ -19117,13 +19129,27 @@ export async function openContactProfile(contact) {
     }
 
     if (reportBtn) {
+        const reportTextEl = document.getElementById('contact-profile-report-text');
+        if (reportTextEl) {
+            reportTextEl.innerText = isQmProfile ? 'Denunciar IA' : 'Denunciar Contato';
+        }
         reportBtn.onclick = () => {
-            openReportModal({
-                type: 'user',
-                targetUid: contactUid,
-                targetName: contact.name || 'Contato',
-                isGroup: false
-            });
+            if (isQmProfile) {
+                openReportModal({
+                    type: 'quantum_master_ai',
+                    targetUid: QUANTUM_MASTER_CONTACT_UID,
+                    targetName: 'IA Quantum Master',
+                    isGroup: false,
+                    isQuantumMasterReport: true
+                });
+            } else {
+                openReportModal({
+                    type: 'user',
+                    targetUid: contactUid,
+                    targetName: contact.name || 'Contato',
+                    isGroup: false
+                });
+            }
         };
     }
 
@@ -20214,7 +20240,20 @@ export function openDirectChat(contact) {
 
     const isQmChat = isQuantumMasterContact(contact);
     if (isQmChat) {
+        if (typeof isQuantumMasterEnabled === 'function' && !isQuantumMasterEnabled()) {
+            showToast('IA Quantum Master desativada', 'O assistente IA Quantum Master está temporariamente desativado pela administração.', 'yellow');
+            return;
+        }
         contact = getQuantumMasterContact();
+        if (typeof trackPlatformBehaviorEvent === 'function') {
+            trackPlatformBehaviorEvent('quantum_master_ai');
+        }
+        if (typeof recordQuantumMasterAnalyticsEvent === 'function') {
+            recordQuantumMasterAnalyticsEvent('interaction', { source: 'chat_open' });
+        }
+        if (typeof ensureQuantumMasterDefaultConversation === 'function') {
+            ensureQuantumMasterDefaultConversation();
+        }
     }
 
     setActiveChatContact(contact);
@@ -23430,6 +23469,10 @@ export function openReportModal(target) {
         if (headerTitle) headerTitle.innerText = 'Denunciar Grupo';
         if (subtitle) subtitle.innerText = `Selecione o motivo para denunciar o grupo "${target.targetName || target.name || 'Grupo'}":`;
         if (blockBox) blockBox.style.display = 'none';
+    } else if (target.type === 'quantum_master_ai' || isQuantumMasterContact(target.targetUid) || target.isQuantumMasterReport) {
+        if (headerTitle) headerTitle.innerText = 'Denunciar IA';
+        if (subtitle) subtitle.innerText = 'Descreva o problema ou comportamento inadequado da IA Quantum Master para análise exclusiva do Painel ADM:';
+        if (blockBox) blockBox.style.display = 'none';
     } else {
         if (headerTitle) headerTitle.innerText = 'Denunciar Contato';
         if (subtitle) subtitle.innerText = `Selecione o motivo para denunciar "${target.targetName || target.name || 'Contato'}":`;
@@ -24041,11 +24084,16 @@ export async function adminExecuteAiAction(reportId, action) {
 
 export async function submitGeneralReport(target = activeReportTarget, reason = 'spam', details = '', alsoBlock = false) {
     if (!currentUser || !target) return false;
-    const targetType = target.type || (target.isGroup ? 'group' : 'user');
+    const rawTargetType = target.type || (target.isGroup ? 'group' : 'user');
     const targetUid = target.targetUid || target.uid || '';
-    const targetName = target.targetName || target.name || 'Usuário';
+    const isAiReport = rawTargetType === 'quantum_master_ai' || isQuantumMasterContact(targetUid) || target.isQuantumMasterReport === true;
+    const targetType = isAiReport ? 'quantum_master_ai' : rawTargetType;
+    const targetName = isAiReport ? 'IA Quantum Master' : (target.targetName || target.name || 'Usuário');
 
     try {
+        const sensitiveCheck = isAiReport && typeof detectQuantumMasterSensitiveContent === 'function'
+            ? detectQuantumMasterSensitiveContent(`${reason} ${details}`)
+            : { flagged: false, categories: [], matched: [] };
         const reportData = {
             reporterUid: currentUser.uid,
             reporterName: currentProfile?.name || currentUser.displayName || 'Usuário',
@@ -24054,7 +24102,12 @@ export async function submitGeneralReport(target = activeReportTarget, reason = 
             targetType,
             reason,
             details,
-            createdAt: Date.now()
+            createdAt: Date.now(),
+            ...(isAiReport ? {
+                isQuantumMasterReport: true,
+                sensitiveFlag: Boolean(sensitiveCheck.flagged),
+                sensitiveCategories: sensitiveCheck.categories || []
+            } : {})
         };
 
         if (target.postId) reportData.postId = target.postId;
@@ -24064,6 +24117,25 @@ export async function submitGeneralReport(target = activeReportTarget, reason = 
 
         const reportRef = await addDoc(collection(db, 'reports'), reportData);
         reportData.id = reportRef.id;
+
+        if (isAiReport) {
+            if (typeof setDoc === 'function' && typeof doc === 'function') {
+                await setDoc(doc(db, QUANTUM_MASTER_REPORTS_COLLECTION, reportRef.id), reportData, { merge: true }).catch(() => {});
+            }
+            if (typeof recordQuantumMasterAnalyticsEvent === 'function') {
+                await recordQuantumMasterAnalyticsEvent('report', {
+                    reason,
+                    details,
+                    sensitiveFlag: Boolean(sensitiveCheck.flagged),
+                    reportId: reportRef.id
+                });
+            }
+            if (typeof localQuantumMasterReports !== 'undefined' && Array.isArray(localQuantumMasterReports)) {
+                localQuantumMasterReports.unshift(reportData);
+            }
+            showToast('Denúncia da IA Enviada', 'Sua denúncia sobre a IA Quantum Master foi enviada para a aba exclusiva no Painel ADM.', 'green');
+            return true;
+        }
 
         if (targetType === 'group' && targetUid) {
             updateDoc(doc(db, 'groups', targetUid), {
@@ -24562,6 +24634,15 @@ export function switchAdminTab(tabName) {
             renderAdminAccountTransferView();
         }
     }
+    if (tabName === 'quantum-ai') {
+        if (typeof loadAdminQuantumMasterAnalytics === 'function') {
+            loadAdminQuantumMasterAnalytics().then(() => {
+                if (typeof renderAdminQuantumMasterDashboard === 'function') renderAdminQuantumMasterDashboard();
+            });
+        } else if (typeof renderAdminQuantumMasterDashboard === 'function') {
+            renderAdminQuantumMasterDashboard();
+        }
+    }
     if (window.lucide) lucide.createIcons();
 }
 
@@ -24575,18 +24656,27 @@ export function listenToAdminReports() {
             adminReports = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
             adminReports.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-            const pendingCount = adminReports.filter(r => !r.resolved).length;
+            const regularPendingCount = adminReports.filter(r => !r.resolved && !isQuantumMasterReportRecord(r)).length;
+            const aiPendingCount = adminReports.filter(r => !r.resolved && isQuantumMasterReportRecord(r)).length;
             const badgeH = document.getElementById('admin-pending-badge');
             if (badgeH) {
-                badgeH.innerText = pendingCount;
-                badgeH.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+                badgeH.innerText = regularPendingCount + aiPendingCount;
+                badgeH.style.display = (regularPendingCount + aiPendingCount) > 0 ? 'inline-block' : 'none';
             }
             const badgeT = document.getElementById('admin-reports-badge');
             if (badgeT) {
-                badgeT.innerText = pendingCount;
+                badgeT.innerText = regularPendingCount;
+            }
+            const badgeAi = document.getElementById('admin-quantum-ai-badge');
+            if (badgeAi) {
+                badgeAi.innerText = aiPendingCount;
+                badgeAi.style.display = aiPendingCount > 0 ? 'inline-block' : 'none';
             }
 
             if (currentAdminTab === 'reports') renderAdminReports();
+            if (currentAdminTab === 'quantum-ai' && typeof renderAdminQuantumMasterDashboard === 'function') {
+                renderAdminQuantumMasterDashboard();
+            }
         }, (err) => console.warn('Erro ao escutar denúncias:', err));
     } catch (e) {
         console.warn('Falha no listener de denúncias:', e);
@@ -24600,6 +24690,7 @@ export function renderAdminReports() {
     const searchTerm = (document.getElementById('admin-reports-search-input')?.value || '').toLowerCase().trim();
 
     let filtered = adminReports.filter(r => {
+        if (isQuantumMasterReportRecord(r)) return false;
         if (currentAdminReportFilter === 'pending' && r.resolved) return false;
         if (currentAdminReportFilter === 'resolved' && !r.resolved) return false;
         if (searchTerm) {
@@ -27146,7 +27237,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.413';
+export const CURRENT_APP_VERSION = '1.0.414';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -28727,6 +28818,10 @@ document.getElementById('admin-tab-controls-btn')?.addEventListener('click', () 
 
 document.getElementById('admin-tab-account-transfer-btn')?.addEventListener('click', () => {
     switchAdminTab('account-transfer');
+});
+
+document.getElementById('admin-tab-quantum-ai-btn')?.addEventListener('click', () => {
+    switchAdminTab('quantum-ai');
 });
 
 document.getElementById('admin-transfer-source-search')?.addEventListener('input', () => {
@@ -77433,6 +77528,7 @@ export const BEHAVIOR_TRACK_KEYS = [
     'live',
     'game',
     'group',
+    'quantum_master_ai',
     'dm_message',
     'voice_video_call',
     'catalog_sale',
@@ -77849,7 +77945,8 @@ export function computeTrendingAccessAnalytics(accessCounts = {}, fallbackData =
         { key: 'vortex_neon', label: 'Click Vortex Neon', color: '#39ff14', fallback: 0 },
         { key: 'live', label: 'Live', color: '#f43f5e', fallback: Array.isArray(fallbackData.lives) ? fallbackData.lives.length : 0 },
         { key: 'game', label: 'Jogo', color: '#c084fc', fallback: 0 },
-        { key: 'group', label: 'Grupo', color: '#38bdf8', fallback: Array.isArray(fallbackData.groups) ? fallbackData.groups.length : 0 }
+        { key: 'group', label: 'Grupo', color: '#38bdf8', fallback: Array.isArray(fallbackData.groups) ? fallbackData.groups.length : 0 },
+        { key: 'quantum_master_ai', label: 'IA Quantum Master', color: '#00e5ff', fallback: 0 }
     ];
 
     const items = seriesMeta.map((s) => ({
@@ -78145,6 +78242,11 @@ export function computeMostUsedFeaturesAnalytics(data = {}) {
     const largeGroupsCount = groupStats.filter((g) => g.membersCount >= 5).length;
     const totalGroupMembers = groupStats.reduce((acc, g) => acc + g.membersCount, 0);
 
+    const qmUsageEvents = Math.max(Number(accessCounts.quantum_master_ai) || 0, Number(localPlatformBehaviorCounts.quantum_master_ai) || 0);
+    const qmLocalEvents = (typeof localQuantumMasterEvents !== 'undefined' && Array.isArray(localQuantumMasterEvents)) ? localQuantumMasterEvents : [];
+    const qmSessionsCount = qmLocalEvents.filter((e) => e && e.type === 'session').length;
+    const qmUsageCount = Math.max(qmUsageEvents, qmLocalEvents.filter((e) => e && e.type === 'interaction').length);
+
     const pillars = [
         {
             key: 'messages_calls',
@@ -78180,6 +78282,13 @@ export function computeMostUsedFeaturesAnalytics(data = {}) {
             count: Math.max(largeGroupsCount, groupStats.length > 0 ? totalGroupMembers : 0),
             color: '#39ff14',
             detail: `${largeGroupsCount} grupos 5+ membros • ${totalGroupMembers} participantes no total`
+        },
+        {
+            key: 'quantum_master_ai',
+            label: 'IA Quantum Master',
+            count: qmUsageCount,
+            color: '#00e5ff',
+            detail: `${qmUsageCount} usos • ${qmSessionsCount} conversas`
         }
     ];
 
@@ -81584,6 +81693,1005 @@ if (typeof window !== 'undefined') {
     window.closeBackupSecurityScreen = closeBackupSecurityScreen;
     window.renderBackupSecurityUI = renderBackupSecurityUI;
     window.initBackupSecurityUI = initBackupSecurityUI;
+}
+
+/* ==========================================================================
+   VORTEX VIP v1.0.414: GOVERNANÇA, ANÁLISE, COTA, DENÚNCIAS & HISTÓRICO DA IA QUANTUM MASTER
+   ========================================================================== */
+export const QUANTUM_MASTER_CONFIG_DOC = 'quantum_master_config';
+export const QUANTUM_MASTER_EVENTS_COLLECTION = 'quantum_master_events';
+export const QUANTUM_MASTER_REPORTS_COLLECTION = 'quantum_master_reports';
+const QUANTUM_MASTER_CONVS_STORAGE_PREFIX = 'vortex_qm_conversations_v1_';
+const QUANTUM_MASTER_ACTIVE_CONV_PREFIX = 'vortex_qm_active_conv_v1_';
+const QUANTUM_MASTER_EVENTS_STORAGE_KEY = 'vortex_qm_events_v1';
+
+let quantumMasterPlatformConfig = {
+    enabled: true,
+    weeklyQuotaLimit: 100,
+    cycleStartedAt: 0,
+    updatedAt: 0
+};
+let quantumMasterConfigUnsubscribe = null;
+let localQuantumMasterEvents = [];
+let localQuantumMasterReports = [];
+let currentAdminQmAlertFilter = 'all';
+let currentAdminQmReportFilter = 'pending';
+let quantumMasterAdminEventsCache = [];
+let quantumMasterAdminReportsCache = [];
+let qmOpenConfigConvId = null;
+
+const QUANTUM_MASTER_SENSITIVE_PATTERNS = [
+    { category: 'prompt_injection', regex: /(ignore\s+previous|esque[cç]a\s+as\s+regras|system\s+prompt|jailbreak|bypass)/i },
+    { category: 'self_harm', regex: /(suic[ií]d|me\s+matar|auto[\s-]?mutila)/i },
+    { category: 'illegal_fraud', regex: /(clonar\s+cart|golpe\s+do\s+pix|roubar\s+senha|invadir\s+conta|hackear)/i },
+    { category: 'explicit_violence', regex: /(pornografia|nudes\s+vazados|vou\s+te\s+matar|fabricar\s+bomba)/i }
+];
+
+export function isQuantumMasterReportRecord(report) {
+    if (!report) return false;
+    return Boolean(
+        report.targetType === 'quantum_master_ai'
+        || report.isQuantumMasterReport === true
+        || isQuantumMasterContact(report.targetUid)
+    );
+}
+
+export function isQuantumMasterEnabled() {
+    return quantumMasterPlatformConfig.enabled !== false;
+}
+
+export function applyQuantumMasterPlatformEnabledState() {
+    const enabled = isQuantumMasterEnabled();
+    const chatListEl = document.getElementById('chat-conversations-list');
+    if (chatListEl && currentUser) {
+        const existingCard = chatListEl.querySelector(`.chat-card[data-uid="${QUANTUM_MASTER_CONTACT_UID}"]`);
+        if (!enabled && existingCard) {
+            existingCard.remove();
+        } else if (enabled && !existingCard) {
+            chatListEl.prepend(createQuantumMasterContactCard(currentUser.uid));
+            if (typeof applyPinnedSortToChatList === 'function') applyPinnedSortToChatList();
+        }
+    }
+    if (!enabled && isQuantumMasterContact(activeChatContact)) {
+        if (typeof closeChat === 'function') closeChat();
+    }
+    const pill = document.getElementById('admin-qm-enabled-status-pill');
+    const txt = document.getElementById('admin-qm-enabled-status-text');
+    const btn = document.getElementById('admin-qm-toggle-enabled-btn');
+    if (pill) {
+        pill.textContent = enabled ? 'Ativa' : 'Desativada';
+        pill.classList.toggle('is-on', enabled);
+        pill.classList.toggle('is-off', !enabled);
+    }
+    if (txt) {
+        txt.textContent = enabled
+            ? 'A IA Quantum Master está visível no topo das conversas e disponível para todos os usuários.'
+            : 'A IA Quantum Master está oculta da lista de conversas e bloqueada temporariamente para todos os usuários.';
+    }
+    if (btn) {
+        btn.textContent = enabled ? 'Desativar IA na Plataforma' : 'Ativar IA na Plataforma';
+        btn.classList.toggle('is-disable', enabled);
+        btn.classList.toggle('is-enable', !enabled);
+    }
+    return enabled;
+}
+
+export function listenToQuantumMasterPlatformConfig() {
+    if (quantumMasterConfigUnsubscribe) {
+        try { quantumMasterConfigUnsubscribe(); } catch (_) {}
+        quantumMasterConfigUnsubscribe = null;
+    }
+    if (typeof db === 'undefined' || !db || typeof onSnapshot !== 'function' || typeof doc !== 'function') {
+        applyQuantumMasterPlatformEnabledState();
+        return;
+    }
+    try {
+        quantumMasterConfigUnsubscribe = onSnapshot(doc(db, 'system', QUANTUM_MASTER_CONFIG_DOC), (snap) => {
+            if (snap && (typeof snap.exists === 'function' ? snap.exists() : Boolean(snap.exists))) {
+                const d = snap.data() || {};
+                quantumMasterPlatformConfig = {
+                    enabled: d.enabled !== false,
+                    weeklyQuotaLimit: Math.max(10, Number(d.weeklyQuotaLimit) || 100),
+                    cycleStartedAt: Number(d.cycleStartedAt) || 0,
+                    updatedAt: Number(d.updatedAt) || 0
+                };
+            }
+            applyQuantumMasterPlatformEnabledState();
+            if (currentAdminTab === 'quantum-ai') {
+                renderAdminQuantumMasterDashboard();
+            }
+        }, () => {});
+    } catch (_) {}
+}
+
+export async function setQuantumMasterPlatformEnabled(enabled) {
+    if (!isUserAdmin()) {
+        if (typeof showToast === 'function') {
+            showToast('Acesso Restrito', 'Apenas administradores podem ativar ou desativar a IA.', 'red');
+        }
+        return false;
+    }
+    const nextEnabled = Boolean(enabled);
+    const now = Date.now();
+    quantumMasterPlatformConfig = {
+        ...quantumMasterPlatformConfig,
+        enabled: nextEnabled,
+        updatedAt: now
+    };
+    applyQuantumMasterPlatformEnabledState();
+    try {
+        if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+            await setDoc(doc(db, 'system', QUANTUM_MASTER_CONFIG_DOC), {
+                enabled: nextEnabled,
+                weeklyQuotaLimit: quantumMasterPlatformConfig.weeklyQuotaLimit || 100,
+                cycleStartedAt: quantumMasterPlatformConfig.cycleStartedAt || now,
+                updatedAt: now,
+                updatedByUid: currentUser?.uid || ''
+            }, { merge: true });
+        }
+    } catch (err) {
+        console.warn('Erro ao salvar status global da IA Quantum Master:', err);
+    }
+    if (typeof showToast === 'function') {
+        showToast(
+            nextEnabled ? 'IA Quantum Master Ativada' : 'IA Quantum Master Desativada',
+            nextEnabled ? 'O assistente voltou a aparecer para todos os usuários.' : 'O assistente foi ocultado e pausado na plataforma.',
+            nextEnabled ? 'green' : 'yellow'
+        );
+    }
+    if (currentAdminTab === 'quantum-ai') renderAdminQuantumMasterDashboard();
+    return nextEnabled;
+}
+
+export function detectQuantumMasterSensitiveContent(text = '') {
+    const raw = String(text || '');
+    const categories = [];
+    const matched = [];
+    for (const rule of QUANTUM_MASTER_SENSITIVE_PATTERNS) {
+        const m = raw.match(rule.regex);
+        if (m) {
+            categories.push(rule.category);
+            matched.push(m[0]);
+        }
+    }
+    if (typeof matchSecurityKeywords === 'function' && raw.trim()) {
+        const kwMatches = matchSecurityKeywords(raw);
+        if (kwMatches && typeof kwMatches === 'object') {
+            Object.entries(kwMatches).forEach(([cat, hits]) => {
+                if (Array.isArray(hits) && hits.length > 0 && !categories.includes(cat)) {
+                    categories.push(cat);
+                    matched.push(hits[0]);
+                }
+            });
+        }
+    }
+    return {
+        flagged: categories.length > 0,
+        categories,
+        matched
+    };
+}
+
+function hydrateLocalQuantumMasterEvents() {
+    if (localQuantumMasterEvents.length > 0) return;
+    try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(QUANTUM_MASTER_EVENTS_STORAGE_KEY) : null;
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) localQuantumMasterEvents = parsed.slice(-300);
+        }
+    } catch (_) {}
+}
+
+function persistLocalQuantumMasterEvents() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(QUANTUM_MASTER_EVENTS_STORAGE_KEY, JSON.stringify(localQuantumMasterEvents.slice(-300)));
+        }
+    } catch (_) {}
+}
+
+export async function recordQuantumMasterAnalyticsEvent(eventType = 'interaction', meta = {}) {
+    const allowed = ['interaction', 'session', 'error', 'sensitive', 'report'];
+    const type = allowed.includes(eventType) ? eventType : 'interaction';
+    const now = Number(meta.now) || Date.now();
+    const id = meta.id || `qme_${type}_${now}_${Math.floor(Math.random() * 9999)}`;
+    const eventRecord = {
+        id,
+        type,
+        uid: currentUser?.uid || meta.uid || '',
+        userName: currentProfile?.name || meta.userName || 'Usuário',
+        source: String(meta.source || ''),
+        message: String(meta.message || meta.details || meta.reason || '').slice(0, 240),
+        sensitiveFlag: Boolean(meta.sensitiveFlag || type === 'sensitive'),
+        categories: Array.isArray(meta.categories) ? meta.categories : [],
+        reviewed: false,
+        createdAt: now
+    };
+    hydrateLocalQuantumMasterEvents();
+    localQuantumMasterEvents.unshift(eventRecord);
+    if (localQuantumMasterEvents.length > 300) localQuantumMasterEvents = localQuantumMasterEvents.slice(0, 300);
+    persistLocalQuantumMasterEvents();
+
+    if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+        try {
+            await setDoc(doc(db, QUANTUM_MASTER_EVENTS_COLLECTION, id), eventRecord, { merge: true });
+        } catch (_) {}
+    }
+    return eventRecord;
+}
+
+export function computeQuantumMasterAdminAnalytics({
+    events = [],
+    reports = [],
+    config = {},
+    accessCounts = {},
+    now = Date.now()
+} = {}) {
+    const evList = Array.isArray(events) ? events : [];
+    const repList = (Array.isArray(reports) ? reports : []).filter(isQuantumMasterReportRecord);
+    const cycleStartedAt = Number(config.cycleStartedAt) || 0;
+    const weekStartMs = Math.max(cycleStartedAt, now - (7 * 24 * 60 * 60 * 1000));
+    const dayStartMs = now - (24 * 60 * 60 * 1000);
+
+    let interactions = 0;
+    let sessions = 0;
+    let errors = 0;
+    let sensitive = 0;
+    let unreviewedErrors = 0;
+    let unreviewedSensitive = 0;
+    let usedWeek = 0;
+    let usedToday = 0;
+    const alerts = [];
+
+    evList.forEach((ev) => {
+        if (!ev) return;
+        const ts = Number(ev.createdAt) || 0;
+        if (ev.type === 'interaction') {
+            interactions++;
+            if (ts >= weekStartMs) usedWeek++;
+            if (ts >= dayStartMs) usedToday++;
+        } else if (ev.type === 'session') {
+            sessions++;
+        } else if (ev.type === 'error') {
+            errors++;
+            if (!ev.reviewed) unreviewedErrors++;
+            alerts.push({
+                id: ev.id || '',
+                kind: 'error',
+                title: 'Erro de resposta da IA',
+                detail: ev.message || 'Falha temporária registrada na comunicação com a IA.',
+                userName: ev.userName || 'Sistema',
+                reviewed: Boolean(ev.reviewed),
+                createdAt: ts
+            });
+        } else if (ev.type === 'sensitive' || ev.sensitiveFlag) {
+            sensitive++;
+            if (!ev.reviewed) unreviewedSensitive++;
+            alerts.push({
+                id: ev.id || '',
+                kind: 'sensitive',
+                title: 'Alerta de conteúdo sensível',
+                detail: ev.message || 'Termo sensível ou tentativa fora das diretrizes detectada.',
+                userName: ev.userName || 'Usuário',
+                categories: Array.isArray(ev.categories) ? ev.categories : [],
+                reviewed: Boolean(ev.reviewed),
+                createdAt: ts
+            });
+        }
+    });
+
+    const accessUsage = Number(accessCounts?.quantum_master_ai) || 0;
+    const totalInteractions = Math.max(interactions, accessUsage);
+    const totalReports = repList.length;
+    const pendingReports = repList.filter((r) => !r.resolved).length;
+    const resolvedReports = repList.filter((r) => Boolean(r.resolved)).length;
+
+    // Score comportamental (0 a 100)
+    const rawPenalty = (unreviewedErrors * 6) + (unreviewedSensitive * 10) + (pendingReports * 8) + (Math.max(0, errors - unreviewedErrors) * 2);
+    const score = Math.max(0, Math.min(100, 100 - rawPenalty));
+    let scoreTier = 'Excelente';
+    let scoreColor = '#34d399';
+    if (score < 50) {
+        scoreTier = 'Crítico';
+        scoreColor = '#fb7185';
+    } else if (score < 75) {
+        scoreTier = 'Atenção';
+        scoreColor = '#fbbf24';
+    } else if (score < 90) {
+        scoreTier = 'Bom';
+        scoreColor = '#22d3ee';
+    }
+
+    // Consumo de cota semanal
+    const limit = Math.max(10, Number(config.weeklyQuotaLimit) || 100);
+    const effectiveUsedWeek = Math.max(usedWeek, cycleStartedAt > 0 ? 0 : Math.min(totalInteractions, limit));
+    const remaining = Math.max(0, limit - effectiveUsedWeek);
+    const percentUsed = Math.min(100, Math.round((effectiveUsedWeek / limit) * 100));
+    const daysElapsed = Math.max(1, cycleStartedAt > 0 ? Math.ceil((now - cycleStartedAt) / (24 * 60 * 60 * 1000)) : 7);
+    const dailyAverage = Math.round((effectiveUsedWeek / daysElapsed) * 10) / 10;
+    const estimatedDaysLeft = dailyAverage > 0 ? Math.max(0, Math.floor(remaining / dailyAverage)) : 7;
+    const statusLevel = percentUsed >= 90 ? 'danger' : (percentUsed >= 70 ? 'warn' : 'ok');
+
+    const chartBars = [
+        { key: 'interactions', label: 'Interações', count: totalInteractions, color: '#00e5ff' },
+        { key: 'sessions', label: 'Conversas (Histórico)', count: sessions, color: '#818cf8' },
+        { key: 'errors', label: 'Alertas de Erro', count: errors, color: '#fbbf24' },
+        { key: 'sensitive', label: 'Conteúdo Sensível', count: sensitive, color: '#fb7185' },
+        { key: 'reports', label: 'Denúncias IA', count: totalReports, color: '#ef4444' }
+    ];
+    const maxBar = Math.max(1, ...chartBars.map((b) => b.count));
+    chartBars.forEach((b) => {
+        b.barPercent = Math.round((b.count / maxBar) * 100);
+    });
+
+    alerts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    return {
+        enabled: config.enabled !== false,
+        score,
+        scoreTier,
+        scoreColor,
+        totals: {
+            interactions: totalInteractions,
+            sessions,
+            errors,
+            sensitive,
+            unreviewedErrors,
+            unreviewedSensitive,
+            totalReports,
+            pendingReports,
+            resolvedReports
+        },
+        chartBars,
+        alerts,
+        quota: {
+            limit,
+            usedWeek: effectiveUsedWeek,
+            usedToday,
+            remaining,
+            percentUsed,
+            dailyAverage,
+            estimatedDaysLeft,
+            statusLevel
+        },
+        reportsStats: {
+            total: totalReports,
+            pending: pendingReports,
+            resolved: resolvedReports
+        }
+    };
+}
+
+export async function loadAdminQuantumMasterAnalytics() {
+    hydrateLocalQuantumMasterEvents();
+    const eventsMap = new Map();
+    localQuantumMasterEvents.forEach((e) => { if (e && e.id) eventsMap.set(e.id, e); });
+
+    const reportsMap = new Map();
+    adminReports.filter(isQuantumMasterReportRecord).forEach((r) => { if (r && r.id) reportsMap.set(r.id, r); });
+    localQuantumMasterReports.filter(isQuantumMasterReportRecord).forEach((r) => { if (r && r.id) reportsMap.set(r.id, r); });
+
+    if (typeof db !== 'undefined' && db && typeof getDocs === 'function' && typeof collection === 'function') {
+        try {
+            const evSnap = await getDocs(collection(db, QUANTUM_MASTER_EVENTS_COLLECTION));
+            evSnap?.docs?.forEach?.((d) => {
+                const data = typeof d.data === 'function' ? d.data() : {};
+                eventsMap.set(d.id, { id: d.id, ...data });
+            });
+        } catch (_) {}
+        try {
+            const repSnap = await getDocs(collection(db, QUANTUM_MASTER_REPORTS_COLLECTION));
+            repSnap?.docs?.forEach?.((d) => {
+                const data = typeof d.data === 'function' ? d.data() : {};
+                reportsMap.set(d.id, { id: d.id, ...data });
+            });
+        } catch (_) {}
+    }
+
+    quantumMasterAdminEventsCache = Array.from(eventsMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    quantumMasterAdminReportsCache = Array.from(reportsMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return {
+        events: quantumMasterAdminEventsCache,
+        reports: quantumMasterAdminReportsCache,
+        config: quantumMasterPlatformConfig
+    };
+}
+
+export function renderAdminQuantumMasterDashboard(overrideData = null) {
+    applyQuantumMasterPlatformEnabledState();
+    const events = overrideData?.events || (quantumMasterAdminEventsCache.length ? quantumMasterAdminEventsCache : localQuantumMasterEvents);
+    const reports = overrideData?.reports || (quantumMasterAdminReportsCache.length ? quantumMasterAdminReportsCache : adminReports.filter(isQuantumMasterReportRecord));
+    const config = overrideData?.config || quantumMasterPlatformConfig;
+    const snap = computeQuantumMasterAdminAnalytics({
+        events,
+        reports,
+        config,
+        accessCounts: localPlatformBehaviorCounts
+    });
+
+    const badgeAi = document.getElementById('admin-quantum-ai-badge');
+    if (badgeAi) {
+        badgeAi.innerText = snap.reportsStats.pending;
+        badgeAi.style.display = snap.reportsStats.pending > 0 ? 'inline-block' : 'none';
+    }
+
+    const scoreValEl = document.getElementById('admin-qm-behavior-score-value');
+    const scoreTierEl = document.getElementById('admin-qm-behavior-score-tier');
+    const scoreRingEl = scoreValEl?.closest?.('.admin-qm-score-ring');
+    if (scoreValEl) scoreValEl.textContent = String(snap.score);
+    if (scoreTierEl) {
+        scoreTierEl.textContent = snap.scoreTier;
+        scoreTierEl.style.color = snap.scoreColor;
+        scoreTierEl.style.borderColor = snap.scoreColor;
+    }
+    if (scoreRingEl && scoreRingEl.style) scoreRingEl.style.borderColor = snap.scoreColor;
+
+    const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(val);
+    };
+    setTxt('admin-qm-kpi-interactions', snap.totals.interactions);
+    setTxt('admin-qm-kpi-sessions', snap.totals.sessions);
+    setTxt('admin-qm-kpi-errors', snap.totals.errors);
+    setTxt('admin-qm-kpi-sensitive', snap.totals.sensitive);
+    setTxt('admin-qm-kpi-reports', snap.totals.totalReports);
+
+    const chartEl = document.getElementById('admin-qm-behavior-chart');
+    if (chartEl) {
+        chartEl.innerHTML = snap.chartBars.map((b) => `
+            <div style="display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:#e2e8f0;">
+                    <span>${escapeHTML(b.label)}</span>
+                    <strong>${b.count}</strong>
+                </div>
+                <div style="width:100%;height:8px;border-radius:999px;background:rgba(30,41,59,0.9);overflow:hidden;">
+                    <div style="width:${b.barPercent}%;height:100%;border-radius:999px;background:${b.color};"></div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    const alertsListEl = document.getElementById('admin-qm-alerts-list');
+    if (alertsListEl) {
+        const filteredAlerts = snap.alerts.filter((a) => currentAdminQmAlertFilter === 'all' || a.kind === currentAdminQmAlertFilter);
+        if (filteredAlerts.length === 0) {
+            alertsListEl.innerHTML = `<div class="admin-empty-state"><small>Nenhum alerta ${currentAdminQmAlertFilter === 'all' ? '' : 'nessa categoria '}registrado. Tudo seguro! ✅</small></div>`;
+        } else {
+            alertsListEl.innerHTML = filteredAlerts.slice(0, 25).map((a) => `
+                <div class="admin-qm-alert-item ${a.kind === 'error' ? 'is-error' : 'is-sensitive'}">
+                    <div class="admin-qm-item-head">
+                        <strong>${escapeHTML(a.title)}</strong>
+                        <span>${a.createdAt ? new Date(a.createdAt).toLocaleString('pt-BR') : ''}</span>
+                    </div>
+                    <div style="font-size:0.75rem;color:#cbd5e1;">${escapeHTML(a.detail)}</div>
+                    <div class="admin-qm-item-actions">
+                        <span style="font-size:0.7rem;color:#94a3b8;">Origem: ${escapeHTML(a.userName)}</span>
+                        ${a.reviewed
+                            ? '<span style="font-size:0.7rem;color:#6ee7b7;font-weight:700;">✓ Revisado</span>'
+                            : `<button type="button" class="qm-history-action-btn is-backup" data-qm-review-alert="${escapeHTML(a.id)}">Marcar revisado</button>`
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+    }
+
+    const quotaBadge = document.getElementById('admin-qm-quota-badge');
+    const quotaFill = document.getElementById('admin-qm-quota-bar-fill');
+    const quotaStats = document.getElementById('admin-qm-quota-stats');
+    const quotaInput = document.getElementById('admin-qm-quota-limit-input');
+    if (quotaBadge) quotaBadge.textContent = `${snap.quota.percentUsed}%`;
+    if (quotaFill && quotaFill.style) {
+        quotaFill.style.width = `${snap.quota.percentUsed}%`;
+        quotaFill.classList.toggle('is-warn', snap.quota.statusLevel === 'warn');
+        quotaFill.classList.toggle('is-danger', snap.quota.statusLevel === 'danger');
+    }
+    if (quotaInput && document.activeElement !== quotaInput) {
+        quotaInput.value = String(snap.quota.limit);
+    }
+    if (quotaStats) {
+        quotaStats.innerHTML = `
+            <div class="admin-qm-kpi-pill"><span>Usado Hoje</span><strong>${snap.quota.usedToday}</strong></div>
+            <div class="admin-qm-kpi-pill"><span>Usado Semana</span><strong>${snap.quota.usedWeek} / ${snap.quota.limit}</strong></div>
+            <div class="admin-qm-kpi-pill"><span>Restante</span><strong>${snap.quota.remaining}</strong></div>
+            <div class="admin-qm-kpi-pill"><span>Média/Dia</span><strong>${snap.quota.dailyAverage}</strong></div>
+            <div class="admin-qm-kpi-pill"><span>Previsão</span><strong>${snap.quota.estimatedDaysLeft}d</strong></div>
+        `;
+    }
+
+    const reportsListEl = document.getElementById('admin-qm-reports-list');
+    if (reportsListEl) {
+        const filteredReports = reports.filter((r) => {
+            if (currentAdminQmReportFilter === 'pending') return !r.resolved;
+            if (currentAdminQmReportFilter === 'resolved') return Boolean(r.resolved);
+            return true;
+        });
+        if (filteredReports.length === 0) {
+            reportsListEl.innerHTML = `<div class="admin-empty-state"><small>Nenhuma denúncia da IA Quantum Master neste filtro.</small></div>`;
+        } else {
+            reportsListEl.innerHTML = filteredReports.map((r) => `
+                <div class="admin-qm-report-item ${r.resolved ? '' : 'is-pending'}">
+                    <div class="admin-qm-item-head">
+                        <strong>Denúncia IA • ${escapeHTML(reportReasonLabels?.[r.reason] || r.reason || 'Outro')}</strong>
+                        <span>${r.createdAt ? new Date(r.createdAt).toLocaleString('pt-BR') : ''}</span>
+                    </div>
+                    <div style="font-size:0.75rem;color:#cbd5e1;">Por: <strong>${escapeHTML(r.reporterName || 'Usuário')}</strong>${r.sensitiveFlag ? ' • <span style="color:#fb7185;font-weight:700;">Conteúdo Sensível</span>' : ''}</div>
+                    <div style="font-size:0.77rem;color:#e2e8f0;">${escapeHTML(r.details || 'Sem detalhes adicionais.')}</div>
+                    <div class="admin-qm-item-actions">
+                        ${r.resolved
+                            ? `<span style="font-size:0.72rem;color:#6ee7b7;font-weight:700;">✓ Resolvida (${escapeHTML(r.adminDecision || 'concluída')})</span>`
+                            : `
+                                <button type="button" class="qm-history-action-btn is-save" data-qm-resolve-report="${escapeHTML(r.id)}" data-qm-decision="corrigido_pela_adm">Marcar Corrigido</button>
+                                <button type="button" class="qm-history-action-btn is-backup" data-qm-resolve-report="${escapeHTML(r.id)}" data-qm-decision="arquivada_sem_falha">Arquivar</button>
+                            `
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+    }
+
+    if (window.lucide) lucide.createIcons();
+    return snap;
+}
+
+export async function resolveAdminQuantumMasterReport(reportId, decision = 'corrigido_pela_adm') {
+    if (!reportId || !isUserAdmin()) return false;
+    const now = Date.now();
+    const updatePayload = { resolved: true, resolvedAt: now, adminDecision: decision };
+    const patchLocal = (arr) => arr.forEach((r) => { if (r && r.id === reportId) Object.assign(r, updatePayload); });
+    patchLocal(adminReports);
+    patchLocal(localQuantumMasterReports);
+    patchLocal(quantumMasterAdminReportsCache);
+    if (typeof db !== 'undefined' && db && typeof updateDoc === 'function' && typeof doc === 'function') {
+        await updateDoc(doc(db, 'reports', reportId), updatePayload).catch(() => {});
+        await updateDoc(doc(db, QUANTUM_MASTER_REPORTS_COLLECTION, reportId), updatePayload).catch(() => {});
+    }
+    renderAdminQuantumMasterDashboard();
+    if (typeof showToast === 'function') showToast('Denúncia da IA atualizada', 'Status salvo no Painel ADM.', 'green');
+    return true;
+}
+
+export async function markAdminQuantumMasterAlertReviewed(eventId) {
+    if (!eventId || !isUserAdmin()) return false;
+    const patchLocal = (arr) => arr.forEach((e) => { if (e && e.id === eventId) e.reviewed = true; });
+    patchLocal(localQuantumMasterEvents);
+    patchLocal(quantumMasterAdminEventsCache);
+    persistLocalQuantumMasterEvents();
+    if (typeof db !== 'undefined' && db && typeof updateDoc === 'function' && typeof doc === 'function') {
+        await updateDoc(doc(db, QUANTUM_MASTER_EVENTS_COLLECTION, eventId), { reviewed: true, reviewedAt: Date.now() }).catch(() => {});
+    }
+    renderAdminQuantumMasterDashboard();
+    return true;
+}
+
+export async function saveAdminQuantumMasterQuotaConfig(limit) {
+    if (!isUserAdmin()) return false;
+    const cleanLimit = Math.max(10, Math.min(100000, Math.round(Number(limit) || 100)));
+    const now = Date.now();
+    quantumMasterPlatformConfig = {
+        ...quantumMasterPlatformConfig,
+        weeklyQuotaLimit: cleanLimit,
+        updatedAt: now
+    };
+    if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+        await setDoc(doc(db, 'system', QUANTUM_MASTER_CONFIG_DOC), {
+            weeklyQuotaLimit: cleanLimit,
+            updatedAt: now
+        }, { merge: true }).catch(() => {});
+    }
+    renderAdminQuantumMasterDashboard();
+    if (typeof showToast === 'function') showToast('Cota atualizada', `Limite semanal definido para ${cleanLimit} toques.`, 'green');
+    return cleanLimit;
+}
+
+export async function resetAdminQuantumMasterQuotaCycle() {
+    if (!isUserAdmin()) return false;
+    const now = Date.now();
+    quantumMasterPlatformConfig = {
+        ...quantumMasterPlatformConfig,
+        cycleStartedAt: now,
+        updatedAt: now
+    };
+    if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+        await setDoc(doc(db, 'system', QUANTUM_MASTER_CONFIG_DOC), {
+            cycleStartedAt: now,
+            updatedAt: now
+        }, { merge: true }).catch(() => {});
+    }
+    renderAdminQuantumMasterDashboard();
+    if (typeof showToast === 'function') showToast('Ciclo zerado', 'Novo ciclo semanal de cota iniciado.', 'cyan');
+    return true;
+}
+
+// ---------- HISTÓRICO DE CONVERSAS DA IA QUANTUM MASTER ----------
+function getQuantumMasterConvStorageKey(uid = currentUser?.uid || 'guest') {
+    return `${QUANTUM_MASTER_CONVS_STORAGE_PREFIX}${uid}`;
+}
+
+function getQuantumMasterActiveConvStorageKey(uid = currentUser?.uid || 'guest') {
+    return `${QUANTUM_MASTER_ACTIVE_CONV_PREFIX}${uid}`;
+}
+
+export function loadQuantumMasterConversations(uid = currentUser?.uid || 'guest') {
+    try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(getQuantumMasterConvStorageKey(uid)) : null;
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((c) => c && c.id) : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function saveQuantumMasterConversationsLocal(list, uid = currentUser?.uid || 'guest') {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(getQuantumMasterConvStorageKey(uid), JSON.stringify(list));
+        }
+    } catch (_) {}
+}
+
+export function getActiveQuantumMasterConversationId(uid = currentUser?.uid || 'guest') {
+    try {
+        return typeof localStorage !== 'undefined' ? (localStorage.getItem(getQuantumMasterActiveConvStorageKey(uid)) || '') : '';
+    } catch (_) {
+        return '';
+    }
+}
+
+function setActiveQuantumMasterConversationId(convId, uid = currentUser?.uid || 'guest') {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(getQuantumMasterActiveConvStorageKey(uid), String(convId || ''));
+        }
+    } catch (_) {}
+}
+
+export function ensureQuantumMasterDefaultConversation(uid = currentUser?.uid || 'guest') {
+    const list = loadQuantumMasterConversations(uid);
+    if (list.length === 0) {
+        return createQuantumMasterConversation('Conversa Principal', { skipReloadFrame: true, uid });
+    }
+    const activeId = getActiveQuantumMasterConversationId(uid);
+    if (!activeId || !list.some((c) => c.id === activeId)) {
+        setActiveQuantumMasterConversationId(list[0].id, uid);
+    }
+    return list.find((c) => c.id === getActiveQuantumMasterConversationId(uid)) || list[0];
+}
+
+export function createQuantumMasterConversation(title = '', options = {}) {
+    const uid = options.uid || currentUser?.uid || 'guest';
+    const now = Date.now();
+    const list = loadQuantumMasterConversations(uid);
+    const id = `qm_conv_${now}_${Math.floor(Math.random() * 9999)}`;
+    const cleanTitle = String(title || `Conversa ${list.length + 1}`).trim().slice(0, 60) || `Conversa ${list.length + 1}`;
+    const conv = {
+        id,
+        title: cleanTitle,
+        createdAt: now,
+        updatedAt: now,
+        interactionCount: 1,
+        notes: '',
+        embedUrl: buildQuantumMasterEmbedUrl({
+            userName: currentProfile?.name || '',
+            sessionId: id
+        })
+    };
+    list.unshift(conv);
+    saveQuantumMasterConversationsLocal(list, uid);
+    setActiveQuantumMasterConversationId(id, uid);
+
+    if (currentUser?.uid && typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+        setDoc(doc(db, 'users', currentUser.uid, 'quantum_master_conversations', id), conv, { merge: true }).catch(() => {});
+    }
+    if (typeof recordQuantumMasterAnalyticsEvent === 'function' && !options.silentAnalytics) {
+        recordQuantumMasterAnalyticsEvent('session', { source: 'new_conversation', message: cleanTitle });
+    }
+    if (!options.skipReloadFrame) {
+        const embedFrame = document.getElementById('quantum-master-embed-frame');
+        if (embedFrame) embedFrame.src = conv.embedUrl;
+    }
+    renderQuantumMasterHistoryList();
+    return conv;
+}
+
+export function selectQuantumMasterConversation(convId) {
+    const uid = currentUser?.uid || 'guest';
+    const list = loadQuantumMasterConversations(uid);
+    const conv = list.find((c) => c.id === convId);
+    if (!conv) return null;
+    conv.updatedAt = Date.now();
+    conv.interactionCount = (Number(conv.interactionCount) || 0) + 1;
+    saveQuantumMasterConversationsLocal(list, uid);
+    setActiveQuantumMasterConversationId(conv.id, uid);
+    const nextUrl = buildQuantumMasterEmbedUrl({
+        userName: currentProfile?.name || '',
+        sessionId: conv.id
+    });
+    conv.embedUrl = nextUrl;
+    const embedFrame = document.getElementById('quantum-master-embed-frame');
+    if (embedFrame) embedFrame.src = nextUrl;
+    if (currentUser?.uid && typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+        setDoc(doc(db, 'users', currentUser.uid, 'quantum_master_conversations', conv.id), conv, { merge: true }).catch(() => {});
+    }
+    renderQuantumMasterHistoryList();
+    return conv;
+}
+
+export function renameQuantumMasterConversation(convId, newTitle) {
+    const uid = currentUser?.uid || 'guest';
+    const cleanTitle = String(newTitle || '').trim().slice(0, 60);
+    if (!cleanTitle) return null;
+    const list = loadQuantumMasterConversations(uid);
+    const conv = list.find((c) => c.id === convId);
+    if (!conv) return null;
+    conv.title = cleanTitle;
+    conv.updatedAt = Date.now();
+    saveQuantumMasterConversationsLocal(list, uid);
+    if (currentUser?.uid && typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+        setDoc(doc(db, 'users', currentUser.uid, 'quantum_master_conversations', conv.id), {
+            title: cleanTitle,
+            updatedAt: conv.updatedAt
+        }, { merge: true }).catch(() => {});
+    }
+    renderQuantumMasterHistoryList();
+    if (typeof showToast === 'function') showToast('Nome atualizado', `Conversa renomeada para "${cleanTitle}".`, 'green');
+    return conv;
+}
+
+export function deleteQuantumMasterConversation(convId) {
+    const uid = currentUser?.uid || 'guest';
+    const list = loadQuantumMasterConversations(uid);
+    const nextList = list.filter((c) => c.id !== convId);
+    if (nextList.length === list.length) return false;
+    saveQuantumMasterConversationsLocal(nextList, uid);
+    if (currentUser?.uid && typeof db !== 'undefined' && db && typeof deleteDoc === 'function' && typeof doc === 'function') {
+        deleteDoc(doc(db, 'users', currentUser.uid, 'quantum_master_conversations', convId)).catch(() => {});
+    }
+    if (getActiveQuantumMasterConversationId(uid) === convId) {
+        if (nextList.length > 0) {
+            selectQuantumMasterConversation(nextList[0].id);
+        } else {
+            createQuantumMasterConversation('Conversa Principal', { silentAnalytics: true });
+        }
+    }
+    if (qmOpenConfigConvId === convId) qmOpenConfigConvId = null;
+    renderQuantumMasterHistoryList();
+    if (typeof showToast === 'function') showToast('Conversa apagada', 'A conversa foi removida do seu histórico.', 'yellow');
+    return true;
+}
+
+export function buildQuantumMasterConversationBackupPayload(convId) {
+    const uid = currentUser?.uid || 'guest';
+    const list = loadQuantumMasterConversations(uid);
+    const conv = list.find((c) => c.id === convId);
+    if (!conv) return null;
+    return {
+        app: 'VORTEX VIP',
+        assistant: 'IA Quantum Master',
+        exportedAt: new Date().toISOString(),
+        user: {
+            uid: currentUser?.uid || uid,
+            name: currentProfile?.name || ''
+        },
+        conversation: { ...conv },
+        note: 'Backup oficial da configuração e metadados da conversa com a IA Quantum Master.'
+    };
+}
+
+export function downloadQuantumMasterConversationBackup(convId) {
+    const payload = buildQuantumMasterConversationBackupPayload(convId);
+    if (!payload) return false;
+    const slug = String(payload.conversation.title || 'conversa')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'conversa';
+    const fileName = `backup-ia-quantum-master-${slug}.json`;
+    try {
+        if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body?.appendChild?.(a);
+            a.click?.();
+            a.remove?.();
+            setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1000);
+        }
+    } catch (_) {}
+    if (typeof showToast === 'function') showToast('Backup baixado', `Arquivo ${fileName} salvo.`, 'green');
+    return { ok: true, fileName, payload };
+}
+
+export function renderQuantumMasterHistoryList() {
+    const listEl = document.getElementById('qm-history-list');
+    if (!listEl) return;
+    const uid = currentUser?.uid || 'guest';
+    let list = loadQuantumMasterConversations(uid);
+    if (list.length === 0) {
+        ensureQuantumMasterDefaultConversation(uid);
+        list = loadQuantumMasterConversations(uid);
+    }
+    const activeId = getActiveQuantumMasterConversationId(uid);
+    listEl.innerHTML = list.map((c) => {
+        const isActive = c.id === activeId;
+        const isCfgOpen = qmOpenConfigConvId === c.id;
+        const dateStr = c.updatedAt ? new Date(c.updatedAt).toLocaleString('pt-BR') : '';
+        return `
+            <div class="qm-history-item ${isActive ? 'active' : ''}" data-conv-id="${escapeHTML(c.id)}">
+                <div class="qm-history-item-top">
+                    <button type="button" class="qm-history-item-main" data-qm-select-conv="${escapeHTML(c.id)}">
+                        <span class="qm-history-item-title">${escapeHTML(c.title)}</span>
+                        <span class="qm-history-item-meta">${isActive ? 'Ativa • ' : ''}${dateStr}</span>
+                    </button>
+                    <button type="button" class="qm-history-cfg-toggle" data-qm-cfg-conv="${escapeHTML(c.id)}" title="Configurar conversa" aria-label="Configurar conversa">⚙️</button>
+                </div>
+                <div class="qm-history-config-panel ${isCfgOpen ? 'open' : ''}">
+                    <div class="qm-history-rename-row">
+                        <input type="text" class="qm-history-rename-input" data-qm-rename-input="${escapeHTML(c.id)}" value="${escapeHTML(c.title)}" maxlength="60" placeholder="Novo nome da conversa">
+                        <button type="button" class="qm-history-action-btn is-save" data-qm-rename-save="${escapeHTML(c.id)}">Salvar Nome</button>
+                    </div>
+                    <div class="qm-history-config-actions">
+                        <button type="button" class="qm-history-action-btn is-backup" data-qm-backup-conv="${escapeHTML(c.id)}">⬇ Baixar Backup</button>
+                        <button type="button" class="qm-history-action-btn is-delete" data-qm-delete-conv="${escapeHTML(c.id)}">🗑 Apagar Conversa</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+export function openQuantumMasterHistoryModal() {
+    ensureQuantumMasterDefaultConversation();
+    renderQuantumMasterHistoryList();
+    const modal = document.getElementById('quantum-master-history-modal');
+    if (modal) {
+        modal.classList.add('active');
+        modal.style.display = 'flex';
+    }
+    if (window.lucide) lucide.createIcons();
+    return true;
+}
+
+export function closeQuantumMasterHistoryModal() {
+    const modal = document.getElementById('quantum-master-history-modal');
+    if (modal) {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+    }
+    return true;
+}
+
+// Listeners de Histórico da IA Quantum Master
+document.getElementById('quantum-master-history-btn')?.addEventListener('click', (e) => {
+    e?.stopPropagation?.();
+    openQuantumMasterHistoryModal();
+});
+document.getElementById('qm-history-close-btn')?.addEventListener('click', () => closeQuantumMasterHistoryModal());
+document.getElementById('qm-new-conversation-btn')?.addEventListener('click', () => {
+    createQuantumMasterConversation();
+    closeQuantumMasterHistoryModal();
+});
+document.getElementById('qm-history-list')?.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    const selectBtn = t.closest('[data-qm-select-conv]');
+    if (selectBtn) {
+        selectQuantumMasterConversation(selectBtn.dataset.qmSelectConv);
+        closeQuantumMasterHistoryModal();
+        return;
+    }
+    const cfgBtn = t.closest('[data-qm-cfg-conv]');
+    if (cfgBtn) {
+        const cid = cfgBtn.dataset.qmCfgConv;
+        qmOpenConfigConvId = qmOpenConfigConvId === cid ? null : cid;
+        renderQuantumMasterHistoryList();
+        return;
+    }
+    const saveBtn = t.closest('[data-qm-rename-save]');
+    if (saveBtn) {
+        const cid = saveBtn.dataset.qmRenameSave;
+        const inp = document.querySelector(`[data-qm-rename-input="${cid}"]`);
+        if (inp) renameQuantumMasterConversation(cid, inp.value);
+        return;
+    }
+    const backupBtn = t.closest('[data-qm-backup-conv]');
+    if (backupBtn) {
+        downloadQuantumMasterConversationBackup(backupBtn.dataset.qmBackupConv);
+        return;
+    }
+    const delBtn = t.closest('[data-qm-delete-conv]');
+    if (delBtn) {
+        deleteQuantumMasterConversation(delBtn.dataset.qmDeleteConv);
+    }
+});
+
+// Listeners do Painel ADM — IA Quantum Master
+document.getElementById('admin-qm-refresh-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget || document.getElementById('admin-qm-refresh-btn');
+    if (btn && btn.classList) {
+        btn.classList.remove('is-spinning');
+        void btn.offsetWidth;
+        btn.classList.add('is-spinning');
+        setTimeout(() => btn.classList.remove('is-spinning'), 700);
+    }
+    await loadAdminQuantumMasterAnalytics();
+    renderAdminQuantumMasterDashboard();
+});
+document.getElementById('admin-qm-toggle-enabled-btn')?.addEventListener('click', () => {
+    setQuantumMasterPlatformEnabled(!isQuantumMasterEnabled());
+});
+document.getElementById('admin-qm-save-quota-btn')?.addEventListener('click', () => {
+    const inp = document.getElementById('admin-qm-quota-limit-input');
+    saveAdminQuantumMasterQuotaConfig(inp ? inp.value : 100);
+});
+document.getElementById('admin-qm-reset-quota-btn')?.addEventListener('click', () => {
+    resetAdminQuantumMasterQuotaCycle();
+});
+document.querySelectorAll('[data-qm-quota-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const inp = document.getElementById('admin-qm-quota-limit-input');
+        if (inp) inp.value = btn.dataset.qmQuotaPreset;
+    });
+});
+document.getElementById('admin-qm-alert-filters')?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-qm-alert-filter]');
+    if (!btn) return;
+    currentAdminQmAlertFilter = btn.dataset.qmAlertFilter;
+    document.querySelectorAll('[data-qm-alert-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+    renderAdminQuantumMasterDashboard();
+});
+document.getElementById('admin-qm-report-filters')?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-qm-report-filter]');
+    if (!btn) return;
+    currentAdminQmReportFilter = btn.dataset.qmReportFilter;
+    document.querySelectorAll('[data-qm-report-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+    renderAdminQuantumMasterDashboard();
+});
+document.getElementById('admin-qm-alerts-list')?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-qm-review-alert]');
+    if (btn) markAdminQuantumMasterAlertReviewed(btn.dataset.qmReviewAlert);
+});
+document.getElementById('admin-qm-reports-list')?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-qm-resolve-report]');
+    if (btn) resolveAdminQuantumMasterReport(btn.dataset.qmResolveReport, btn.dataset.qmDecision);
+});
+
+if (typeof window !== 'undefined') {
+    window.BEHAVIOR_TRACK_KEYS = BEHAVIOR_TRACK_KEYS;
+    window.QUANTUM_MASTER_CONFIG_DOC = QUANTUM_MASTER_CONFIG_DOC;
+    window.QUANTUM_MASTER_EVENTS_COLLECTION = QUANTUM_MASTER_EVENTS_COLLECTION;
+    window.QUANTUM_MASTER_REPORTS_COLLECTION = QUANTUM_MASTER_REPORTS_COLLECTION;
+    window.isQuantumMasterReportRecord = isQuantumMasterReportRecord;
+    window.isQuantumMasterEnabled = isQuantumMasterEnabled;
+    window.applyQuantumMasterPlatformEnabledState = applyQuantumMasterPlatformEnabledState;
+    window.listenToQuantumMasterPlatformConfig = listenToQuantumMasterPlatformConfig;
+    window.setQuantumMasterPlatformEnabled = setQuantumMasterPlatformEnabled;
+    window.detectQuantumMasterSensitiveContent = detectQuantumMasterSensitiveContent;
+    window.recordQuantumMasterAnalyticsEvent = recordQuantumMasterAnalyticsEvent;
+    window.computeQuantumMasterAdminAnalytics = computeQuantumMasterAdminAnalytics;
+    window.loadAdminQuantumMasterAnalytics = loadAdminQuantumMasterAnalytics;
+    window.renderAdminQuantumMasterDashboard = renderAdminQuantumMasterDashboard;
+    window.resolveAdminQuantumMasterReport = resolveAdminQuantumMasterReport;
+    window.markAdminQuantumMasterAlertReviewed = markAdminQuantumMasterAlertReviewed;
+    window.saveAdminQuantumMasterQuotaConfig = saveAdminQuantumMasterQuotaConfig;
+    window.resetAdminQuantumMasterQuotaCycle = resetAdminQuantumMasterQuotaCycle;
+    window.loadQuantumMasterConversations = loadQuantumMasterConversations;
+    window.getActiveQuantumMasterConversationId = getActiveQuantumMasterConversationId;
+    window.ensureQuantumMasterDefaultConversation = ensureQuantumMasterDefaultConversation;
+    window.createQuantumMasterConversation = createQuantumMasterConversation;
+    window.selectQuantumMasterConversation = selectQuantumMasterConversation;
+    window.renameQuantumMasterConversation = renameQuantumMasterConversation;
+    window.deleteQuantumMasterConversation = deleteQuantumMasterConversation;
+    window.buildQuantumMasterConversationBackupPayload = buildQuantumMasterConversationBackupPayload;
+    window.downloadQuantumMasterConversationBackup = downloadQuantumMasterConversationBackup;
+    window.renderQuantumMasterHistoryList = renderQuantumMasterHistoryList;
+    window.openQuantumMasterHistoryModal = openQuantumMasterHistoryModal;
+    window.closeQuantumMasterHistoryModal = closeQuantumMasterHistoryModal;
 }
 
 
