@@ -17398,6 +17398,11 @@ export function applyPinnedSortToChatList() {
     if (cards.length === 0) return;
 
     cards.sort((a, b) => {
+        const aAi = a.dataset.isAi === 'true';
+        const bAi = b.dataset.isAi === 'true';
+        if (aAi && !bAi) return -1;
+        if (!aAi && bAi) return 1;
+
         const aPinned = a.dataset.isPinned === 'true';
         const bPinned = b.dataset.isPinned === 'true';
 
@@ -17483,6 +17488,384 @@ export async function togglePinChat(targetId) {
 /* ==========================================================================
    SISTEMA DE CHAT, MENSAGENS, SELEÇÃO MÚLTIPLA & EXCLUSÃO
    ========================================================================== */
+/* ==========================================================================
+   VORTEX VIP v1.0.409: IA QUANTUM MASTER (CONTATO OFICIAL ESTILO WHATSAPP)
+   API ID: a5e56e99-425d-4afe-99ad-f932a5a48510
+   ========================================================================== */
+export const QUANTUM_MASTER_CONTACT_UID = 'ia_quantum_master';
+export const QUANTUM_MASTER_API_ID = 'a5e56e99-425d-4afe-99ad-f932a5a48510';
+export const QUANTUM_MASTER_HOSTING_URL = 'https://ia-quantum-master.web.app/';
+export const QUANTUM_MASTER_API_CONFIG = {
+    apiId: QUANTUM_MASTER_API_ID,
+    appName: 'VORTEX VIP',
+    hostingUrl: 'https://ia-quantum-master.web.app',
+    endpointPath: '/api/v1/chat',
+    useCase: 'rede-social'
+};
+export const QUANTUM_MASTER_AVATAR_SVG_URL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2300e5ff'/%3E%3Cstop offset='55%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='48' cy='48' r='48' fill='url(%23g)'/%3E%3Cellipse cx='48' cy='48' rx='24' ry='10' fill='none' stroke='%23ffffff' stroke-width='3.5' transform='rotate(35 48 48)'/%3E%3Cellipse cx='48' cy='48' rx='24' ry='10' fill='none' stroke='%23ffffff' stroke-width='3.5' transform='rotate(-35 48 48)'/%3E%3Ccircle cx='48' cy='48' r='5.5' fill='%23ffffff'/%3E%3C/svg%3E";
+const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
+let quantumMasterIsTyping = false;
+
+export function isQuantumMasterContact(contactOrUid) {
+    if (!contactOrUid) return false;
+    if (typeof contactOrUid === 'string') return contactOrUid === QUANTUM_MASTER_CONTACT_UID;
+    return Boolean(
+        contactOrUid.uid === QUANTUM_MASTER_CONTACT_UID
+        || contactOrUid.id === QUANTUM_MASTER_CONTACT_UID
+        || contactOrUid.isQuantumMaster === true
+    );
+}
+
+export function getQuantumMasterContact() {
+    return {
+        uid: QUANTUM_MASTER_CONTACT_UID,
+        id: QUANTUM_MASTER_CONTACT_UID,
+        name: 'IA Quantum Master',
+        username: '@quantum_master_ia',
+        status: 'Assistente oficial da DX Hub Digital • online',
+        avatar: QUANTUM_MASTER_AVATAR_SVG_URL,
+        isQuantumMaster: true,
+        isOfficialAI: true,
+        isVerified: true,
+        isVip: true,
+        online: true,
+        apiId: QUANTUM_MASTER_API_ID,
+        website: QUANTUM_MASTER_HOSTING_URL
+    };
+}
+
+export function createQuantumMasterContactCard(userUid = currentUser?.uid) {
+    const qm = getQuantumMasterContact();
+    const chatId = userUid ? [userUid, QUANTUM_MASTER_CONTACT_UID].sort().join('_') : `qm_${QUANTUM_MASTER_CONTACT_UID}`;
+    const card = document.createElement('div');
+    card.className = 'chat-card quantum-master-contact-card is-pinned';
+    card.dataset.uid = QUANTUM_MASTER_CONTACT_UID;
+    card.dataset.isGroup = 'false';
+    card.dataset.isAi = 'true';
+    card.dataset.isPinned = 'true';
+    card.innerHTML = `
+        <div class="avatar quantum-master-avatar-ring" id="contact-avatar-${QUANTUM_MASTER_CONTACT_UID}" style="background-image: url('${qm.avatar}');" role="button" tabindex="0" title="Conversar com IA Quantum Master">
+            <span class="avatar-initial" id="avatar-initial-${QUANTUM_MASTER_CONTACT_UID}"></span>
+            <span class="online-dot-badge" id="online-dot-${QUANTUM_MASTER_CONTACT_UID}" style="display:block;"></span>
+        </div>
+        <div class="chat-info">
+            <div class="chat-header">
+                <span class="name">
+                    <span class="name-text">IA Quantum Master</span>
+                    <span class="quantum-master-ai-badge" title="Inteligência Artificial Oficial DX Hub Digital">IA ✨</span>
+                </span>
+                <div class="chat-meta">
+                    <span class="time" id="time-${chatId}">Online</span>
+                </div>
+            </div>
+            <p class="last-msg" id="last-msg-${chatId}" data-fallback="✨ Assistente da DX Hub Digital • Toque para conversar">✨ Assistente da DX Hub Digital • Toque para conversar</p>
+        </div>
+    `;
+    card.onclick = () => openDirectChat(getQuantumMasterContact());
+    const avatarEl = card.querySelector('.avatar');
+    if (avatarEl) {
+        avatarEl.onclick = (event) => {
+            event?.stopPropagation?.();
+            openDirectChat(getQuantumMasterContact());
+        };
+    }
+    return card;
+}
+
+function loadQuantumMasterMemory() {
+    try {
+        if (typeof localStorage === 'undefined') return [];
+        const raw = localStorage.getItem(QUANTUM_MASTER_MEMORY_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(-12) : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function saveQuantumMasterMemoryFact(fact) {
+    const clean = String(fact || '').trim().slice(0, 160);
+    if (!clean) return;
+    try {
+        if (typeof localStorage === 'undefined') return;
+        const list = loadQuantumMasterMemory().filter(x => x !== clean);
+        list.push(clean);
+        localStorage.setItem(QUANTUM_MASTER_MEMORY_KEY, JSON.stringify(list.slice(-12)));
+    } catch (_) {}
+}
+
+function tryEvalSafeQuantumMath(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    const pctMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*%\s*de\s*(\d+(?:[.,]\d+)?)/i);
+    if (pctMatch) {
+        const pct = parseFloat(pctMatch[1].replace(',', '.'));
+        const base = parseFloat(pctMatch[2].replace(',', '.'));
+        if (Number.isFinite(pct) && Number.isFinite(base)) {
+            const val = (pct / 100) * base;
+            return `${pct}% de ${base} = ${Number.isInteger(val) ? val : val.toFixed(2)}`;
+        }
+    }
+    const sqrtMatch = raw.match(/raiz(?:\s+quadrada)?\s+de\s+(\d+(?:[.,]\d+)?)/i);
+    if (sqrtMatch) {
+        const n = parseFloat(sqrtMatch[1].replace(',', '.'));
+        if (Number.isFinite(n) && n >= 0) {
+            const val = Math.sqrt(n);
+            return `√${n} = ${Number.isInteger(val) ? val : val.toFixed(4)}`;
+        }
+    }
+    const stripped = raw
+        .toLowerCase()
+        .replace(/quanto\s+(?:é|e|da|dá|fica)|calcule|calcular|resultado\s+de|\?/g, '')
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/x(?=\s*\d)/g, '*')
+        .replace(/,/g, '.')
+        .trim();
+    if (!/^[\d\s+\-*/().^]+$/.test(stripped) || !/\d/.test(stripped) || !/[+\-*/^]/.test(stripped)) {
+        return null;
+    }
+    // Parser recursivo seguro (sem eval / Function)
+    const tokens = stripped.match(/\d+(?:\.\d+)?|[+\-*/()^]/g);
+    if (!tokens || !tokens.length) return null;
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const next = () => tokens[pos++];
+    const parsePrimary = () => {
+        const t = peek();
+        if (t === '(') {
+            next();
+            const v = parseAddSub();
+            if (next() !== ')') throw new Error('paren');
+            return v;
+        }
+        if (t === '-') { next(); return -parsePrimary(); }
+        if (t === '+') { next(); return parsePrimary(); }
+        const num = parseFloat(next());
+        if (!Number.isFinite(num)) throw new Error('num');
+        return num;
+    };
+    const parsePower = () => {
+        let left = parsePrimary();
+        while (peek() === '^') {
+            next();
+            left = Math.pow(left, parsePrimary());
+        }
+        return left;
+    };
+    const parseMulDiv = () => {
+        let left = parsePower();
+        while (peek() === '*' || peek() === '/') {
+            const op = next();
+            const right = parsePower();
+            if (op === '/' && right === 0) throw new Error('div0');
+            left = op === '*' ? left * right : left / right;
+        }
+        return left;
+    };
+    const parseAddSub = () => {
+        let left = parseMulDiv();
+        while (peek() === '+' || peek() === '-') {
+            const op = next();
+            const right = parseMulDiv();
+            left = op === '+' ? left + right : left - right;
+        }
+        return left;
+    };
+    try {
+        const result = parseAddSub();
+        if (pos !== tokens.length || !Number.isFinite(result)) return null;
+        return `${stripped} = ${Number.isInteger(result) ? result : Number(result.toFixed(6))}`;
+    } catch (_) {
+        return null;
+    }
+}
+
+export function generateQuantumMasterBrainReply(userText, options = {}) {
+    const raw = String(userText || '').trim();
+    const nm = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const userName = String(options.userName || currentProfile?.name || '').trim();
+    const addr = userName ? `, ${userName}` : '';
+
+    if (options.msgType && options.msgType !== 'text') {
+        const label = options.fileName ? ` ("${options.fileName}")` : '';
+        return `Recebi seu arquivo de **${options.msgType}**${label}${addr}! ⚡\nPosso ajudar a legendar, resumir, criar ideias de divulgação ou montar um roteiro para o Feed Reels e Canal do **VORTEX VIP**. Me diga o que deseja fazer com ele!`;
+    }
+
+    // Memória persistente
+    const memMatch = raw.match(/(?:lembre\s+que|anote\s+que|meu\s+nome\s+[eé]|meu\s+projeto\s+[eé])\s+(.{3,120})/i);
+    if (memMatch && memMatch[1]) {
+        saveQuantumMasterMemoryFact(memMatch[1].trim());
+        return `Anotado na minha memória${addr}! ✨\nGuardei: *"${memMatch[1].trim()}"*.\nPode continuar perguntando que eu levo isso em consideração.`;
+    }
+
+    // Matemática segura
+    const mathAnswer = tryEvalSafeQuantumMath(raw);
+    if (mathAnswer) {
+        return `Aqui está o cálculo exato${addr}: 🧮\n**${mathAnswer}**`;
+    }
+
+    if (!raw || /^(oi|ola|olá|e ai|eai|fala|bom dia|boa tarde|boa noite|hey|hello)\b/.test(nm)) {
+        return `Fala${addr}! Sou a **IA Quantum Master** ⚡, assistente oficial da **DX Hub Digital** integrada ao **VORTEX VIP** (API \`${QUANTUM_MASTER_API_ID}\`).\n\nPosso te ajudar com:\n• **Dúvidas do VORTEX VIP** (Lives/PK, Canais, Pix, Backup, Regras Anti-Ban)\n• **Ideias e divulgação** para atrair clientes e inscritos\n• **Código** (HTML, CSS, JavaScript, Firebase, Node)\n• **Cálculos rápidos**, revisões de texto e planejamento de projetos!\n\nÉ só mandar sua pergunta aqui mesmo no chat.`;
+    }
+
+    if (/(o que voce consegue|quem e voce|suas funcoes|ajuda|comandos|api)/.test(nm)) {
+        return `Sou a **IA Quantum Master** (${QUANTUM_MASTER_HOSTING_URL}), conectada ao **VORTEX VIP** via API ID \`${QUANTUM_MASTER_API_ID}\`.\n\nConsigo:\n1. Responder dúvidas sobre **Canais, Seguidores vs Inscritos, Lives/PK, Baú Diário, Backup Google Drive e Regras**.\n2. Criar **ideias de divulgação**, títulos, legendas e hashtags (até 3 \`#\`).\n3. Gerar trechos de **código** em HTML/CSS/JS/Firebase.\n4. Fazer **cálculos rápidos** (ex: \`Quanto é 25 * 4?\`, \`15% de 200\`).\n5. Guardar lembretes com *"lembre que..."*.`;
+    }
+
+    if (/(vortex|divulgar|atrair cliente|marketing|crescer canal|reels|hashtags?)/.test(nm)) {
+        return `Ótima ideia${addr}! Aqui vai um plano prático para divulgar o **VORTEX VIP** e crescer seu canal:\n\n1. **Reels curtos de 15–30s** mostrando funções exclusivas (Live/PK, Baú Diário, Copiar de Segurança e IA Quantum Master no chat).\n2. **3 hashtags estratégicas** (respeitando o limite do app): \`#VortexVIP #DXHubDigital #Novidades\`.\n3. **Chamada para ação clara:** peça para **seguir** (para receber fotos/vídeos) e **se inscrever no canal** (para receber Lives, PK, Comunidade e Podcasts).\n4. **Lives semanais com PK** + anúncio temporário de 24h pela Conta Empresa.\n\nQuer que eu escreva uma legenda pronta para você postar agora?`;
+    }
+
+    if (/(firebase|firestore|salvar dados|banco de dados)/.test(nm)) {
+        return `Para salvar dados de usuários no **Firebase Firestore**${addr}:\n\n\`\`\`js\nimport { doc, setDoc } from 'firebase/firestore';\n\nawait setDoc(doc(db, 'users', user.uid), {\n  name: user.displayName,\n  email: user.email,\n  updatedAt: Date.now()\n}, { merge: true });\n\`\`\`\n\nDica: use \`{ merge: true }\` para **nunca apagar** campos já existentes do usuário!`;
+    }
+
+    if (/(html|css|javascript|codigo|código|lista de tarefas|to-?do|app|site)/.test(nm)) {
+        return `Aqui está uma base pronta de **lista de tarefas (HTML/CSS/JS)**${addr}:\n\n\`\`\`html\n<input id="t" placeholder="Nova tarefa">\n<button onclick="add()">Adicionar</button>\n<ul id="l"></ul>\n<script>\nfunction add(){\n  const v = t.value.trim(); if(!v) return;\n  const li = document.createElement('li');\n  li.textContent = v; li.onclick = () => li.remove();\n  l.appendChild(li); t.value = '';\n}\n</script>\n\`\`\`\n\nMe diga qual ajuste ou função você quer adicionar!`;
+    }
+
+    if (/(plano|7 dias|organizar|rotina|dx hub)/.test(nm)) {
+        return `Plano rápido de **7 dias para os projetos DX Hub Digital**${addr}:\n\n• **Dia 1:** Definir prioridades da semana e metas mensuráveis.\n• **Dia 2:** Revisar visual, UX mobile e bugs críticos do **VORTEX VIP**.\n• **Dia 3:** Criar conteúdo de divulgação (Reels + carrossel + 3 hashtags).\n• **Dia 4:** Integrar/testar recursos novos com o grupo **Tester Beta**.\n• **Dia 5:** Fazer Live de apresentação e interação/PK com inscritos.\n• **Dia 6:** Analisar gráficos do Painel ADM e feedback dos usuários.\n• **Dia 7:** Backup completo (\`backup vortex1\`) e planejamento da próxima semana!`;
+    }
+
+    if (/(regra|ban|banimento|restricao|restrição|seguranca|segurança|shield)/.test(nm)) {
+        return `Para evitar restrições ou banimento no **VORTEX VIP**${addr}:\n\n• Use **foto de perfil real** (evita desativação em 30 dias úteis).\n• Não clique freneticamente em curtir (evita bloqueio de **24h**).\n• Evite spam, links suspeitos ou flood em grupos (evita restrição de **3h**).\n• Valide sua **chave Pix** até aparecer verde **✓ Tudo certo**.\n\nVocê pode ler tudo em **Configurações → Regras & Segurança (Anti-Ban)**!`;
+    }
+
+    if (/(backup|google drive|copiar de seguranca|copiar de segurança|zip)/.test(nm)) {
+        return `Para proteger sua conta no **VORTEX VIP**${addr}:\n\n1. Vá em **Configurações → Copiar de Segurança**.\n2. Conecte seu **Google Drive** para criar a pasta **\`backup vortex1\`** com as 7 subpastas organizadas.\n3. Ou clique em **Baixar Backup no PC (.ZIP)** para guardar uma cópia local completa!`;
+    }
+
+    const memory = loadQuantumMasterMemory();
+    const memNote = memory.length ? `\n\n*Memória ativa:* ${memory[memory.length - 1]}` : '';
+    return `Entendi sua mensagem sobre **"${raw}"**${addr}! ⚡${memNote}\n\nMe diga como prefere que eu te ajude agora:\n• **Passo a passo prático** ou **ideias de divulgação**\n• **Exemplo de código** (HTML/CSS/JS/Firebase)\n• **Cálculo rápido** ou **texto pronto para postar**\n• **Dúvidas do VORTEX VIP** (Canal, Lives/PK, Pix, Backup e Regras)`;
+}
+
+export async function requestQuantumMasterReply(userText, options = {}) {
+    const cleanText = String(userText || '').trim();
+    const endpointUrl = options.endpointUrl || '/api/quantum-master-chat';
+    const userName = String(options.userName || currentProfile?.name || '').trim();
+    const fetchFn = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+
+    if (!options.skipRemote && fetchFn && cleanText) {
+        try {
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), 9000) : null;
+            const resp = await fetchFn(endpointUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    apiId: QUANTUM_MASTER_API_ID,
+                    appName: 'VORTEX VIP',
+                    useCase: options.useCase || QUANTUM_MASTER_API_CONFIG.useCase,
+                    message: cleanText,
+                    userName,
+                    context: options.context || 'Conversa oficial com a IA Quantum Master dentro do app VORTEX VIP (DX Hub Digital).'
+                }),
+                signal: controller ? controller.signal : undefined
+            });
+            if (timeoutId) clearTimeout(timeoutId);
+            if (resp && resp.ok && typeof resp.json === 'function') {
+                const data = await resp.json().catch(() => ({}));
+                if (data && data.ok && typeof data.reply === 'string' && data.reply.trim()) {
+                    return {
+                        ok: true,
+                        reply: data.reply.trim(),
+                        apiId: QUANTUM_MASTER_API_ID,
+                        tokensRemaining: data.tokensRemaining ?? null,
+                        source: 'quantum_master_api'
+                    };
+                }
+            }
+        } catch (_) {}
+    }
+
+    if (typeof window !== 'undefined' && window.QuantumBrain && typeof window.QuantumBrain.reply === 'function' && cleanText) {
+        try {
+            const ext = await window.QuantumBrain.reply(cleanText, { userName });
+            if (ext && typeof ext.answer === 'string' && ext.answer.trim()) {
+                return {
+                    ok: true,
+                    reply: ext.answer.trim(),
+                    apiId: QUANTUM_MASTER_API_ID,
+                    source: 'quantum_master_external_brain'
+                };
+            }
+        } catch (_) {}
+    }
+
+    return {
+        ok: true,
+        reply: generateQuantumMasterBrainReply(cleanText, options),
+        apiId: QUANTUM_MASTER_API_ID,
+        source: 'quantum_master_brain'
+    };
+}
+
+export async function triggerQuantumMasterAIReply(chatId, userText, meta = {}) {
+    if (!chatId || !currentUser) return null;
+    quantumMasterIsTyping = true;
+    if (isQuantumMasterContact(activeChatContact)) {
+        refreshDirectChatStatus();
+    }
+
+    const msgContainer = document.getElementById('message-container');
+    let typingBubble = null;
+    if (msgContainer && isQuantumMasterContact(activeChatContact)) {
+        typingBubble = document.createElement('div');
+        typingBubble.className = 'message received quantum-master-typing-bubble';
+        typingBubble.id = 'quantum-master-typing-indicator';
+        typingBubble.innerHTML = `<span class="qm-typing-label">IA Quantum Master digitando</span><span class="qm-typing-dots"><i></i><i></i><i></i></span>`;
+        msgContainer.appendChild(typingBubble);
+        msgContainer.scrollTop = msgContainer.scrollHeight;
+    }
+
+    try {
+        const res = await requestQuantumMasterReply(userText, {
+            userName: currentProfile?.name || '',
+            msgType: meta.msgType || 'text',
+            fileName: meta.fileName || '',
+            fetchImpl: meta.fetchImpl,
+            skipRemote: meta.skipRemote
+        });
+
+        const replyDocId = `qm_reply_${meta.msgId || Date.now()}`;
+        const replyMsg = {
+            senderUid: QUANTUM_MASTER_CONTACT_UID,
+            senderName: 'IA Quantum Master',
+            senderAvatar: QUANTUM_MASTER_AVATAR_SVG_URL,
+            type: 'text',
+            text: res.reply,
+            isQuantumMasterReply: true,
+            apiId: QUANTUM_MASTER_API_ID,
+            replySource: res.source,
+            createdAt: Date.now()
+        };
+
+        if (typeof doc === 'function' && typeof setDoc === 'function' && typeof db !== 'undefined') {
+            await setDoc(doc(db, 'chats', chatId, 'messages', replyDocId), replyMsg, { merge: true });
+        }
+
+        const previewEl = document.getElementById(`last-msg-${chatId}`);
+        if (previewEl) {
+            previewEl.textContent = `✨ ${res.reply.replace(/\n+/g, ' ').slice(0, 56)}${res.reply.length > 56 ? '…' : ''}`;
+        }
+        const timeEl = document.getElementById(`time-${chatId}`);
+        if (timeEl) timeEl.textContent = 'Agora';
+
+        return { ok: true, id: replyDocId, ...res };
+    } finally {
+        quantumMasterIsTyping = false;
+        if (typingBubble && typeof typingBubble.remove === 'function') {
+            typingBubble.remove();
+        }
+        if (isQuantumMasterContact(activeChatContact)) {
+            refreshDirectChatStatus();
+        }
+    }
+}
+
 let contactsSnapshotSeq = 0;
 
 function listenToContacts() {
@@ -17514,18 +17897,23 @@ function listenToContacts() {
         const groups = groupsSnap.docs.map(docSnap => ({ ...docSnap.data(), id: docSnap.id }));
 
         if (snapshot.empty && groups.length === 0) {
-            chatListEl.innerHTML = `
-                <div class="gallery-empty-state" style="margin-top: 50px;">
-                    <i data-lucide="message-square-dashed" class="empty-state-icon"></i>
-                    <p>Nenhuma conversa ainda.</p>
-                    <small>Toque na lupa para buscar amigos digitando @ e enviar uma solicitação!</small>
-                </div>
+            chatListEl.innerHTML = '';
+            chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
+            const emptyHint = document.createElement('div');
+            emptyHint.className = 'gallery-empty-state';
+            emptyHint.style.marginTop = '32px';
+            emptyHint.innerHTML = `
+                <i data-lucide="message-square-dashed" class="empty-state-icon"></i>
+                <p>Nenhuma conversa com amigos ainda.</p>
+                <small>Toque na lupa para buscar amigos digitando @ ou converse agora com a IA Quantum Master acima!</small>
             `;
+            chatListEl.appendChild(emptyHint);
             if (window.lucide) lucide.createIcons();
             return;
         }
 
         chatListEl.innerHTML = '';
+        chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
 
         snapshot.forEach(docSnap => {
             const contact = docSnap.data();
@@ -19658,6 +20046,22 @@ function refreshDirectChatStatus() {
         return;
     }
 
+    if (isQuantumMasterContact(activeChatContact)) {
+        statusEl.className = 'status-animated status-online';
+        statusEl.innerText = quantumMasterIsTyping
+            ? 'IA Quantum Master está digitando...'
+            : 'Assistente da DX Hub Digital • online';
+        if (chatDot) chatDot.style.display = 'block';
+        if (bioEl) bioEl.style.display = 'none';
+        if (sepEl) sepEl.style.display = 'none';
+        if (bioBubble) bioBubble.style.display = 'none';
+        if (badgeEl) {
+            badgeEl.style.display = 'inline-flex';
+            badgeEl.title = 'IA Oficial DX Hub Digital';
+        }
+        return;
+    }
+
     const contactBio = (activeContactUserData && activeContactUserData.status) ? activeContactUserData.status.trim() : (activeChatContact && activeChatContact.status ? activeChatContact.status.trim() : '');
     if (bioEl) {
         bioEl.innerText = contactBio ? `"${contactBio}"` : '';
@@ -19728,8 +20132,16 @@ export function openDirectChat(contact) {
     const leaveGroupTrigger = document.getElementById('chat-leave-group-trigger');
     if (leaveGroupTrigger) leaveGroupTrigger.style.display = 'none';
 
+    const isQmChat = isQuantumMasterContact(contact);
+    if (isQmChat) {
+        contact = getQuantumMasterContact();
+    }
+
     setActiveChatContact(contact);
     const windowEl = document.getElementById('chat-window');
+    if (windowEl && windowEl.classList) {
+        windowEl.classList.toggle('is-quantum-master-chat', isQmChat);
+    }
     const nameEl = document.getElementById('chat-window-name');
     const statusEl = document.getElementById('chat-window-status');
     const avatarEl = document.getElementById('chat-window-avatar');
@@ -19834,6 +20246,16 @@ export function openDirectChat(contact) {
     activeContactActivity = null;
     activeContactUserData = null;
     isBlockedByActiveContact = false;
+
+    if (isQmChat) {
+        updateActiveChatBlockedUI();
+        refreshDirectChatStatus();
+        loadRealtimeMessages();
+        if (windowEl) windowEl.classList.add('active');
+        document.querySelectorAll('.chat-card').forEach(c => c.classList.toggle('active-chat', c.dataset.uid === QUANTUM_MASTER_CONTACT_UID));
+        playSound(clickSound);
+        return;
+    }
 
     if (typeof rtdb !== 'undefined') {
         try {
@@ -20323,7 +20745,35 @@ function loadRealtimeMessages() {
         }
 
         // Card de Apresentação do Contato com Recado / Bio no topo da conversa
-        if (!activeChatContact.isGroup) {
+        if (!activeChatContact.isGroup && isQuantumMasterContact(activeChatContact)) {
+            const qmWelcome = document.createElement('div');
+            qmWelcome.className = 'quantum-master-welcome-card';
+            qmWelcome.id = `chat-intro-${QUANTUM_MASTER_CONTACT_UID}`;
+            const promptSuggestions = [
+                'Oi, Quantum Master! O que você consegue fazer por mim?',
+                'Me dá ideias para divulgar o VORTEX VIP e atrair clientes',
+                'Como conecto meu app ao Firebase para salvar dados dos usuários?',
+                'Monta um plano de 7 dias para organizar os projetos da DX Hub'
+            ];
+            qmWelcome.innerHTML = `
+                <div class="quantum-master-welcome-orb" style="background-image: url('${QUANTUM_MASTER_AVATAR_SVG_URL}');"></div>
+                <h3 class="quantum-master-welcome-title">IA Quantum <span>Master</span></h3>
+                <p class="quantum-master-welcome-desc">
+                    Assistente oficial da <strong>DX Hub Digital</strong> integrada como contato no <strong>VORTEX VIP</strong>. Tire dúvidas, crie ideias de divulgação, códigos ou faça cálculos rápidos!
+                </p>
+                <div class="quantum-master-api-pill">API ID: <code>${QUANTUM_MASTER_API_ID}</code></div>
+                <div class="quantum-master-prompt-chips">
+                    ${promptSuggestions.map(p => `<button type="button" class="quantum-master-prompt-chip" data-qm-prompt="${escapeHTML(p)}">${escapeHTML(p)}</button>`).join('')}
+                </div>
+            `;
+            qmWelcome.querySelectorAll?.('.quantum-master-prompt-chip')?.forEach(btn => {
+                btn.addEventListener?.('click', () => {
+                    const txt = btn.dataset?.qmPrompt || btn.getAttribute?.('data-qm-prompt') || btn.textContent || '';
+                    if (txt) sendChatMessage('text', { text: txt });
+                });
+            });
+            container.appendChild(qmWelcome);
+        } else if (!activeChatContact.isGroup) {
             const introCard = document.createElement('div');
             introCard.className = 'chat-contact-intro-card';
             introCard.id = `chat-intro-${activeChatContact.uid}`;
@@ -26604,7 +27054,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.408';
+export const CURRENT_APP_VERSION = '1.0.409';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -32114,7 +32564,7 @@ async function sendChatMessage(type = 'text', payload = {}) {
             }
         }
 
-        if (!activeChatContact.isGroup) {
+        if (!activeChatContact.isGroup && !isQuantumMasterContact(activeChatContact)) {
             if (blockedContactsSet.has(activeChatContact.uid)) {
                 showToast('Contato Bloqueado', 'Você bloqueou este contato. Desbloqueie para conversar.', 'red');
                 return;
@@ -32366,6 +32816,13 @@ async function sendChatMessage(type = 'text', payload = {}) {
             }
         }
         playSound(replySendSound);
+        if (isQuantumMasterContact(activeChatContact)) {
+            triggerQuantumMasterAIReply(chatId, payload?.text || '', {
+                msgId: uniqueMsgId,
+                msgType: type,
+                fileName: payload?.fileName || ''
+            }).catch(() => {});
+        }
         return messageRef;
     } finally {
         isSendingChatMessage = false;
@@ -52394,6 +52851,15 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.closeLegalGuideModal = closeLegalGuideModal;
     window.switchLegalGuideTab = switchLegalGuideTab;
     window.initLegalGuideUI = initLegalGuideUI;
+    window.QUANTUM_MASTER_CONTACT_UID = QUANTUM_MASTER_CONTACT_UID;
+    window.QUANTUM_MASTER_API_ID = QUANTUM_MASTER_API_ID;
+    window.QUANTUM_MASTER_API_CONFIG = QUANTUM_MASTER_API_CONFIG;
+    window.isQuantumMasterContact = isQuantumMasterContact;
+    window.getQuantumMasterContact = getQuantumMasterContact;
+    window.createQuantumMasterContactCard = createQuantumMasterContactCard;
+    window.generateQuantumMasterBrainReply = generateQuantumMasterBrainReply;
+    window.requestQuantumMasterReply = requestQuantumMasterReply;
+    window.triggerQuantumMasterAIReply = triggerQuantumMasterAIReply;
     window.VORTEX_COOKIE_CONSENT_NAME = VORTEX_COOKIE_CONSENT_NAME;
     window.VORTEX_COOKIE_PREFS_STORAGE_KEY = VORTEX_COOKIE_PREFS_STORAGE_KEY;
     window.VORTEX_COOKIE_MAX_AGE_DAYS = VORTEX_COOKIE_MAX_AGE_DAYS;
