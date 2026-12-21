@@ -1,6 +1,6 @@
 {
-  "version": "1.0.409",
-  "build": 409,
-  "releaseDate": "2026-12-15",
-  "notes": "Chat oficial da IA Quantum Master como contato fixado estilo WhatsApp integrado com API ID a5e56e99-425d-4afe-99ad-f932a5a48510 (v1.0.409)"
+  "version": "1.0.410",
+  "build": 410,
+  "releaseDate": "2026-12-20",
+  "notes": "IA Quantum Master: chave/PIN seguros no servidor, rota de status sem vazamento e frontend conectado via fetchApi ao Render (v1.0.410)"
 }

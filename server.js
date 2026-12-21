@@ -2164,6 +2164,34 @@ app.post('/api/admin-transfer-account-email', async (req, res) => {
 // 8. Proxy Oficial da IA Quantum Master (VORTEX VIP — API ID a5e56e99-425d-4afe-99ad-f932a5a48510)
 const DEFAULT_QUANTUM_MASTER_API_ID = 'a5e56e99-425d-4afe-99ad-f932a5a48510';
 
+function resolveQuantumMasterConfig(requestApiId = '') {
+    const apiId = String(process.env.QUANTUM_MASTER_API_ID || requestApiId || DEFAULT_QUANTUM_MASTER_API_ID).trim();
+    const rawApiKey = String(process.env.QUANTUM_MASTER_API_KEY || '').trim();
+    const isKeyPlaceholder = !rawApiKey || /SUA_CHAVE/i.test(rawApiKey);
+    const isKeyUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawApiKey);
+    const apiKey = (!isKeyPlaceholder && !isKeyUuid && rawApiKey.startsWith('qm_live_')) ? rawApiKey : '';
+    const pin = String(process.env.QUANTUM_MASTER_API_PIN || '').trim();
+    const rawUrl = String(process.env.QUANTUM_MASTER_API_URL || '').trim().replace(/\/+$/, '');
+    const isPlaceholder = !rawUrl || /COLE_AQUI_A_URL_DA_SUA_API/i.test(rawUrl);
+    const hasValidScheme = /^https?:\/\//i.test(rawUrl);
+    const targetUrl = (!isPlaceholder && hasValidScheme)
+        ? ((/\/api(\/|$)/i.test(rawUrl) || rawUrl.toLowerCase().endsWith('/chat')) ? rawUrl : `${rawUrl}/api/v1/chat`)
+        : '';
+    return { apiId, apiKey, rawApiKey, isKeyUuid, pin, rawUrl, targetUrl };
+}
+
+app.get('/api/quantum-master-status', (req, res) => {
+    const cfg = resolveQuantumMasterConfig();
+    return res.json({
+        ok: true,
+        apiIdConfigured: Boolean(cfg.apiId),
+        apiKeyConfigured: Boolean(cfg.apiKey),
+        pinConfigured: Boolean(cfg.pin),
+        remoteUrlConfigured: Boolean(cfg.targetUrl),
+        mode: (cfg.targetUrl && cfg.apiKey && cfg.pin) ? 'remote_api' : 'local_brain_fallback'
+    });
+});
+
 app.post('/api/quantum-master-chat', async (req, res) => {
     try {
         const {
@@ -2180,27 +2208,21 @@ app.post('/api/quantum-master-chat', async (req, res) => {
             return res.status(400).json({ ok: false, error: 'Mensagem é obrigatória para conversar com a IA Quantum Master.' });
         }
 
-        const effectiveApiId = String(process.env.QUANTUM_MASTER_API_ID || apiId || DEFAULT_QUANTUM_MASTER_API_ID).trim();
-        const remoteBaseUrl = String(process.env.QUANTUM_MASTER_API_URL || '').trim().replace(/\/+$/, '');
-        const remoteApiKey = String(process.env.QUANTUM_MASTER_API_KEY || '').trim();
-        const remotePin = String(process.env.QUANTUM_MASTER_API_PIN || '').trim();
+        const cfg = resolveQuantumMasterConfig(apiId);
 
-        if (remoteBaseUrl) {
+        if (cfg.targetUrl && cfg.apiKey && cfg.pin) {
             try {
                 const controller = typeof AbortController === 'function' ? new AbortController() : null;
                 const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
-                const upstreamRes = await fetch(`${remoteBaseUrl}/api/v1/chat`, {
+                const upstreamRes = await fetch(cfg.targetUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        apiId: effectiveApiId,
-                        apiKey: remoteApiKey || undefined,
-                        pin: remotePin || undefined,
+                        apiKey: cfg.apiKey,
+                        pin: cfg.pin,
                         useCase: String(useCase || 'rede-social'),
                         message: cleanMsg,
-                        userName: String(userName || ''),
-                        context: String(context || 'Plataforma social VORTEX VIP (DX Hub Digital).'),
-                        history: Array.isArray(history) ? history.slice(-8) : []
+                        context: String(context || 'VORTEX VIP (DX Hub Digital) - Rede social com chat, Reels, Canais, Lives/PK, Catálogo, Jogos, Backup Google Drive e Planos VIP/PRO.')
                     }),
                     signal: controller ? controller.signal : undefined
                 });
@@ -2212,19 +2234,26 @@ app.post('/api/quantum-master-chat', async (req, res) => {
                         ok: true,
                         reply: upstreamData.reply.trim(),
                         tokensRemaining: upstreamData.tokensRemaining ?? null,
-                        apiId: effectiveApiId,
+                        apiId: cfg.apiId,
                         source: 'quantum_master_remote_api'
                     });
                 }
             } catch (upErr) {
                 console.warn('[QUANTUM-MASTER] Aviso ao chamar API remota:', upErr.message);
             }
+        } else if (cfg.targetUrl && cfg.isKeyUuid) {
+            console.warn('[QUANTUM-MASTER] QUANTUM_MASTER_API_KEY está usando um UUID interno; use a chave completa qm_live_... gerada na IA Quantum Master.');
+        } else if (cfg.targetUrl && !cfg.pin) {
+            console.warn('[QUANTUM-MASTER] QUANTUM_MASTER_API_PIN não configurado no servidor.');
         }
 
         return res.json({
             ok: false,
             fallbackToLocalBrain: true,
-            apiId: effectiveApiId,
+            apiId: cfg.apiId,
+            remoteUrlConfigured: Boolean(cfg.targetUrl),
+            apiKeyConfigured: Boolean(cfg.apiKey),
+            pinConfigured: Boolean(cfg.pin),
             message: 'Usando motor nativo Quantum Master.'
         });
     } catch (err) {
