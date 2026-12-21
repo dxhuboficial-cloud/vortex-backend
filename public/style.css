@@ -46933,6 +46933,31 @@ body.games-screen-active #main-fab-btn {
     display: none !important;
 }
 
+#contact-profile-panel.is-quantum-master-profile #contact-profile-channel-btn,
+#contact-profile-panel.is-quantum-master-profile #contact-profile-call-btn,
+#contact-profile-panel.is-quantum-master-profile #contact-profile-call-history-btn,
+#contact-profile-panel.is-quantum-master-profile #contact-profile-block-btn {
+    display: none !important;
+}
+
+#contact-profile-panel.is-quantum-master-profile .contact-profile-actions {
+    grid-template-columns: 1fr;
+}
+
+#contact-profile-panel.is-quantum-master-profile #contact-profile-avatar,
+#chat-window.is-quantum-master-chat #chat-window-avatar {
+    background-image: url('icons/ia-quantum-master.jpg?v=1.0.413') !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.65), 0 0 18px rgba(124, 58, 237, 0.5);
+}
+
+#contact-profile-panel.is-quantum-master-profile #contact-profile-avatar-initial,
+#chat-window.is-quantum-master-chat #chat-window-avatar-initial {
+    display: none !important;
+}
+
 
 
 

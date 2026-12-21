@@ -4335,6 +4335,13 @@ export function isContactTrulyOnline(userData, contactUid = '') {
 
 export function refreshContactProfilePresenceUI(contactUid = activeContactProfileUid) {
     if (!contactUid) return;
+    if (isQuantumMasterContact(contactUid)) {
+        const presenceEl = document.getElementById('contact-profile-presence');
+        const onlineDotEl = document.getElementById('contact-profile-online-dot');
+        if (presenceEl) presenceEl.innerText = 'Online';
+        if (onlineDotEl && onlineDotEl.style) onlineDotEl.style.display = 'block';
+        return;
+    }
     const presenceEl = document.getElementById('contact-profile-presence');
     const onlineDotEl = document.getElementById('contact-profile-online-dot');
     const isBlocked = blockedContactsSet.has(contactUid) || !!(activeChatContact && activeChatContact.uid === contactUid && isBlockedByActiveContact);
@@ -17502,7 +17509,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.412';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.413';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -17562,7 +17569,7 @@ export function getQuantumMasterContact() {
         id: QUANTUM_MASTER_CONTACT_UID,
         name: 'IA Quantum Master',
         username: '@quantum_master_ia',
-        status: 'IA Online • DX Hub Digital',
+        status: 'Assistente IA da DX Hub Digital.',
         avatar: QUANTUM_MASTER_AVATAR_SVG_URL,
         isQuantumMaster: true,
         isOfficialAI: true,
@@ -18530,7 +18537,7 @@ let activeContactProfileUnsubscribe = null;
 export function closeContactProfile() {
     const panel = document.getElementById('contact-profile-panel');
     if (panel) {
-        panel.classList.remove('active');
+        panel.classList.remove('active', 'is-quantum-master-profile');
     }
     const phoneCard = document.getElementById('contact-profile-phone-card');
     if (phoneCard) phoneCard.style.display = 'none';
@@ -18941,10 +18948,29 @@ export async function openContactProfile(contact) {
         activeContactProfileRtdbUnsubscribe = null;
     }
 
+    const isQmProfile = isQuantumMasterContact(contactUid) || isQuantumMasterContact(contact);
+    if (isQmProfile) {
+        contact = getQuantumMasterContact();
+    }
     activeContactProfileUid = contactUid;
-    activeContactProfileData = contactUserDataMap.get(contactUid) || contact;
+    activeContactProfileData = isQmProfile ? contact : (contactUserDataMap.get(contactUid) || contact);
 
     const panel = document.getElementById('contact-profile-panel');
+    if (panel && panel.classList) {
+        panel.classList.toggle('is-quantum-master-profile', isQmProfile);
+    }
+    const qmHiddenActionIds = [
+        'contact-profile-channel-btn',
+        'contact-profile-call-btn',
+        'contact-profile-call-history-btn',
+        'contact-profile-block-btn'
+    ];
+    qmHiddenActionIds.forEach((btnId) => {
+        const el = document.getElementById(btnId);
+        if (el && el.style) {
+            el.style.display = isQmProfile ? 'none' : '';
+        }
+    });
     const avatarEl = document.getElementById('contact-profile-avatar');
     const nameEl = document.getElementById('contact-profile-name');
     const usernameEl = document.getElementById('contact-profile-username');
@@ -18980,14 +19006,22 @@ export async function openContactProfile(contact) {
     if (bioTextEl) bioTextEl.innerText = `"${initBio}"`;
     if (bioDateEl) bioDateEl.innerText = 'Recado do perfil no VORTEX';
     if (avatarEl) {
-        setAvatarContent(avatarEl, contact.avatar, initName, 'contact-profile-avatar-initial');
+        setAvatarContent(avatarEl, isQmProfile ? QUANTUM_MASTER_AVATAR_SVG_URL : contact.avatar, initName, 'contact-profile-avatar-initial');
+        if (isQmProfile && avatarEl.style) {
+            avatarEl.style.backgroundSize = 'cover';
+            avatarEl.style.backgroundPosition = 'center';
+        }
     }
 
     updateContactProfileSocialUI(contact);
     updateContactProfileBlockedUI(contactUid);
     refreshContactProfilePresenceUI(contactUid);
+    if (isQmProfile) {
+        if (presenceEl) presenceEl.innerText = 'Online';
+        if (onlineDotEl && onlineDotEl.style) onlineDotEl.style.display = 'block';
+    }
 
-    if (typeof rtdb !== 'undefined') {
+    if (!isQmProfile && typeof rtdb !== 'undefined') {
         try {
             const pRef = ref(rtdb, `presence/${contactUid}`);
             activeContactProfileRtdbUnsubscribe = onValue(pRef, (pSnap) => {
@@ -19003,6 +19037,7 @@ export async function openContactProfile(contact) {
     }
 
     // Listener em tempo real dos dados do contato (sincroniza Recado / Bio e Presença instantaneamente)
+    if (!isQmProfile) {
     activeContactProfileUnsubscribe = onSnapshot(doc(db, 'users', contactUid), (snap) => {
         if (!snap.exists()) return;
         const uData = snap.data();
@@ -19042,6 +19077,7 @@ export async function openContactProfile(contact) {
         updateContactProfileBlockedUI(contactUid);
         refreshContactProfilePresenceUI(contactUid);
     }, (error) => console.error('Erro ao ouvir perfil do contato:', error));
+    }
 
     // Ações dos botões
     if (chatBtn) {
@@ -20367,6 +20403,7 @@ export function openDirectChat(contact) {
         (error) => console.error('Erro ao ouvir atividade do chat:', error)
     );
 
+    if (!isQmChat) {
     contactStatusUnsubscribe = onSnapshot(doc(db, 'users', contact.uid), (snap) => {
         if (snap.exists()) {
             activeContactUserData = snap.data();
@@ -20438,6 +20475,7 @@ export function openDirectChat(contact) {
             }
         }
     }, (error) => console.error('Erro ao ouvir status do contato:', error));
+    }
 
     updateActiveChatBlockedUI();
     loadRealtimeMessages();
@@ -27108,7 +27146,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.412';
+export const CURRENT_APP_VERSION = '1.0.413';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.412",
-  "build": 412,
+  "version": "1.0.413",
+  "build": 413,
   "releaseDate": "2026-12-21",
-  "notes": "IA Quantum Master: remoção do cabeçalho duplicado do embed.html, do menu 3 pontos e do botão flutuante widget.js, mantendo apenas o contato oficial 100% Online (v1.0.412)"
+  "notes": "IA Quantum Master: bio 'Assistente IA da DX Hub Digital.', status Online fixo, logo corrigida sem sobrescrita do Firestore e 4 botões removidos em Dados do Contato (v1.0.413)"
 }
