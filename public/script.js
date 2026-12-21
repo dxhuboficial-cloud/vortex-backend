@@ -17502,7 +17502,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.410';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.411';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -17522,40 +17522,29 @@ export function buildQuantumMasterEmbedUrl(options = {}) {
     return `https://ia-quantum-master.web.app/embed.html?${query}`;
 }
 
-export function applyQuantumMasterChatMode(mode = quantumMasterChatMode) {
-    quantumMasterChatMode = mode === 'native' ? 'native' : 'embed';
+export function applyQuantumMasterChatMode() {
+    quantumMasterChatMode = 'embed';
     const windowEl = document.getElementById('chat-window');
     const isQmActive = isQuantumMasterContact(activeChatContact);
-    const shouldShowEmbed = isQmActive && quantumMasterChatMode === 'embed';
     if (windowEl && windowEl.classList) {
-        windowEl.classList.toggle('is-quantum-master-embed-active', shouldShowEmbed);
+        windowEl.classList.toggle('is-quantum-master-embed-active', isQmActive);
     }
     const embedWrap = document.getElementById('quantum-master-embed-wrap');
     if (embedWrap && embedWrap.style) {
-        embedWrap.style.display = shouldShowEmbed ? 'flex' : 'none';
+        embedWrap.style.display = isQmActive ? 'flex' : 'none';
     }
-    if (shouldShowEmbed) {
+    if (isQmActive) {
         const embedFrame = document.getElementById('quantum-master-embed-frame');
         if (embedFrame && !embedFrame.src) {
             embedFrame.src = buildQuantumMasterEmbedUrl({ userName: currentProfile?.name || '' });
         }
     }
-    const toggleBtn = document.getElementById('quantum-master-mode-toggle-btn');
-    if (toggleBtn) {
-        const label = quantumMasterChatMode === 'embed' ? 'Chat Nativo' : 'IA Online ⚡';
-        toggleBtn.innerHTML = `<span>${label}</span>`;
-    }
-    return quantumMasterChatMode;
+    return 'embed';
 }
 
 export function toggleQuantumMasterChatMode() {
-    return applyQuantumMasterChatMode(quantumMasterChatMode === 'embed' ? 'native' : 'embed');
+    return applyQuantumMasterChatMode('embed');
 }
-
-document.getElementById('quantum-master-mode-toggle-btn')?.addEventListener('click', (e) => {
-    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-    toggleQuantumMasterChatMode();
-});
 
 export function isQuantumMasterContact(contactOrUid) {
     if (!contactOrUid) return false;
@@ -17573,7 +17562,7 @@ export function getQuantumMasterContact() {
         id: QUANTUM_MASTER_CONTACT_UID,
         name: 'IA Quantum Master',
         username: '@quantum_master_ia',
-        status: 'Assistente oficial da DX Hub Digital • online',
+        status: 'IA Online • DX Hub Digital',
         avatar: QUANTUM_MASTER_AVATAR_SVG_URL,
         isQuantumMaster: true,
         isOfficialAI: true,
@@ -27119,7 +27108,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.410';
+export const CURRENT_APP_VERSION = '1.0.411';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';

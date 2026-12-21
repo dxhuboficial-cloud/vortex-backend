@@ -1,6 +1,6 @@
 {
-  "version": "1.0.410",
-  "build": 410,
-  "releaseDate": "2026-12-20",
-  "notes": "IA Quantum Master: chave/PIN seguros no servidor, rota de status sem vazamento e frontend conectado via fetchApi ao Render (v1.0.410)"
+  "version": "1.0.411",
+  "build": 411,
+  "releaseDate": "2026-12-21",
+  "notes": "IA Quantum Master 100% Online (Gemini 3 ao vivo via embed.html), sem modo ou botão Chat Nativo (v1.0.411)"
 }

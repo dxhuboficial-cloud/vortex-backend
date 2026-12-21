@@ -46872,29 +46872,30 @@ body.games-screen-active #main-fab-btn {
     }
 }
 
-.quantum-master-mode-toggle-btn {
+.quantum-master-online-badge {
     display: none;
-    padding: 5px 10px;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
     border-radius: 999px;
     font-size: 0.72rem;
     font-weight: 700;
-    border: 1px solid rgba(34, 230, 245, 0.45);
-    background: rgba(34, 230, 245, 0.14);
-    color: #7ef6ff;
-    cursor: pointer;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
     white-space: nowrap;
-    transition: background 0.18s ease, border-color 0.18s ease;
 }
 
-.quantum-master-mode-toggle-btn:hover {
-    background: rgba(34, 230, 245, 0.24);
-    border-color: rgba(34, 230, 245, 0.75);
+.qm-online-pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 8px #34d399;
 }
 
-#chat-window.is-quantum-master-chat .quantum-master-mode-toggle-btn {
+#chat-window.is-quantum-master-chat .quantum-master-online-badge {
     display: inline-flex;
-    align-items: center;
-    gap: 4px;
 }
 
 .quantum-master-embed-wrap {
@@ -46912,15 +46913,15 @@ body.games-screen-active #main-fab-btn {
     background: #05070e;
 }
 
-#chat-window.is-quantum-master-chat.is-quantum-master-embed-active .quantum-master-embed-wrap {
+#chat-window.is-quantum-master-chat .quantum-master-embed-wrap {
     display: flex !important;
 }
 
-#chat-window.is-quantum-master-chat.is-quantum-master-embed-active #message-container,
-#chat-window.is-quantum-master-chat.is-quantum-master-embed-active .chat-window-footer,
-#chat-window.is-quantum-master-chat.is-quantum-master-embed-active #reply-preview-bar,
-#chat-window.is-quantum-master-chat.is-quantum-master-embed-active #edit-preview-bar,
-#chat-window.is-quantum-master-chat.is-quantum-master-embed-active #chat-emoji-drawer {
+#chat-window.is-quantum-master-chat #message-container,
+#chat-window.is-quantum-master-chat .chat-window-footer,
+#chat-window.is-quantum-master-chat #reply-preview-bar,
+#chat-window.is-quantum-master-chat #edit-preview-bar,
+#chat-window.is-quantum-master-chat #chat-emoji-drawer {
     display: none !important;
 }
 
