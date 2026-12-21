@@ -1,6 +1,6 @@
 {
-  "version": "1.0.417",
-  "build": 417,
+  "version": "1.0.418",
+  "build": 418,
   "releaseDate": "2026-12-21",
-  "notes": "Canal — Playlists e Podcasts em sequência automática: vídeos pulam ao terminar e fotos do Podcast pulam automaticamente a cada 30 segundos (v1.0.417)"
+  "notes": "IA Quantum Master — URL pública do backend Render configurada como padrão (https://ia-quantum-master.onrender.com/api/v1/chat) em server.js e script.js (v1.0.418)"
 }

@@ -2163,6 +2163,7 @@ app.post('/api/admin-transfer-account-email', async (req, res) => {
 
 // 8. Proxy Oficial da IA Quantum Master (VORTEX VIP — API ID a5e56e99-425d-4afe-99ad-f932a5a48510)
 const DEFAULT_QUANTUM_MASTER_API_ID = 'a5e56e99-425d-4afe-99ad-f932a5a48510';
+const DEFAULT_QUANTUM_MASTER_API_URL = 'https://ia-quantum-master.onrender.com/api/v1/chat';
 
 function resolveQuantumMasterConfig(requestApiId = '') {
     const apiId = String(process.env.QUANTUM_MASTER_API_ID || requestApiId || DEFAULT_QUANTUM_MASTER_API_ID).trim();
@@ -2171,10 +2172,11 @@ function resolveQuantumMasterConfig(requestApiId = '') {
     const isKeyUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawApiKey);
     const apiKey = (!isKeyPlaceholder && !isKeyUuid && rawApiKey.startsWith('qm_live_')) ? rawApiKey : '';
     const pin = String(process.env.QUANTUM_MASTER_API_PIN || '').trim();
-    const rawUrl = String(process.env.QUANTUM_MASTER_API_URL || '').trim().replace(/\/+$/, '');
-    const isPlaceholder = !rawUrl || /COLE_AQUI_A_URL_DA_SUA_API/i.test(rawUrl);
+    const envRawUrl = String(process.env.QUANTUM_MASTER_API_URL || '').trim().replace(/\/+$/, '');
+    const isExplicitPlaceholder = /COLE_AQUI_A_URL_DA_SUA_API/i.test(envRawUrl);
+    const rawUrl = isExplicitPlaceholder ? '' : (envRawUrl || DEFAULT_QUANTUM_MASTER_API_URL);
     const hasValidScheme = /^https?:\/\//i.test(rawUrl);
-    const targetUrl = (!isPlaceholder && hasValidScheme)
+    const targetUrl = (!isExplicitPlaceholder && rawUrl && hasValidScheme)
         ? ((/\/api(\/|$)/i.test(rawUrl) || rawUrl.toLowerCase().endsWith('/chat')) ? rawUrl : `${rawUrl}/api/v1/chat`)
         : '';
     return { apiId, apiKey, rawApiKey, isKeyUuid, pin, rawUrl, targetUrl };

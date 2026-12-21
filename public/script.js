@@ -17507,10 +17507,12 @@ export const QUANTUM_MASTER_API_CONFIG = {
     apiId: QUANTUM_MASTER_API_ID,
     appName: 'VORTEX VIP',
     hostingUrl: 'https://ia-quantum-master.web.app',
+    apiBaseUrl: 'https://ia-quantum-master.onrender.com',
+    apiUrl: 'https://ia-quantum-master.onrender.com/api/v1/chat',
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.417';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.418';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27237,7 +27239,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.417';
+export const CURRENT_APP_VERSION = '1.0.418';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -59593,7 +59595,7 @@ function saveEggPlazaClaimedChestToday(islandId) {
 export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
-    return `egg-plaza-3d.html?v=1.0.417&uid=${uid}&balance=${bal}`;
+    return `egg-plaza-3d.html?v=1.0.418&uid=${uid}&balance=${bal}`;
 }
 
 export function updateEggPlazaParentUI() {
