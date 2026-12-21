@@ -1,6 +1,6 @@
 {
-  "version": "1.0.416",
-  "build": 416,
+  "version": "1.0.417",
+  "build": 417,
   "releaseDate": "2026-12-21",
-  "notes": "Egg Plaza 3D na Tela de Jogos: moeda R$ 0,01, Pets impulsionando cliques, 1M de cliques gera 3 moedas de R$ 0,01 no mapa e zera cliques, Baú Diário R$ 0,01 em todas as 4 ilhas (v1.0.416)"
+  "notes": "Canal — Playlists e Podcasts em sequência automática: vídeos pulam ao terminar e fotos do Podcast pulam automaticamente a cada 30 segundos (v1.0.417)"
 }

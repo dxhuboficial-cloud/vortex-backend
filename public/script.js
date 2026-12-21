@@ -17510,7 +17510,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.416';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.417';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27237,7 +27237,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.416';
+export const CURRENT_APP_VERSION = '1.0.417';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -59593,7 +59593,7 @@ function saveEggPlazaClaimedChestToday(islandId) {
 export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
-    return `egg-plaza-3d.html?v=1.0.416&uid=${uid}&balance=${bal}`;
+    return `egg-plaza-3d.html?v=1.0.417&uid=${uid}&balance=${bal}`;
 }
 
 export function updateEggPlazaParentUI() {
@@ -67475,25 +67475,34 @@ export function renderChannelScreen() {
                         const linkedPosts = pd.postIds
                             .map(pid => (Array.isArray(cachedFeedPosts) ? cachedFeedPosts : []).find(p => String(p.id) === String(pid)))
                             .filter(Boolean);
-                        const allMediaHtml = [
-                            ...pd.mediaItems.map(m => m.type === 'video'
-                                ? `<div class="channel-podcast-card-media-item"><video src="${escapeHTML(m.url)}" controls playsinline preload="metadata"></video></div>`
-                                : `<div class="channel-podcast-card-media-item"><img src="${escapeHTML(m.url)}" alt="${escapeHTML(pd.title)}"></div>`
-                            ),
+                        const allMediaEntries = [
+                            ...pd.mediaItems.map(m => ({
+                                type: m.type === 'video' ? 'video' : 'image',
+                                url: m.url
+                            })),
                             ...linkedPosts.map(lp => {
                                 const src = lp.mediaUrl || lp.url || lp.imageUrl || lp.videoUrl || '';
-                                if (!src) return '';
-                                return lp.type === 'video'
-                                    ? `<div class="channel-podcast-card-media-item"><video src="${escapeHTML(src)}" controls playsinline preload="metadata"></video></div>`
-                                    : `<div class="channel-podcast-card-media-item"><img src="${escapeHTML(src)}" alt="${escapeHTML(pd.title)}"></div>`;
-                            })
-                        ].filter(Boolean).join('');
+                                if (!src) return null;
+                                return {
+                                    type: lp.type === 'video' ? 'video' : 'image',
+                                    url: src
+                                };
+                            }).filter(Boolean)
+                        ];
+                        const allMediaHtml = allMediaEntries.map((m, mIdx) => m.type === 'video'
+                            ? `<div class="channel-podcast-card-media-item" data-podcast-id="${safeId}" data-media-index="${mIdx}"><video src="${escapeHTML(m.url)}" controls playsinline preload="metadata"></video></div>`
+                            : `<div class="channel-podcast-card-media-item" data-podcast-id="${safeId}" data-media-index="${mIdx}"><img src="${escapeHTML(m.url)}" alt="${escapeHTML(pd.title)}"></div>`
+                        ).join('');
+                        const playSeqBtnHtml = allMediaEntries.length > 0
+                            ? `<button type="button" class="channel-seq-play-cta" data-action="play-channel-podcast" data-podcast-id="${safeId}" title="Assistir em sequência">▶ Assistir em sequência</button>`
+                            : '';
                         const ownerActionsHtml = (isOwner && isChannelActive)
                             ? `<div class="channel-podcast-card-actions">
+                                    ${playSeqBtnHtml}
                                     <button type="button" class="channel-pill-btn channel-playlist-card-btn" data-action="edit-channel-podcast" data-podcast-id="${safeId}" title="Editar podcast"><i data-lucide="edit-2"></i><span>Editar</span></button>
                                     <button type="button" class="channel-pill-btn channel-danger-pill channel-playlist-card-btn" data-action="delete-channel-podcast" data-podcast-id="${safeId}" title="Excluir podcast"><i data-lucide="trash-2"></i><span>Excluir</span></button>
                                </div>`
-                            : '';
+                            : (playSeqBtnHtml ? `<div class="channel-podcast-card-actions">${playSeqBtnHtml}</div>` : '');
                         return `<article class="channel-podcast-card${activeChannelPodcastFilter === pd.id ? ' active' : ''}" data-podcast-id="${safeId}">
                             <div class="channel-podcast-card-header">
                                 <h4 class="channel-podcast-card-title">${escapeHTML(pd.title)}</h4>
@@ -67507,6 +67516,24 @@ export function renderChannelScreen() {
                             ${ownerActionsHtml}
                         </article>`;
                     }).join('');
+                    podcastsCardsGrid.querySelectorAll('.channel-podcast-card').forEach(card => {
+                        card.addEventListener('click', (e) => {
+                            if (e?.target?.closest?.('[data-action="edit-channel-podcast"], [data-action="delete-channel-podcast"]')) return;
+                            const pdId = card.dataset?.podcastId || '';
+                            if (!pdId) return;
+                            const mediaEl = e?.target?.closest?.('.channel-podcast-card-media-item');
+                            const startIdx = mediaEl ? (Number(mediaEl.dataset?.mediaIndex) || 0) : 0;
+                            playSound(clickSound);
+                            openChannelPodcastSequence(pdId, startIdx, uid);
+                        });
+                    });
+                    podcastsCardsGrid.querySelectorAll('[data-action="play-channel-podcast"]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e?.stopPropagation?.();
+                            playSound(clickSound);
+                            openChannelPodcastSequence(btn.dataset?.podcastId || '', 0, uid);
+                        });
+                    });
                     podcastsCardsGrid.querySelectorAll('[data-action="edit-channel-podcast"]').forEach(btn => {
                         btn.addEventListener('click', (e) => {
                             e?.stopPropagation?.();
@@ -67590,6 +67617,7 @@ export function renderChannelScreen() {
                         return `<article class="channel-playlist-card${isCardActive ? ' active' : ''}" data-playlist-id="${safePlId}">
                             <div class="channel-playlist-card-cover"${coverAttr}>
                                 ${pl.coverUrl ? '' : '<i data-lucide="list-video"></i>'}
+                                ${plCount > 0 ? '<span class="channel-playlist-card-play-badge">▶ Assistir</span>' : ''}
                                 <span class="channel-playlist-card-badge">${plCount} ${plCount === 1 ? 'vídeo' : 'vídeos'}</span>
                             </div>
                             <div class="channel-playlist-card-body">
@@ -67603,8 +67631,12 @@ export function renderChannelScreen() {
                         card.addEventListener('click', (e) => {
                             if (e?.target?.closest?.('[data-action]')) return;
                             const pid = card.dataset?.playlistId || 'all';
-                            activeChannelPlaylistFilter = (activeChannelPlaylistFilter === pid) ? 'all' : pid;
+                            activeChannelPlaylistFilter = pid;
                             renderChannelScreen();
+                            if (pid && pid !== 'all') {
+                                playSound(clickSound);
+                                openChannelPlaylistSequence(pid, 0, uid);
+                            }
                         });
                     });
                     playlistsCardsGrid.querySelectorAll('[data-action="edit-channel-playlist"]').forEach(btn => {
@@ -68879,6 +68911,518 @@ document.getElementById('channel-podcast-photo-input')?.addEventListener('change
     if (files?.length) await handleChannelPodcastMediaFiles(files, 'image');
     if (e.target) e.target.value = '';
 });
+
+/* ==========================================================================
+   VORTEX VIP v1.0.417: PLAYER EM SEQUÊNCIA AUTOMÁTICA (PLAYLISTS E PODCASTS)
+   - Vídeos: pulam automaticamente ao terminar (evento 'ended').
+   - Fotos (Podcast): pulam automaticamente após 30 segundos (30000 ms).
+   ========================================================================== */
+export const CHANNEL_SEQUENCE_PHOTO_DURATION_MS = 30000;
+let channelSequenceEventsBound = false;
+const channelSequencePlayerState = {
+    isOpen: false,
+    mode: 'playlist', // 'playlist' | 'podcast'
+    title: '',
+    description: '',
+    ownerUid: '',
+    sourceId: '',
+    items: [],
+    currentIndex: 0,
+    isPaused: false,
+    isEnded: false,
+    photoTimerId: null,
+    photoTickId: null,
+    photoRemainingMs: CHANNEL_SEQUENCE_PHOTO_DURATION_MS,
+    photoStartedAt: 0,
+    activeMediaEl: null
+};
+
+export function getChannelSequencePlayerState() {
+    return {
+        isOpen: channelSequencePlayerState.isOpen,
+        mode: channelSequencePlayerState.mode,
+        title: channelSequencePlayerState.title,
+        description: channelSequencePlayerState.description,
+        ownerUid: channelSequencePlayerState.ownerUid,
+        sourceId: channelSequencePlayerState.sourceId,
+        items: [...channelSequencePlayerState.items],
+        currentIndex: channelSequencePlayerState.currentIndex,
+        isPaused: channelSequencePlayerState.isPaused,
+        isEnded: channelSequencePlayerState.isEnded,
+        photoRemainingMs: channelSequencePlayerState.photoRemainingMs,
+        hasActivePhotoTimer: Boolean(channelSequencePlayerState.photoTimerId)
+    };
+}
+
+function clearChannelSequenceTimers() {
+    if (channelSequencePlayerState.photoTimerId) {
+        clearTimeout(channelSequencePlayerState.photoTimerId);
+        channelSequencePlayerState.photoTimerId = null;
+    }
+    if (channelSequencePlayerState.photoTickId) {
+        clearInterval(channelSequencePlayerState.photoTickId);
+        channelSequencePlayerState.photoTickId = null;
+    }
+}
+
+function pauseAndClearActiveSequenceMedia() {
+    try {
+        const el = channelSequencePlayerState.activeMediaEl;
+        if (el && typeof el.pause === 'function') {
+            el.pause();
+        }
+    } catch (_) {}
+    channelSequencePlayerState.activeMediaEl = null;
+}
+
+function resolveSequencePostUrl(post) {
+    if (!post || typeof post !== 'object') return '';
+    return String(post.mediaUrl || post.url || post.videoUrl || post.imageUrl || '').trim();
+}
+
+export function buildChannelPlaylistSequenceItems(uid, playlistId, userData = null, postsSource = cachedFeedPosts) {
+    const targetUid = String(uid || activeChannelUid || currentUser?.uid || '').trim();
+    const cleanId = String(playlistId || '').trim();
+    const ownerData = userData || getEffectiveChannelUserData(targetUid);
+    const savedPlaylists = getChannelPlaylistsForUser(ownerData);
+    const matchedPl = savedPlaylists.find(p => p.id === cleanId || p.title === cleanId) || null;
+    const rawPosts = getChannelMediaPostsForUser(targetUid, 'playlists', cleanId, postsSource, ownerData);
+
+    const orderedPosts = [];
+    const seenPostIds = new Set();
+    if (matchedPl && Array.isArray(matchedPl.videoIds)) {
+        matchedPl.videoIds.forEach(vid => {
+            const match = rawPosts.find(p => String(p.id) === String(vid));
+            if (match && !seenPostIds.has(String(match.id))) {
+                seenPostIds.add(String(match.id));
+                orderedPosts.push(match);
+            }
+        });
+    }
+    rawPosts.forEach(p => {
+        if (!seenPostIds.has(String(p.id))) {
+            seenPostIds.add(String(p.id));
+            orderedPosts.push(p);
+        }
+    });
+
+    const items = [];
+    orderedPosts.forEach((post, idx) => {
+        const url = resolveSequencePostUrl(post);
+        if (!url) return;
+        items.push({
+            id: String(post.id || `pl_vid_${idx}`),
+            postId: String(post.id || ''),
+            type: 'video',
+            url,
+            poster: String(post.thumbnailUrl || post.poster || '').trim(),
+            title: String(post.title || post.caption || `Vídeo ${idx + 1}`).trim(),
+            caption: String(post.caption || post.description || '').trim()
+        });
+    });
+
+    return {
+        playlist: matchedPl,
+        items
+    };
+}
+
+export function buildChannelPodcastSequenceItems(uid, podcastId, userData = null, postsSource = cachedFeedPosts) {
+    const targetUid = String(uid || activeChannelUid || currentUser?.uid || '').trim();
+    const cleanId = String(podcastId || '').trim();
+    const ownerData = userData || getEffectiveChannelUserData(targetUid);
+    const savedPodcasts = getChannelPodcastsForUser(ownerData);
+    const podcast = savedPodcasts.find(pd => pd.id === cleanId) || null;
+    if (!podcast) {
+        return { podcast: null, items: [] };
+    }
+
+    const items = [];
+    const seenUrls = new Set();
+    (Array.isArray(podcast.mediaItems) ? podcast.mediaItems : []).forEach((m, idx) => {
+        const url = String(m?.url || '').trim();
+        if (!url || seenUrls.has(url)) return;
+        seenUrls.add(url);
+        const type = m.type === 'video' ? 'video' : 'image';
+        items.push({
+            id: String(m.id || `pd_item_${idx}`),
+            postId: '',
+            type,
+            url,
+            poster: '',
+            title: String(m.name || (type === 'video' ? `Vídeo ${items.length + 1}` : `Foto ${items.length + 1}`)).trim(),
+            caption: podcast.description || ''
+        });
+    });
+
+    const sourcePosts = Array.isArray(postsSource) ? postsSource : [];
+    (Array.isArray(podcast.postIds) ? podcast.postIds : []).forEach((pid, idx) => {
+        const lp = sourcePosts.find(p => String(p.id) === String(pid));
+        if (!lp) return;
+        const url = resolveSequencePostUrl(lp);
+        if (!url || seenUrls.has(url)) return;
+        seenUrls.add(url);
+        const type = lp.type === 'video' ? 'video' : 'image';
+        items.push({
+            id: String(lp.id || `pd_post_${idx}`),
+            postId: String(lp.id || ''),
+            type,
+            url,
+            poster: String(lp.thumbnailUrl || lp.poster || '').trim(),
+            title: String(lp.title || lp.caption || (type === 'video' ? `Vídeo ${items.length + 1}` : `Foto ${items.length + 1}`)).trim(),
+            caption: String(lp.caption || podcast.description || '').trim()
+        });
+    });
+
+    return {
+        podcast,
+        items
+    };
+}
+
+function updateChannelSequenceProgressUI(activePercent = 0) {
+    const barsEl = document.getElementById('channel-seq-progress-bars');
+    if (!barsEl) return;
+    const total = channelSequencePlayerState.items.length;
+    const cur = channelSequencePlayerState.currentIndex;
+    const ended = channelSequencePlayerState.isEnded;
+    barsEl.innerHTML = Array.from({ length: total }, (_, idx) => {
+        let pct = 0;
+        if (ended || idx < cur) pct = 100;
+        else if (idx === cur) pct = Math.max(0, Math.min(100, activePercent));
+        return `<div class="channel-seq-progress-seg"><div class="channel-seq-progress-fill" data-seg-idx="${idx}" style="width:${pct.toFixed(1)}%;"></div></div>`;
+    }).join('');
+}
+
+function updateChannelSequencePauseButtonUI() {
+    const labelEl = document.getElementById('channel-seq-pause-label');
+    if (labelEl) {
+        labelEl.textContent = channelSequencePlayerState.isPaused ? '▶ Continuar' : '⏸ Pausar';
+    }
+}
+
+function updateChannelSequenceQueueUI() {
+    const queueEl = document.getElementById('channel-seq-queue-list');
+    if (!queueEl) return;
+    queueEl.innerHTML = channelSequencePlayerState.items.map((item, idx) => {
+        const isActive = !channelSequencePlayerState.isEnded && idx === channelSequencePlayerState.currentIndex;
+        const typeLabel = item.type === 'video' ? '🎬 Vídeo' : '🖼️ Foto • 30s';
+        return `<button type="button" class="channel-seq-queue-item${isActive ? ' active' : ''}" data-seq-index="${idx}">
+            <span class="channel-seq-queue-idx">${idx + 1}</span>
+            <span class="channel-seq-queue-label">${escapeHTML(item.title || (item.type === 'video' ? `Vídeo ${idx + 1}` : `Foto ${idx + 1}`))}</span>
+            <span class="channel-seq-queue-type">${typeLabel}</span>
+        </button>`;
+    }).join('');
+    queueEl.querySelectorAll('.channel-seq-queue-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset?.seqIndex);
+            if (Number.isInteger(idx) && idx >= 0) {
+                playChannelSequenceItem(idx);
+            }
+        });
+    });
+}
+
+function startChannelSequencePhotoTimer(durationMs = CHANNEL_SEQUENCE_PHOTO_DURATION_MS) {
+    clearChannelSequenceTimers();
+    const safeDuration = Math.max(250, Number(durationMs) || CHANNEL_SEQUENCE_PHOTO_DURATION_MS);
+    channelSequencePlayerState.photoRemainingMs = safeDuration;
+    channelSequencePlayerState.photoStartedAt = Date.now();
+    channelSequencePlayerState.isPaused = false;
+    updateChannelSequencePauseButtonUI();
+
+    const timerPill = document.getElementById('channel-seq-timer-pill');
+    const updateCountdown = () => {
+        const elapsed = Date.now() - channelSequencePlayerState.photoStartedAt;
+        const remaining = Math.max(0, safeDuration - elapsed);
+        channelSequencePlayerState.photoRemainingMs = remaining;
+        const secs = Math.ceil(remaining / 1000);
+        if (timerPill) {
+            timerPill.textContent = `🖼️ Foto • Próxima em ${secs}s`;
+        }
+        const totalElapsed = CHANNEL_SEQUENCE_PHOTO_DURATION_MS - remaining;
+        const pct = (totalElapsed / CHANNEL_SEQUENCE_PHOTO_DURATION_MS) * 100;
+        updateChannelSequenceProgressUI(pct);
+    };
+
+    updateCountdown();
+    const tickId = setInterval(() => {
+        if (!channelSequencePlayerState.isOpen || channelSequencePlayerState.isPaused || channelSequencePlayerState.isEnded) return;
+        updateCountdown();
+    }, 250);
+    tickId?.unref?.();
+    channelSequencePlayerState.photoTickId = tickId;
+
+    const timerId = setTimeout(() => {
+        if (!channelSequencePlayerState.isOpen || channelSequencePlayerState.isPaused || channelSequencePlayerState.isEnded) return;
+        advanceChannelSequenceItem(true);
+    }, safeDuration);
+    timerId?.unref?.();
+    channelSequencePlayerState.photoTimerId = timerId;
+}
+
+export function playChannelSequenceItem(index) {
+    const items = channelSequencePlayerState.items;
+    if (!items.length) return false;
+
+    clearChannelSequenceTimers();
+    pauseAndClearActiveSequenceMedia();
+
+    const endedOverlay = document.getElementById('channel-seq-ended-overlay');
+    const mediaSlot = document.getElementById('channel-seq-media-slot');
+    const counterEl = document.getElementById('channel-seq-counter');
+    const timerPill = document.getElementById('channel-seq-timer-pill');
+    const itemTitleEl = document.getElementById('channel-seq-item-title');
+    const itemDescEl = document.getElementById('channel-seq-item-desc');
+    const prevBtn = document.getElementById('channel-seq-prev-btn');
+    const nextBtn = document.getElementById('channel-seq-next-btn');
+
+    if (index >= items.length) {
+        channelSequencePlayerState.isEnded = true;
+        channelSequencePlayerState.isPaused = false;
+        channelSequencePlayerState.currentIndex = items.length - 1;
+        if (mediaSlot) mediaSlot.innerHTML = '';
+        if (endedOverlay) endedOverlay.style.display = 'flex';
+        if (timerPill) timerPill.textContent = 'Concluído ✓';
+        if (counterEl) counterEl.textContent = `${items.length} / ${items.length}`;
+        updateChannelSequenceProgressUI(100);
+        updateChannelSequencePauseButtonUI();
+        updateChannelSequenceQueueUI();
+        return true;
+    }
+
+    const safeIdx = Math.max(0, Math.min(items.length - 1, Number(index) || 0));
+    const item = items[safeIdx];
+    channelSequencePlayerState.currentIndex = safeIdx;
+    channelSequencePlayerState.isEnded = false;
+    channelSequencePlayerState.isPaused = false;
+
+    if (endedOverlay) endedOverlay.style.display = 'none';
+    if (counterEl) counterEl.textContent = `${safeIdx + 1} / ${items.length}`;
+    if (itemTitleEl) itemTitleEl.textContent = item.title || (item.type === 'video' ? `Vídeo ${safeIdx + 1}` : `Foto ${safeIdx + 1}`);
+    if (itemDescEl) itemDescEl.textContent = item.caption || channelSequencePlayerState.description || '';
+    if (prevBtn) prevBtn.disabled = safeIdx <= 0;
+    if (nextBtn) nextBtn.disabled = false;
+
+    updateChannelSequenceProgressUI(0);
+    updateChannelSequencePauseButtonUI();
+    updateChannelSequenceQueueUI();
+
+    if (mediaSlot) {
+        mediaSlot.innerHTML = '';
+        if (item.type === 'video') {
+            if (typeof document.createElement === 'function') {
+                const videoEl = document.createElement('video');
+                videoEl.id = 'channel-seq-active-video';
+                videoEl.className = 'channel-seq-media-el';
+                videoEl.src = item.url;
+                videoEl.controls = true;
+                videoEl.autoplay = true;
+                videoEl.playsInline = true;
+                if (item.poster) videoEl.poster = item.poster;
+                videoEl.addEventListener?.('ended', () => {
+                    if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx) {
+                        advanceChannelSequenceItem(true);
+                    }
+                });
+                videoEl.addEventListener?.('timeupdate', () => {
+                    if (videoEl.duration > 0) {
+                        updateChannelSequenceProgressUI((videoEl.currentTime / videoEl.duration) * 100);
+                    }
+                });
+                mediaSlot.appendChild?.(videoEl);
+                channelSequencePlayerState.activeMediaEl = videoEl;
+                try {
+                    const p = videoEl.play?.();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (_) {}
+            } else {
+                mediaSlot.innerHTML = `<video id="channel-seq-active-video" class="channel-seq-media-el" src="${escapeHTML(item.url)}" controls autoplay playsinline></video>`;
+            }
+            if (timerPill) timerPill.textContent = '🎬 Vídeo • Pula ao terminar';
+        } else {
+            if (typeof document.createElement === 'function') {
+                const imgEl = document.createElement('img');
+                imgEl.id = 'channel-seq-active-image';
+                imgEl.className = 'channel-seq-media-el';
+                imgEl.src = item.url;
+                imgEl.alt = item.title || 'Foto do podcast';
+                mediaSlot.appendChild?.(imgEl);
+                channelSequencePlayerState.activeMediaEl = imgEl;
+            } else {
+                mediaSlot.innerHTML = `<img id="channel-seq-active-image" class="channel-seq-media-el" src="${escapeHTML(item.url)}" alt="${escapeHTML(item.title || 'Foto do podcast')}">`;
+            }
+            startChannelSequencePhotoTimer(CHANNEL_SEQUENCE_PHOTO_DURATION_MS);
+        }
+    }
+    return true;
+}
+
+export function advanceChannelSequenceItem(isAuto = false) {
+    if (!channelSequencePlayerState.items.length) return false;
+    if (channelSequencePlayerState.isEnded) return false;
+    return playChannelSequenceItem(channelSequencePlayerState.currentIndex + 1);
+}
+
+export function prevChannelSequenceItem() {
+    if (!channelSequencePlayerState.items.length) return false;
+    if (channelSequencePlayerState.isEnded) {
+        return playChannelSequenceItem(channelSequencePlayerState.items.length - 1);
+    }
+    return playChannelSequenceItem(Math.max(0, channelSequencePlayerState.currentIndex - 1));
+}
+
+export function toggleChannelSequencePause() {
+    if (!channelSequencePlayerState.isOpen || channelSequencePlayerState.isEnded) return false;
+    const currentItem = channelSequencePlayerState.items[channelSequencePlayerState.currentIndex];
+    if (!currentItem) return false;
+
+    const timerPill = document.getElementById('channel-seq-timer-pill');
+    if (currentItem.type === 'video') {
+        const videoEl = channelSequencePlayerState.activeMediaEl || document.getElementById('channel-seq-active-video');
+        if (channelSequencePlayerState.isPaused) {
+            channelSequencePlayerState.isPaused = false;
+            try { videoEl?.play?.()?.catch?.(() => {}); } catch (_) {}
+            if (timerPill) timerPill.textContent = '🎬 Vídeo • Pula ao terminar';
+        } else {
+            channelSequencePlayerState.isPaused = true;
+            try { videoEl?.pause?.(); } catch (_) {}
+            if (timerPill) timerPill.textContent = '⏸ Vídeo pausado';
+        }
+        updateChannelSequencePauseButtonUI();
+        return !channelSequencePlayerState.isPaused;
+    }
+
+    // Foto com timer de 30s
+    if (channelSequencePlayerState.isPaused) {
+        startChannelSequencePhotoTimer(Math.max(250, channelSequencePlayerState.photoRemainingMs || CHANNEL_SEQUENCE_PHOTO_DURATION_MS));
+        return true;
+    }
+    const elapsed = Date.now() - channelSequencePlayerState.photoStartedAt;
+    channelSequencePlayerState.photoRemainingMs = Math.max(250, (channelSequencePlayerState.photoRemainingMs || CHANNEL_SEQUENCE_PHOTO_DURATION_MS) - elapsed);
+    clearChannelSequenceTimers();
+    channelSequencePlayerState.isPaused = true;
+    if (timerPill) {
+        timerPill.textContent = `⏸ Foto pausada (${Math.ceil(channelSequencePlayerState.photoRemainingMs / 1000)}s)`;
+    }
+    updateChannelSequencePauseButtonUI();
+    return false;
+}
+
+export function openChannelSequencePlayer({ mode = 'playlist', title = '', description = '', ownerUid = '', sourceId = '', items = [], startIndex = 0 } = {}) {
+    if (!Array.isArray(items) || items.length === 0) return false;
+    const modal = document.getElementById('channel-sequence-player-modal');
+    if (!modal) return false;
+
+    initChannelSequencePlayerEvents();
+    channelSequencePlayerState.isOpen = true;
+    channelSequencePlayerState.mode = mode === 'podcast' ? 'podcast' : 'playlist';
+    channelSequencePlayerState.title = String(title || (mode === 'podcast' ? 'Podcast' : 'Playlist')).trim();
+    channelSequencePlayerState.description = String(description || '').trim();
+    channelSequencePlayerState.ownerUid = String(ownerUid || '').trim();
+    channelSequencePlayerState.sourceId = String(sourceId || '').trim();
+    channelSequencePlayerState.items = items;
+    channelSequencePlayerState.currentIndex = Math.max(0, Math.min(items.length - 1, Number(startIndex) || 0));
+    channelSequencePlayerState.isPaused = false;
+    channelSequencePlayerState.isEnded = false;
+
+    const badgeEl = document.getElementById('channel-seq-mode-badge');
+    const titleEl = document.getElementById('channel-seq-title');
+    const queueHintEl = document.getElementById('channel-seq-queue-hint');
+    if (badgeEl) {
+        badgeEl.textContent = channelSequencePlayerState.mode === 'podcast' ? 'PODCAST' : 'PLAYLIST';
+        badgeEl.classList?.toggle('is-podcast', channelSequencePlayerState.mode === 'podcast');
+    }
+    if (titleEl) titleEl.textContent = channelSequencePlayerState.title;
+    if (queueHintEl) {
+        queueHintEl.textContent = channelSequencePlayerState.mode === 'podcast'
+            ? 'Vídeos pulam ao terminar • Fotos pulam em 30s'
+            : 'Os vídeos pulam automaticamente ao terminar';
+    }
+
+    modal.style.display = 'flex';
+    modal.classList?.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    playChannelSequenceItem(channelSequencePlayerState.currentIndex);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
+    return true;
+}
+
+export function openChannelPlaylistSequence(playlistId, startIndex = 0, uid = null) {
+    const targetUid = String(uid || activeChannelUid || currentUser?.uid || '').trim();
+    const { playlist, items } = buildChannelPlaylistSequenceItems(targetUid, playlistId);
+    if (!items.length) {
+        if (typeof showToast === 'function') {
+            showToast('Playlist vazia', 'Esta playlist ainda não possui vídeos para reproduzir em sequência.', 'yellow');
+        }
+        return false;
+    }
+    return openChannelSequencePlayer({
+        mode: 'playlist',
+        title: playlist?.title || String(playlistId || 'Playlist'),
+        description: playlist?.description || '',
+        ownerUid: targetUid,
+        sourceId: playlist?.id || String(playlistId || ''),
+        items,
+        startIndex
+    });
+}
+
+export function openChannelPodcastSequence(podcastId, startIndex = 0, uid = null) {
+    const targetUid = String(uid || activeChannelUid || currentUser?.uid || '').trim();
+    const { podcast, items } = buildChannelPodcastSequenceItems(targetUid, podcastId);
+    if (!items.length) {
+        if (typeof showToast === 'function') {
+            showToast('Podcast sem mídias', 'Este podcast ainda não possui vídeos ou fotos para reproduzir.', 'yellow');
+        }
+        return false;
+    }
+    return openChannelSequencePlayer({
+        mode: 'podcast',
+        title: podcast?.title || 'Podcast',
+        description: podcast?.description || '',
+        ownerUid: targetUid,
+        sourceId: podcast?.id || String(podcastId || ''),
+        items,
+        startIndex
+    });
+}
+
+export function closeChannelSequencePlayer() {
+    clearChannelSequenceTimers();
+    pauseAndClearActiveSequenceMedia();
+    channelSequencePlayerState.isOpen = false;
+    channelSequencePlayerState.isPaused = false;
+    channelSequencePlayerState.isEnded = false;
+    const modal = document.getElementById('channel-sequence-player-modal');
+    if (modal) {
+        modal.classList?.remove('active');
+        modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    const mediaSlot = document.getElementById('channel-seq-media-slot');
+    if (mediaSlot) mediaSlot.innerHTML = '';
+    return true;
+}
+
+export function initChannelSequencePlayerEvents() {
+    if (channelSequenceEventsBound) return;
+    channelSequenceEventsBound = true;
+    document.getElementById('close-channel-sequence-player')?.addEventListener('click', () => closeChannelSequencePlayer());
+    document.getElementById('channel-seq-prev-btn')?.addEventListener('click', () => prevChannelSequenceItem());
+    document.getElementById('channel-seq-pause-btn')?.addEventListener('click', () => toggleChannelSequencePause());
+    document.getElementById('channel-seq-next-btn')?.addEventListener('click', () => advanceChannelSequenceItem(false));
+    document.getElementById('channel-seq-restart-btn')?.addEventListener('click', () => playChannelSequenceItem(0));
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', (e) => {
+            if (e?.key === 'Escape' && channelSequencePlayerState.isOpen) {
+                closeChannelSequencePlayer();
+            }
+        });
+    }
+}
 
 export function openChannelCustomizeModal() {
     if (!currentUser?.uid) return;
@@ -73520,6 +74064,19 @@ if (typeof window !== 'undefined') {
     window.closeChannelPodcastModal = closeChannelPodcastModal;
     window.saveChannelPodcast = saveChannelPodcast;
     window.deleteChannelPodcast = deleteChannelPodcast;
+    window.CHANNEL_SEQUENCE_PHOTO_DURATION_MS = CHANNEL_SEQUENCE_PHOTO_DURATION_MS;
+    window.getChannelSequencePlayerState = getChannelSequencePlayerState;
+    window.buildChannelPlaylistSequenceItems = buildChannelPlaylistSequenceItems;
+    window.buildChannelPodcastSequenceItems = buildChannelPodcastSequenceItems;
+    window.openChannelSequencePlayer = openChannelSequencePlayer;
+    window.openChannelPlaylistSequence = openChannelPlaylistSequence;
+    window.openChannelPodcastSequence = openChannelPodcastSequence;
+    window.playChannelSequenceItem = playChannelSequenceItem;
+    window.advanceChannelSequenceItem = advanceChannelSequenceItem;
+    window.prevChannelSequenceItem = prevChannelSequenceItem;
+    window.toggleChannelSequencePause = toggleChannelSequencePause;
+    window.closeChannelSequencePlayer = closeChannelSequencePlayer;
+    window.initChannelSequencePlayerEvents = initChannelSequencePlayerEvents;
     window.getChannelFollowerAnalytics = getChannelFollowerAnalytics;
     window.openChannelAnalyticsModal = openChannelAnalyticsModal;
     window.openChannelAnalyticsScreen = openChannelAnalyticsModal;
