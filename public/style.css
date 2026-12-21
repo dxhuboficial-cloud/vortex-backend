@@ -46898,19 +46898,27 @@ body.games-screen-active #main-fab-btn {
     display: inline-flex;
 }
 
+#chat-window.is-quantum-master-chat #chat-options-menu-btn {
+    display: none !important;
+}
+
 .quantum-master-embed-wrap {
     display: none;
     flex: 1;
     min-height: 0;
     width: 100%;
     background: #05070e;
+    overflow: hidden;
+    position: relative;
 }
 
 .quantum-master-embed-frame {
     width: 100%;
-    height: 100%;
+    height: calc(100% + 59px);
+    margin-top: -59px;
     border: none;
     background: #05070e;
+    display: block;
 }
 
 #chat-window.is-quantum-master-chat .quantum-master-embed-wrap {
@@ -46922,15 +46930,6 @@ body.games-screen-active #main-fab-btn {
 #chat-window.is-quantum-master-chat #reply-preview-bar,
 #chat-window.is-quantum-master-chat #edit-preview-bar,
 #chat-window.is-quantum-master-chat #chat-emoji-drawer {
-    display: none !important;
-}
-
-button[aria-label^="Abrir chat IA Quantum Master"] {
-    bottom: 84px !important;
-    right: 16px !important;
-}
-
-body.vortex-chat-window-open button[aria-label^="Abrir chat IA Quantum Master"] {
     display: none !important;
 }
 

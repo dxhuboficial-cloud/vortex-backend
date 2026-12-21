@@ -1,6 +1,6 @@
 {
-  "version": "1.0.411",
-  "build": 411,
+  "version": "1.0.412",
+  "build": 412,
   "releaseDate": "2026-12-21",
-  "notes": "IA Quantum Master 100% Online (Gemini 3 ao vivo via embed.html), sem modo ou botão Chat Nativo (v1.0.411)"
+  "notes": "IA Quantum Master: remoção do cabeçalho duplicado do embed.html, do menu 3 pontos e do botão flutuante widget.js, mantendo apenas o contato oficial 100% Online (v1.0.412)"
 }
