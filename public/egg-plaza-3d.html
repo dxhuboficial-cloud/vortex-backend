@@ -1,0 +1,3094 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Egg Plaza 3D — VORTEX VIP</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #87ceeb;
+            font-family: 'Arial', sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 0;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        /* Interface compacta e responsiva */
+        #ui-layer {
+            position: fixed;
+            top: calc(8px + env(safe-area-inset-top, 0px));
+            left: calc(8px + env(safe-area-inset-left, 0px));
+            right: calc(8px + env(safe-area-inset-right, 0px));
+            color: white;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        #top-hud-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            width: 100%;
+        }
+        .hud-box {
+            background: rgba(8, 12, 22, 0.84);
+            padding: 7px 10px;
+            border-radius: 12px;
+            border: 2px solid #ffcc00;
+            font-size: 13px;
+            font-weight: bold;
+            pointer-events: auto;
+            cursor: pointer;
+            line-height: 1.25;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+            max-width: 66%;
+        }
+        .hud-box:active {
+            transform: scale(0.97);
+        }
+        #clicks-progress-bar {
+            width: 100%;
+            height: 7px;
+            background: rgba(255,255,255,0.16);
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 4px 0 3px;
+            border: 1px solid rgba(255,204,0,0.35);
+        }
+        #clicks-progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #39ff14, #ffcc00);
+            transition: width 0.15s ease;
+        }
+        #rebirth-status {
+            font-size: 10px;
+            color: #ff99ff;
+            margin-top: 1px;
+            display: block;
+            font-weight: bold;
+        }
+        #pet-status {
+            font-size: 10px;
+            color: #00ffcc;
+            margin-top: 1px;
+            display: block;
+        }
+        .click-hint {
+            font-size: 9px;
+            color: #fef08a;
+            display: block;
+            margin-top: 1px;
+        }
+        #no-pet-hint {
+            font-size: 9px;
+            color: #fca5a5;
+            background: rgba(127, 29, 29, 0.55);
+            border: 1px solid rgba(248, 113, 113, 0.45);
+            border-radius: 6px;
+            padding: 3px 6px;
+            margin-top: 4px;
+            display: block;
+            line-height: 1.25;
+        }
+
+        /* Barra financeira VORTEX VIP */
+        #vortex-wallet-hud {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+        }
+        .wallet-pill {
+            background: rgba(8, 22, 16, 0.86);
+            border: 1.5px solid #39ff14;
+            color: #eaffea;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+        }
+        .wallet-pill strong {
+            color: #39ff14;
+        }
+        .wallet-pill.chests-pill {
+            border-color: #fbbf24;
+            background: rgba(36, 24, 6, 0.88);
+        }
+        .wallet-pill.chests-pill strong {
+            color: #fde047;
+        }
+        #real-coins-map-badge {
+            display: none;
+            background: linear-gradient(90deg, #b45309, #f59e0b);
+            border: 1.5px solid #fef08a;
+            color: #fff;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            animation: pulseBadge 1s ease-in-out infinite alternate;
+            box-shadow: 0 0 14px rgba(251, 191, 36, 0.7);
+        }
+        @keyframes pulseBadge {
+            from { transform: scale(1); }
+            to { transform: scale(1.06); }
+        }
+
+        #quick-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            pointer-events: auto;
+            flex-shrink: 0;
+        }
+        .quick-btn {
+            border: 1.5px solid #fff;
+            border-radius: 10px;
+            padding: 8px 9px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+        }
+        .quick-btn:active {
+            transform: scale(0.94);
+        }
+        #btn-inv-quick {
+            background: #ffaa00;
+            color: #000;
+        }
+        #btn-menu-toggle {
+            background: rgba(20, 20, 30, 0.88);
+            color: #fff;
+            border-color: #ffcc00;
+        }
+        #btn-menu-toggle.open {
+            background: #ffcc00;
+            color: #000;
+        }
+        #btn-mute {
+            background: rgba(60, 60, 70, 0.9);
+            color: #fff;
+            min-width: 34px;
+            padding: 8px 8px;
+        }
+
+        /* Painel de botões */
+        #hud-buttons {
+            display: none;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            pointer-events: auto;
+            background: rgba(12, 16, 28, 0.94);
+            border: 2px solid #ffcc00;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+            max-width: 344px;
+            align-self: flex-end;
+            width: 100%;
+        }
+        #hud-buttons.mobile-open {
+            display: grid;
+        }
+        .hud-btn {
+            border: 1.5px solid rgba(255,255,255,0.9);
+            padding: 9px 8px;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            line-height: 1.15;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.35);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .hud-btn:active {
+            transform: scale(0.95);
+        }
+        #btn-inventario { background: #ffaa00; color: #000; }
+        #btn-inventario:hover { background: #ffcc00; }
+        #btn-ranking { background: #00aaff; color: #fff; }
+        #btn-rebirth-ranking { background: #ff55ff; color: #fff; }
+        #btn-quests { background: #44dd44; color: #000; }
+        #btn-codes { background: #9933ff; color: #fff; }
+        #btn-trade { background: #00ced1; color: #000; }
+        #btn-autoclick { background: #e0e0e0; color: #000; grid-column: span 2; }
+        #btn-daycare { background: #f5a623; color: #000; }
+        #btn-marketplace { background: #2E8B57; color: #fff; }
+        #btn-achievements { background: #ffd700; color: #000; }
+
+        /* Toast não-bloqueante */
+        #game-toast-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -180%);
+            background: rgba(10, 14, 24, 0.94);
+            color: #fff;
+            border: 2px solid #ffcc00;
+            border-radius: 14px;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: bold;
+            text-align: center;
+            z-index: 45;
+            max-width: min(380px, 90vw);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+            display: none;
+            pointer-events: none;
+            line-height: 1.35;
+        }
+        #game-toast-banner.show {
+            display: block;
+            animation: toastPop 0.25s ease-out;
+        }
+        #game-toast-banner.toast-gold {
+            border-color: #fde047;
+            background: linear-gradient(145deg, rgba(66, 32, 6, 0.95), rgba(15, 23, 42, 0.95));
+            color: #fef08a;
+        }
+        #game-toast-banner.toast-green {
+            border-color: #39ff14;
+            color: #d9f99d;
+        }
+        #game-toast-banner.toast-red {
+            border-color: #f87171;
+            color: #fecaca;
+        }
+        @keyframes toastPop {
+            from { opacity: 0; transform: translate(-50%, -160%) scale(0.92); }
+            to { opacity: 1; transform: translate(-50%, -180%) scale(1); }
+        }
+
+        /* Estilo base para todas as janelas modais */
+        .modal-window {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(440px, 94vw);
+            max-height: 76dvh;
+            border-radius: 14px;
+            color: white;
+            z-index: 30;
+            display: none;
+            flex-direction: column;
+            padding: 14px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+        }
+        .window-header {
+            font-size: 16px;
+            font-weight: bold;
+            border-bottom: 2px solid rgba(255,255,255,0.2);
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .close-btn {
+            cursor: pointer;
+            color: #ff4444;
+            font-size: 26px;
+            line-height: 1;
+            padding: 0 6px;
+        }
+
+        /* Janela do Inventário */
+        #inventory-window {
+            background: rgba(20, 20, 20, 0.96);
+            border: 3px solid #ffaa00;
+            height: min(380px, 72dvh);
+        }
+        #inventory-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            padding-right: 4px;
+        }
+        .pet-item {
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            text-align: center;
+            font-size: 12px;
+        }
+        .pet-item.equipped {
+            border-color: #00ff66;
+            background: #1a3a22;
+        }
+        .pet-btn {
+            background: #555;
+            color: white;
+            border: none;
+            padding: 8px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 6px;
+            font-weight: bold;
+            width: 100%;
+            font-size: 11px;
+        }
+        .upgrade-btn {
+            background: #44aaff;
+            color: #000;
+            font-size: 10px;
+            padding: 7px 6px;
+            margin-top: 4px;
+        }
+        .upgrade-btn:disabled {
+            background: #444;
+            color: #999;
+            cursor: not-allowed;
+        }
+        .sell-btn {
+            background: #2E8B57;
+            color: #fff;
+        }
+        .pet-item.equipped .pet-btn { background: #ff3333; }
+
+        /* Janelas de Ranking */
+        #leaderboard-window {
+            background: rgba(10, 20, 40, 0.96);
+            border: 3px solid #00aaff;
+            height: min(380px, 72dvh);
+        }
+        #rebirth-leaderboard-window {
+            background: rgba(35, 10, 40, 0.96);
+            border: 3px solid #ff55ff;
+            height: min(380px, 72dvh);
+        }
+        #leaderboard-list,
+        #rebirth-leaderboard-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .rank-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.08);
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .rank-item.player {
+            background: rgba(255, 204, 0, 0.25);
+            border: 1px solid #ffcc00;
+            font-weight: bold;
+        }
+        .rank-score {
+            color: #ffcc00;
+            font-weight: bold;
+        }
+
+        /* Janela de Missões */
+        #quests-window {
+            background: rgba(10, 30, 10, 0.96);
+            border: 3px solid #44dd44;
+            height: min(380px, 72dvh);
+        }
+        #quests-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .quest-item {
+            background: #224422;
+            border: 1px solid #448844;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 13px;
+        }
+        .quest-title { font-weight: bold; font-size: 14px; }
+        .quest-progress-bar { background: #111; border-radius: 4px; height: 10px; margin: 6px 0; overflow: hidden; }
+        .quest-progress-fill { background: #44dd44; width: 0%; height: 100%; transition: width 0.3s; }
+        .quest-reward { color: #ffcc00; margin-top: 2px; }
+        .quest-claim-btn {
+            background: #ffaa00;
+            color: #000;
+            border: none;
+            padding: 10px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 8px;
+            font-weight: bold;
+            width: 100%;
+            font-size: 13px;
+        }
+        .quest-claim-btn:disabled { background: #555; color: #999; cursor: not-allowed; }
+
+        /* Janela de Códigos */
+        #codes-window {
+            background: rgba(30, 10, 30, 0.96);
+            border: 3px solid #9933ff;
+            gap: 10px;
+        }
+        #code-input {
+            background: #111;
+            border: 2px solid #555;
+            border-radius: 6px;
+            color: white;
+            padding: 10px;
+            font-size: 16px;
+            text-align: center;
+            text-transform: uppercase;
+            width: 100%;
+        }
+        #redeem-btn {
+            background: #9933ff;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        #code-status { text-align: center; min-height: 20px; font-weight: bold; margin: 0; font-size: 13px; }
+
+        /* Janela de Troca e Creche */
+        #trade-window {
+            background: rgba(10, 20, 30, 0.96);
+            border: 3px solid #00ced1;
+        }
+        #daycare-window {
+            background: rgba(20, 20, 40, 0.96);
+            border: 3px solid #f5a623;
+        }
+        #daycare-earnings {
+            text-align: center;
+            padding: 8px;
+            background: #222;
+            border-radius: 6px;
+            margin: 8px 0 0;
+            font-size: 13px;
+        }
+        #claim-earnings-btn {
+            background: #f5a623;
+            color: #000;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-left: 6px;
+        }
+        .trade-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: stretch;
+            flex-grow: 1;
+            margin-top: 10px;
+            gap: 8px;
+        }
+        .trade-side {
+            flex: 1;
+            min-width: 0;
+            height: 180px;
+            background: #223;
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            font-size: 12px;
+        }
+        .trade-list {
+            overflow-y: auto;
+            flex-grow: 1;
+            margin-top: 4px;
+        }
+        .trade-pet-item {
+            padding: 8px 6px;
+            margin: 4px 0;
+            background: #334;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .trade-pet-item.selected {
+            background: #00ced1;
+            color: #000;
+            font-weight: bold;
+        }
+
+        /* Janela do Mercado */
+        #marketplace-window {
+            background: rgba(20, 30, 20, 0.96);
+            border: 3px solid #2E8B57;
+            height: min(380px, 72dvh);
+        }
+        #marketplace-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+        .market-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: #233;
+            border: 1px solid #2E8B57;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 13px;
+        }
+
+        /* Janela de Conquistas */
+        #achievements-window {
+            background: rgba(30, 30, 10, 0.96);
+            border: 3px solid #ffd700;
+            height: min(380px, 72dvh);
+        }
+        #achievements-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .achievement-item {
+            background: #333;
+            border: 1px solid #555;
+            border-radius: 8px;
+            padding: 8px 10px;
+            opacity: 0.6;
+        }
+        .achievement-item.unlocked {
+            opacity: 1;
+            border-color: #ffd700;
+            background: #4a4a2a;
+        }
+        .achievement-title { font-weight: bold; font-size: 14px; color: #fff; }
+        .achievement-desc { font-size: 12px; color: #ccc; }
+
+        /* Prompt de interação */
+        #interaction-prompt {
+            position: fixed;
+            bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffcc00;
+            font-size: 13px;
+            font-weight: bold;
+            background: rgba(0,0,0,0.88);
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 2px solid #fff;
+            display: none;
+            z-index: 15;
+            text-align: center;
+            max-width: 88vw;
+            cursor: pointer;
+            pointer-events: auto;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+        }
+
+        /* Controles Mobile */
+        #mobile-controls {
+            position: fixed;
+            bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+            left: calc(12px + env(safe-area-inset-left, 0px));
+            right: calc(12px + env(safe-area-inset-right, 0px));
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 12;
+            pointer-events: none;
+        }
+        #dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 44px);
+            grid-template-rows: repeat(3, 44px);
+            gap: 4px;
+            pointer-events: auto;
+        }
+        .ctrl-btn {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255,255,255,0.65);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .ctrl-btn:active, .ctrl-btn.active {
+            background: rgba(255, 204, 0, 0.8);
+            color: #000;
+        }
+        #dpad-up { grid-column: 2; grid-row: 1; }
+        #dpad-left { grid-column: 1; grid-row: 2; }
+        #dpad-down { grid-column: 2; grid-row: 3; }
+        #dpad-right { grid-column: 3; grid-row: 2; }
+        #action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+        }
+        .action-btn {
+            padding: 12px 14px;
+            font-size: 12px;
+            border-radius: 22px;
+            min-width: 84px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+        }
+        #btn-action-e {
+            background: rgba(255, 170, 0, 0.92);
+            color: #000;
+            border-color: #fff;
+        }
+
+        /* Dica sutil para girar câmera */
+        #camera-hint {
+            position: fixed;
+            bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+            right: calc(12px + env(safe-area-inset-right, 0px));
+            font-size: 10px;
+            color: rgba(255,255,255,0.85);
+            background: rgba(0,0,0,0.45);
+            padding: 3px 7px;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 8;
+        }
+
+        /* Efeito de tremor de tela */
+        @keyframes screenShake {
+            0% { transform: translate(0, 0) rotate(0); }
+            10% { transform: translate(-2px, -3px) rotate(-0.5deg); }
+            20% { transform: translate(3px, 2px) rotate(0.5deg); }
+            30% { transform: translate(-2px, 2px) rotate(0.5deg); }
+            40% { transform: translate(2px, -3px) rotate(-0.5deg); }
+            50% { transform: translate(-2px, 3px) rotate(0.5deg); }
+            60% { transform: translate(3px, 2px) rotate(-0.5deg); }
+            70% { transform: translate(-2px, -3px) rotate(0.5deg); }
+            80% { transform: translate(2px, -2px) rotate(-0.5deg); }
+            90% { transform: translate(-2px, 3px) rotate(0.5deg); }
+            100% { transform: translate(0, 0) rotate(0); }
+        }
+        .shaking {
+            animation: screenShake 0.5s infinite;
+        }
+
+        /* Tablet */
+        @media (min-width: 600px) and (max-width: 1199px) {
+            .hud-box { font-size: 14px; padding: 8px 13px; max-width: 58%; }
+            #hud-buttons {
+                grid-template-columns: repeat(3, 1fr);
+                max-width: 460px;
+                padding: 12px;
+                gap: 8px;
+            }
+            #btn-autoclick { grid-column: span 3; }
+            #inventory-list { grid-template-columns: repeat(3, 1fr); }
+            #dpad { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 5px; }
+        }
+
+        /* Desktop */
+        @media (min-width: 1200px) {
+            .hud-box { font-size: 15px; padding: 8px 14px; max-width: 440px; }
+            #btn-inv-quick, #btn-menu-toggle { display: none; }
+            #hud-buttons {
+                display: flex !important;
+                flex-wrap: wrap;
+                background: transparent;
+                border: none;
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+                width: auto;
+                align-self: flex-start;
+                gap: 6px;
+            }
+            .hud-btn { font-size: 11px; padding: 7px 10px; }
+            #btn-autoclick { grid-column: auto; }
+            #interaction-prompt { font-size: 17px; bottom: 110px; }
+            #camera-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div id="top-hud-row">
+            <div class="hud-box" id="btn-moeda" title="Clique para farmar cliques! Ao atingir 1.000.000 caem 3 moedas de R$ 0,01 no mapa.">
+                ⚡ <span id="clicks-display">0</span> <span style="font-size:11px;color:#cbd5e1;">/ 1.000.000 cliques</span>
+                <div id="clicks-progress-bar"><div id="clicks-progress-fill"></div></div>
+                <span class="click-hint" id="click-power-hint">(Toque +1 clique • 1M = 3× R$ 0,01 no mapa)</span>
+                <span id="rebirth-status">Rebirth: 0 (1x)</span>
+                <span id="pet-status">Pets: 0/3 • Impulso +0/clique • 0/s</span>
+                <span id="no-pet-hint">Sem pets: colete o Baú Diário (R$ 0,01) em cada ilha ou farme cliques p/ comprar Pets nos Ovos!</span>
+            </div>
+            <div id="quick-actions">
+                <div id="btn-inv-quick" class="quick-btn">🎒 0/3</div>
+                <div id="btn-mute" class="quick-btn">🔊</div>
+                <div id="btn-menu-toggle" class="quick-btn">☰ MENU</div>
+            </div>
+        </div>
+        <div id="vortex-wallet-hud">
+            <span class="wallet-pill">💰 Saldo VORTEX: <strong id="vortex-balance-display">R$ 0,00</strong></span>
+            <span class="wallet-pill chests-pill">🎁 Baús Hoje: <strong id="chests-today-display">0/4</strong></span>
+            <span id="real-coins-map-badge">🪙 0× R$ 0,01 no mapa!</span>
+        </div>
+        <div id="hud-buttons">
+            <div id="btn-inventario" class="hud-btn">🎒 INV (0/3)</div>
+            <div id="btn-ranking" class="hud-btn">🏆 RANK</div>
+            <div id="btn-rebirth-ranking" class="hud-btn">👑 REBIRTH</div>
+            <div id="btn-quests" class="hud-btn">📜 MISSÕES</div>
+            <div id="btn-codes" class="hud-btn">🎁 CÓDIGOS</div>
+            <div id="btn-daycare" class="hud-btn">🏠 CRECHE</div>
+            <div id="btn-marketplace" class="hud-btn">🛒 MERCADO</div>
+            <div id="btn-achievements" class="hud-btn">🌟 CONQUISTAS</div>
+            <div id="btn-trade" class="hud-btn">🔄 TROCAR</div>
+            <div id="btn-autoclick" class="hud-btn">🖱️ AUTO (Nv.0)</div>
+        </div>
+    </div>
+
+    <div id="game-toast-banner" role="status" aria-live="polite"></div>
+
+    <!-- JANELA DE INVENTÁRIO -->
+    <div id="inventory-window" class="modal-window">
+        <div class="window-header">
+            <span>🐾 Seus Pets Equipados (<span id="inv-count">0</span>/3)</span>
+            <span id="close-inv" class="close-btn">&times;</span>
+        </div>
+        <div id="inventory-list"></div>
+    </div>
+
+    <!-- JANELA DE RANKING -->
+    <div id="leaderboard-window" class="modal-window">
+        <div class="window-header">
+            <span>🏆 Ranking de Cliques</span>
+            <span id="close-lead" class="close-btn">&times;</span>
+        </div>
+        <div id="leaderboard-list"></div>
+    </div>
+
+    <!-- JANELA DE RANKING DE REBIRTHS -->
+    <div id="rebirth-leaderboard-window" class="modal-window">
+        <div class="window-header">
+            <span>👑 Melhores em Rebirths</span>
+            <span id="close-rebirth-lead" class="close-btn">&times;</span>
+        </div>
+        <div id="rebirth-leaderboard-list"></div>
+    </div>
+
+    <!-- JANELA DE MISSÕES -->
+    <div id="quests-window" class="modal-window">
+        <div class="window-header">
+            <span>📜 Missões Diárias (Cliques)</span>
+            <span id="close-quests" class="close-btn">&times;</span>
+        </div>
+        <div id="quests-list"></div>
+    </div>
+
+    <!-- JANELA DE CÓDIGOS -->
+    <div id="codes-window" class="modal-window">
+        <div class="window-header" style="border:none; padding:0;">
+            <span>🎁 Resgatar Códigos</span>
+            <span id="close-codes" class="close-btn">&times;</span>
+        </div>
+        <input type="text" id="code-input" placeholder="DIGITE O CÓDIGO">
+        <button id="redeem-btn" class="quest-claim-btn">RESGATAR</button>
+        <p id="code-status"></p>
+    </div>
+
+    <!-- JANELA DE TROCA -->
+    <div id="trade-window" class="modal-window">
+        <div class="window-header">
+            <span>🔄 Troca de Pets</span>
+            <span id="close-trade" class="close-btn">&times;</span>
+        </div>
+        <div class="trade-container">
+            <div class="trade-side">
+                <strong>Seus Pets</strong>
+                <div id="player-trade-list" class="trade-list"></div>
+            </div>
+            <div class="trade-side">
+                <strong>Oferta do NPC</strong>
+                <div id="npc-trade-offer" class="trade-list"></div>
+            </div>
+        </div>
+        <button id="confirm-trade-btn" class="quest-claim-btn">Confirmar Troca</button>
+    </div>
+
+    <!-- JANELA DO MERCADO -->
+    <div id="marketplace-window" class="modal-window">
+        <div class="window-header">
+            <span>🛒 Mercado de Pets (Cliques)</span>
+            <span id="close-marketplace" class="close-btn">&times;</span>
+        </div>
+        <div id="marketplace-list"></div>
+    </div>
+
+    <!-- JANELA DE CONQUISTAS -->
+    <div id="achievements-window" class="modal-window">
+        <div class="window-header">
+            <span>🌟 Conquistas</span>
+            <span id="close-achievements" class="close-btn">&times;</span>
+        </div>
+        <div id="achievements-list"></div>
+    </div>
+
+    <!-- JANELA DA CRECHE -->
+    <div id="daycare-window" class="modal-window">
+        <div class="window-header">
+            <span>🏠 Creche de Pets</span>
+            <span id="close-daycare" class="close-btn">&times;</span>
+        </div>
+        <div id="daycare-earnings">
+            Cliques Offline: <span id="offline-earnings">0</span>
+            <button id="claim-earnings-btn">COLETAR</button>
+        </div>
+        <div class="trade-container">
+            <div class="trade-side">
+                <strong>Inventário</strong>
+                <div id="player-daycare-list" class="trade-list"></div>
+            </div>
+            <div class="trade-side">
+                <strong>Na Creche</strong>
+                <div id="daycare-list" class="trade-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="interaction-prompt">Pressione <span style="color:#fff; background:#444; padding:2px 8px; border-radius:4px;">E</span> para Interagir</div>
+    <div id="camera-hint">Arraste a tela p/ girar</div>
+
+    <!-- CONTROLES MOBILE -->
+    <div id="mobile-controls">
+        <div id="dpad">
+            <div id="dpad-up" class="ctrl-btn">▲</div>
+            <div id="dpad-left" class="ctrl-btn">◀</div>
+            <div id="dpad-down" class="ctrl-btn">▼</div>
+            <div id="dpad-right" class="ctrl-btn">▶</div>
+        </div>
+        <div id="action-buttons">
+            <div id="btn-action-e" class="ctrl-btn action-btn">E / USAR</div>
+            <div id="btn-jump" class="ctrl-btn action-btn">PULAR</div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.145.0/build/three.min.js"></script>
+
+    <script>
+        (function() {
+            const antigosCanvas = document.querySelectorAll('canvas');
+            antigosCanvas.forEach(c => c.remove());
+
+            // --- PARÂMETROS VORTEX VIP ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const currentUid = (urlParams.get('uid') || 'guest').replace(/[^a-zA-Z0-9_-]/g, '');
+            const initialBalance = Number(urlParams.get('balance'));
+
+            // --- REGRAS ECONÔMICAS OFICIAIS VORTEX VIP ---
+            const VALOR_MOEDA_REAL = 0.01;
+            const META_CLIQUES_MILHAO = 1000000;
+            const MOEDAS_POR_MILHAO = 3;
+            const CHAVE_SALVAMENTO = 'eggPlaza3dSave_' + currentUid;
+            const CHAVE_MISSOES = 'eggPlaza3dQuests_' + currentUid;
+
+            // ESTADO DO JOGO
+            let cliques = 0;
+            let totalCliquesHistorico = 0;
+            let ciclosMilhao = 0;
+            let saldoVortex = Number.isFinite(initialBalance) && initialBalance >= 0 ? Math.round(initialBalance * 100) / 100 : 0;
+            let bausDiariosColetados = {}; // { 'YYYY-MM-DD': { plaza: true, ... } }
+            let pendingRealCoins = []; // [{ source, islandId, cycleId, coinIndex }]
+            let cooldownTeleporte = 0;
+            let rebirths = 0;
+            let codigosResgatados = [];
+            let autoClickLevel = 0;
+            let isMuted = false;
+            let boostCooldown = 0;
+            let offlineEarnings = 0;
+            let conquistas = {};
+
+            let playerVelocityY = 0;
+            const gravity = 0.025;
+            const jumpStrength = 0.58;
+
+            function getHojeKey() {
+                return new Date().toISOString().slice(0, 10);
+            }
+
+            function formatBRL(val) {
+                const n = Number.isFinite(val) ? val : 0;
+                return 'R$ ' + n.toFixed(2).replace('.', ',');
+            }
+
+            // Toast não-bloqueante
+            let toastTimer = null;
+            function mostrarAviso(msg, tipo = '') {
+                const el = document.getElementById('game-toast-banner');
+                if (!el) return;
+                el.className = 'show' + (tipo ? ' toast-' + tipo : '');
+                el.innerText = msg;
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    el.classList.remove('show');
+                }, 3200);
+            }
+
+            // --- BANCO DE DADOS DE CONQUISTAS ---
+            const todasAsConquistas = {
+                'cliques': { nome: 'Clicador Iniciante', desc: 'Clique no botão de cliques 100 vezes.', target: 100 },
+                'moedasColetadas': { nome: 'Caçador de Energia', desc: 'Colete 50 orbes de cliques do chão.', target: 50 },
+                'ovosChocados': { nome: 'Colecionador', desc: 'Choque 10 ovos.', target: 10 },
+                'petsEquipados': { nome: 'Líder de Matilha', desc: 'Equipe 3 pets simultaneamente.', target: 3 },
+                'portais': { nome: 'Explorador', desc: 'Ative 2 portais para novas ilhas.', target: 2 },
+                'rebirth': { nome: 'Renascido', desc: 'Faça seu primeiro Rebirth.', target: 1 },
+                'paredeQuebrada': { nome: 'Segredo Revelado', desc: 'Encontre a caverna secreta.', target: 1 },
+                'petsVendidos': { nome: 'Comerciante', desc: 'Venda 5 pets no mercado.', target: 5 },
+                'terremoto': { nome: 'Sobrevivente', desc: 'Sobreviva a um terremoto.', target: 1 },
+                'sons': { nome: 'Maestro', desc: 'Produza 500 sons no jogo.', target: 500 },
+            };
+
+            // BANCO DE DADOS DE PETS ADQUIRIDOS
+            let inventarioPets = [];
+
+            // DOM UI Elementos
+            const clicksDisplay = document.getElementById('clicks-display');
+            const clicksProgressFill = document.getElementById('clicks-progress-fill');
+            const clickPowerHint = document.getElementById('click-power-hint');
+            const noPetHint = document.getElementById('no-pet-hint');
+            const vortexBalanceDisplay = document.getElementById('vortex-balance-display');
+            const chestsTodayDisplay = document.getElementById('chests-today-display');
+            const realCoinsMapBadge = document.getElementById('real-coins-map-badge');
+            const rebirthStatusDisplay = document.getElementById('rebirth-status');
+            const btnMoeda = document.getElementById('btn-moeda');
+            const petStatusDisplay = document.getElementById('pet-status');
+            const promptInteracao = document.getElementById('interaction-prompt');
+            const hudButtons = document.getElementById('hud-buttons');
+            const btnMenuToggle = document.getElementById('btn-menu-toggle');
+            const btnInvQuick = document.getElementById('btn-inv-quick');
+            const btnInventario = document.getElementById('btn-inventario');
+            const janelaInventario = document.getElementById('inventory-window');
+            const fecharInventario = document.getElementById('close-inv');
+            const listaInventario = document.getElementById('inventory-list');
+            const contagemInventario = document.getElementById('inv-count');
+            const btnRanking = document.getElementById('btn-ranking');
+            const janelaRanking = document.getElementById('leaderboard-window');
+            const fecharRanking = document.getElementById('close-lead');
+            const listaRanking = document.getElementById('leaderboard-list');
+            const btnRebirthRanking = document.getElementById('btn-rebirth-ranking');
+            const janelaRebirthRanking = document.getElementById('rebirth-leaderboard-window');
+            const fecharRebirthRanking = document.getElementById('close-rebirth-lead');
+            const btnQuests = document.getElementById('btn-quests');
+            const janelaQuests = document.getElementById('quests-window');
+            const fecharQuests = document.getElementById('close-quests');
+            const btnCodes = document.getElementById('btn-codes');
+            const janelaCodes = document.getElementById('codes-window');
+            const fecharCodes = document.getElementById('close-codes');
+            const inputCode = document.getElementById('code-input');
+            const btnRedeem = document.getElementById('redeem-btn');
+            const btnTrade = document.getElementById('btn-trade');
+            const janelaTrade = document.getElementById('trade-window');
+            const fecharTrade = document.getElementById('close-trade');
+            const btnAutoClick = document.getElementById('btn-autoclick');
+            const btnMute = document.getElementById('btn-mute');
+            const btnDaycare = document.getElementById('btn-daycare');
+            const janelaDaycare = document.getElementById('daycare-window');
+            const fecharDaycare = document.getElementById('close-daycare');
+            const btnMarketplace = document.getElementById('btn-marketplace');
+            const janelaMarketplace = document.getElementById('marketplace-window');
+            const fecharMarketplace = document.getElementById('close-marketplace');
+            const btnAchievements = document.getElementById('btn-achievements');
+            const janelaAchievements = document.getElementById('achievements-window');
+            const fecharAchievements = document.getElementById('close-achievements');
+
+            const todasJanelas = [
+                janelaInventario, janelaRanking, janelaRebirthRanking,
+                janelaQuests, janelaCodes, janelaTrade,
+                janelaDaycare, janelaMarketplace, janelaAchievements
+            ];
+
+            function fecharMenuMobile() {
+                hudButtons.classList.remove('mobile-open');
+                btnMenuToggle.classList.remove('open');
+                btnMenuToggle.innerText = '☰ MENU';
+            }
+
+            btnMenuToggle.addEventListener('click', () => {
+                const aberto = hudButtons.classList.toggle('mobile-open');
+                btnMenuToggle.classList.toggle('open', aberto);
+                btnMenuToggle.innerText = aberto ? '✕ FECHAR' : '☰ MENU';
+            });
+
+            function fecharTodasJanelas(exceto = null) {
+                todasJanelas.forEach(j => {
+                    if (j && j !== exceto) j.style.display = 'none';
+                });
+            }
+
+            function calcularGanhoPorClique() {
+                const petsEquipados = inventarioPets.filter(p => p.equipped && !p.inDaycare);
+                const rebirthMult = rebirths + 1;
+                if (petsEquipados.length === 0) {
+                    return 1 * rebirthMult;
+                }
+                const somaBasePets = petsEquipados.reduce((acc, p) => acc + (p.yield || 0), 0);
+                const multPets = Math.pow(2, petsEquipados.length);
+                return Math.max(1, Math.floor((1 + somaBasePets * 2) * multPets * rebirthMult));
+            }
+
+            function calcularCliquesPorSegundo() {
+                const petsEquipados = inventarioPets.filter(p => p.equipped && !p.inDaycare);
+                if (petsEquipados.length === 0 && autoClickLevel === 0) {
+                    return 0;
+                }
+                const somaBasePets = petsEquipados.reduce((acc, p) => acc + (p.yield || 0), 0);
+                const multPets = Math.pow(2, Math.max(0, petsEquipados.length));
+                const rebirthMult = rebirths + 1;
+                return Math.floor((somaBasePets + autoClickLevel * 10) * multPets * rebirthMult);
+            }
+
+            function getBausColetadosHojeMap() {
+                const hoje = getHojeKey();
+                if (!bausDiariosColetados[hoje] || typeof bausDiariosColetados[hoje] !== 'object') {
+                    bausDiariosColetados[hoje] = {};
+                }
+                return bausDiariosColetados[hoje];
+            }
+
+            function atualizarDisplayWallet() {
+                if (vortexBalanceDisplay) {
+                    vortexBalanceDisplay.innerText = formatBRL(saldoVortex);
+                }
+                const hojeMap = getBausColetadosHojeMap();
+                const qtdBaus = ['plaza', 'vulcao', 'gelo', 'obby'].filter(id => hojeMap[id]).length;
+                if (chestsTodayDisplay) {
+                    chestsTodayDisplay.innerText = `${qtdBaus}/4`;
+                }
+                if (realCoinsMapBadge) {
+                    const countMap = moedasReaisMapa.length;
+                    if (countMap > 0) {
+                        realCoinsMapBadge.style.display = 'inline-block';
+                        realCoinsMapBadge.innerText = `🪙 ${countMap}× R$ 0,01 no mapa! Colete!`;
+                    } else {
+                        realCoinsMapBadge.style.display = 'none';
+                    }
+                }
+            }
+
+            function atualizarDisplayCliques() {
+                if (clicksDisplay) {
+                    clicksDisplay.innerText = Math.floor(cliques).toLocaleString('pt-BR');
+                }
+                if (clicksProgressFill) {
+                    const pct = Math.min(100, Math.max(0, (cliques / META_CLIQUES_MILHAO) * 100));
+                    clicksProgressFill.style.width = pct.toFixed(2) + '%';
+                }
+                if (clickPowerHint) {
+                    const ganho = calcularGanhoPorClique();
+                    clickPowerHint.innerText = `(Toque +${ganho.toLocaleString('pt-BR')} cliques • 1M = 3× R$ 0,01)`;
+                }
+                if (noPetHint) {
+                    noPetHint.style.display = inventarioPets.length === 0 ? 'block' : 'none';
+                }
+            }
+
+            function enviarMensagemPai(payload) {
+                try {
+                    if (window.parent && window.parent !== window) {
+                        window.parent.postMessage(payload, window.location.origin);
+                    }
+                } catch (_) {}
+            }
+
+            function adicionarCliques(qtd) {
+                const inc = Math.max(0, Math.floor(qtd));
+                if (inc <= 0) return;
+                cliques += inc;
+                totalCliquesHistorico += inc;
+                verificarMetaMilhaoCliques();
+                atualizarDisplayCliques();
+            }
+
+            let avisoSemPetMostrado = false;
+            function verificarMetaMilhaoCliques() {
+                if (cliques < META_CLIQUES_MILHAO) return;
+                if (inventarioPets.length === 0) {
+                    cliques = META_CLIQUES_MILHAO - 1;
+                    if (!avisoSemPetMostrado) {
+                        avisoSemPetMostrado = true;
+                        mostrarAviso('⚠️ Compre pelo menos 1 Pet nos Ovos para gerar 3 moedas de R$ 0,01 a cada 1M de cliques!', 'red');
+                        setTimeout(() => { avisoSemPetMostrado = false; }, 4500);
+                    }
+                    return;
+                }
+                // Zera imediatamente para 0 e derruba 3 moedas de R$ 0,01 no mapa
+                cliques = 0;
+                ciclosMilhao++;
+                const cycleId = 'cycle_' + ciclosMilhao + '_' + Date.now();
+                tocarSom('desbloqueio');
+                criarEfeitoParticulas(player.position.clone().add(new THREE.Vector3(0, 3, 0)), 0xffd700);
+                spawnMoedasReaisNoMapa(MOEDAS_POR_MILHAO, 'million_clicks_coin', cycleId);
+                mostrarAviso('🎉 1.000.000 DE CLIQUES! 3 moedas de R$ 0,01 caíram no mapa! Cliques zerados para 0.', 'gold');
+                salvarProgresso();
+            }
+
+            function alternarJanela(janela, onOpen) {
+                const abrir = janela.style.display !== 'flex';
+                fecharTodasJanelas(abrir ? janela : null);
+                if (abrir) fecharMenuMobile();
+                janela.style.display = abrir ? 'flex' : 'none';
+                if (abrir && typeof onOpen === 'function') onOpen();
+            }
+
+            // Abrir / Fechar Janelas
+            btnInvQuick.addEventListener('click', () => alternarJanela(janelaInventario, renderizarInventario));
+            btnInventario.addEventListener('click', () => alternarJanela(janelaInventario, renderizarInventario));
+            fecharInventario.addEventListener('click', () => { janelaInventario.style.display = 'none'; });
+
+            btnRanking.addEventListener('click', () => alternarJanela(janelaRanking, renderizarLeaderboard));
+            fecharRanking.addEventListener('click', () => { janelaRanking.style.display = 'none'; });
+
+            btnRebirthRanking.addEventListener('click', () => alternarJanela(janelaRebirthRanking, renderizarRebirthLeaderboard));
+            fecharRebirthRanking.addEventListener('click', () => { janelaRebirthRanking.style.display = 'none'; });
+
+            btnQuests.addEventListener('click', () => alternarJanela(janelaQuests, renderizarQuests));
+            fecharQuests.addEventListener('click', () => { janelaQuests.style.display = 'none'; });
+
+            btnCodes.addEventListener('click', () => alternarJanela(janelaCodes));
+            fecharCodes.addEventListener('click', () => { janelaCodes.style.display = 'none'; });
+
+            btnTrade.addEventListener('click', () => alternarJanela(janelaTrade, inicializarTroca));
+            fecharTrade.addEventListener('click', () => { janelaTrade.style.display = 'none'; });
+
+            btnDaycare.addEventListener('click', () => alternarJanela(janelaDaycare, renderizarDaycare));
+            fecharDaycare.addEventListener('click', () => { janelaDaycare.style.display = 'none'; });
+
+            btnMarketplace.addEventListener('click', () => alternarJanela(janelaMarketplace, renderizarMercado));
+            fecharMarketplace.addEventListener('click', () => { janelaMarketplace.style.display = 'none'; });
+
+            btnAchievements.addEventListener('click', () => alternarJanela(janelaAchievements, renderizarConquistas));
+            fecharAchievements.addEventListener('click', () => { janelaAchievements.style.display = 'none'; });
+
+            btnMute.addEventListener('click', () => {
+                isMuted = !isMuted;
+                btnMute.innerText = isMuted ? '🔇' : '🔊';
+                salvarProgresso();
+            });
+
+            // Sistema de Auto-Clique (impulsiona cliques usando cliques)
+            function atualizarAutoClickUI() {
+                const custo = Math.min(250000, Math.floor(500 * Math.pow(1.45, autoClickLevel)));
+                btnAutoClick.innerHTML = `🖱️ AUTO (Nv.${autoClickLevel}) ${custo.toLocaleString('pt-BR')} clq`;
+            }
+            btnAutoClick.addEventListener('click', () => {
+                const custo = Math.min(250000, Math.floor(500 * Math.pow(1.45, autoClickLevel)));
+                if (cliques >= custo) {
+                    cliques -= custo;
+                    autoClickLevel++;
+                    atualizarDisplayCliques();
+                    atualizarAutoClickUI();
+                    atualizarMultiplicadorUI();
+                    tocarSom('compra');
+                    mostrarAviso(`🖱️ Auto-Click evoluído para Nv.${autoClickLevel}!`, 'green');
+                    salvarProgresso();
+                } else {
+                    tocarSom('erro');
+                    mostrarAviso(`Cliques insuficientes! Você precisa de ${custo.toLocaleString('pt-BR')} cliques.`, 'red');
+                }
+            });
+
+            // Clique principal
+            btnMoeda.addEventListener('click', () => {
+                iniciarAudioContext();
+                adicionarCliques(calcularGanhoPorClique());
+                progredirMissao('clicarBotao');
+                verificarConquista('cliques', 1);
+            });
+
+            // --- SISTEMA DE ÁUDIO ---
+            let audioCtx;
+            function iniciarAudioContext() {
+                if (!audioCtx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) audioCtx = new AudioCtx();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            }
+
+            function tocarSom(tipo) {
+                if (!audioCtx || isMuted) return;
+                try {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    const now = audioCtx.currentTime;
+                    if (tipo === 'compra') { osc.frequency.setValueAtTime(600, now); gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4); }
+                    if (tipo === 'desbloqueio') { osc.frequency.setValueAtTime(440, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.5); gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5); }
+                    if (tipo === 'coleta') { osc.frequency.setValueAtTime(900, now); gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2); }
+                    if (tipo === 'recompensa') { osc.frequency.setValueAtTime(523, now); osc.frequency.exponentialRampToValueAtTime(1046, now + 0.4); gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4); }
+                    if (tipo === 'passo') { osc.type = 'square'; osc.frequency.setValueAtTime(150, now); gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08); }
+                    if (tipo === 'erro') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.3); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3); }
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                    verificarConquista('sons', 1);
+                } catch (e) {}
+            }
+
+            // ATUALIZAR INVENTÁRIO EM TELA
+            function renderizarInventario() {
+                listaInventario.innerHTML = "";
+                const equipados = inventarioPets.filter(p => p.equipped).length;
+                contagemInventario.innerText = equipados;
+                btnInventario.innerText = `🎒 INV (${equipados}/3)`;
+                btnInvQuick.innerText = `🎒 ${equipados}/3`;
+
+                const petsForaCreche = inventarioPets.filter(p => !p.inDaycare);
+                if (petsForaCreche.length === 0) {
+                    listaInventario.innerHTML = "<div style='grid-column:1/-1;text-align:center;color:#aaa;margin-top:20px;'>Nenhum pet ainda. Farme cliques e choque ovos na Área dos Ovos!</div>";
+                    return;
+                }
+
+                petsForaCreche.forEach(pet => {
+                    const item = document.createElement('div');
+                    item.className = `pet-item ${pet.equipped ? 'equipped' : ''}`;
+
+                    item.innerHTML = `
+                        <div>
+                            <strong style="color:${pet.isShiny ? '#ffd700' : pet.corHex}">${pet.petNome} (Nv. ${pet.level || 1})</strong><br>
+                            <span style="color:#00ffcc">⚡ +${pet.yield} clq/s</span>
+                        </div>
+                        <button class="pet-btn">${pet.equipped ? 'DESEQUIPAR' : 'EQUIPAR'}</button>
+                    `;
+
+                    item.querySelector('.pet-btn').addEventListener('click', () => {
+                        if (pet.equipped) {
+                            pet.equipped = false;
+                            if (pet.isShiny && pet.mesh) removerEmissorShiny(pet.mesh);
+                            if (pet.mesh) scene.remove(pet.mesh);
+                            pet.mesh = null;
+                        } else {
+                            if (inventarioPets.filter(p => p.equipped).length >= 3) {
+                                mostrarAviso("Você já equipou o limite máximo de 3 pets!", 'red');
+                                return;
+                            }
+                            pet.equipped = true;
+                            spawnPetVisual(pet);
+                        }
+                        renderizarInventario();
+                        atualizarMultiplicadorUI();
+                        atualizarDisplayCliques();
+                        salvarProgresso();
+                    });
+
+                    const upgradeCost = Math.min(200000, 100 * Math.pow(pet.level || 1, 2));
+                    const upgradeBtn = document.createElement('button');
+                    upgradeBtn.className = 'pet-btn upgrade-btn';
+                    upgradeBtn.innerHTML = `UPGRADE (${upgradeCost.toLocaleString('pt-BR')} clq)`;
+                    if (cliques < upgradeCost) upgradeBtn.disabled = true;
+
+                    upgradeBtn.addEventListener('click', () => {
+                        if (cliques >= upgradeCost) {
+                            cliques -= upgradeCost;
+                            pet.level = (pet.level || 1) + 1;
+                            pet.yield += Math.round(pet.yield * 0.2) + 1;
+                            tocarSom('compra');
+                            salvarProgresso();
+                            atualizarDisplayCliques();
+                            atualizarMultiplicadorUI();
+                            renderizarInventario();
+                        } else {
+                            mostrarAviso("Cliques insuficientes para o upgrade!", 'red');
+                        }
+                    });
+                    item.appendChild(upgradeBtn);
+                    listaInventario.appendChild(item);
+                });
+            }
+
+            // --- SISTEMA DE MERCADO (VENDA DE PETS POR CLIQUES) ---
+            function renderizarMercado() {
+                const marketList = document.getElementById('marketplace-list');
+                marketList.innerHTML = "";
+                const petsVendaveis = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
+
+                if (petsVendaveis.length === 0) {
+                    marketList.innerHTML = "<div style='text-align:center;color:#aaa;margin-top:20px;'>Nenhum pet disponível para venda.<br><small>(Desequipe ou retire da creche primeiro)</small></div>";
+                    return;
+                }
+
+                petsVendaveis.forEach(pet => {
+                    const precoVenda = Math.max(25, Math.min(100000, Math.floor((pet.yield * 15) * (pet.level || 1) * (pet.isShiny ? 2 : 1))));
+                    const item = document.createElement('div');
+                    item.className = 'market-item';
+                    item.innerHTML = `
+                        <div>
+                            <strong style="color:${pet.isShiny ? '#ffd700' : pet.corHex}">${pet.petNome} (Nv. ${pet.level || 1})</strong><br>
+                            <span style="color:#00ffcc;font-size:11px;">+${pet.yield} clq/s</span>
+                        </div>
+                        <button class="pet-btn sell-btn" style="width:auto;margin:0;padding:8px 12px;">VENDER (+${precoVenda.toLocaleString('pt-BR')} clq)</button>
+                    `;
+                    item.querySelector('.sell-btn').addEventListener('click', () => {
+                        const idx = inventarioPets.indexOf(pet);
+                        if (idx > -1) {
+                            inventarioPets.splice(idx, 1);
+                            adicionarCliques(precoVenda);
+                            tocarSom('compra');
+                            verificarConquista('petsVendidos', 1);
+                            salvarProgresso();
+                            renderizarInventario();
+                            renderizarMercado();
+                            atualizarMultiplicadorUI();
+                        }
+                    });
+                    marketList.appendChild(item);
+                });
+            }
+
+            function atualizarMultiplicadorUI() {
+                const equipados = inventarioPets.filter(p => p.equipped && !p.inDaycare).length;
+                const ganhoClique = calcularGanhoPorClique();
+                const ganhoSeg = calcularCliquesPorSegundo();
+                petStatusDisplay.innerText = `Pets: ${equipados}/3 • +${ganhoClique.toLocaleString('pt-BR')}/clique • ${ganhoSeg.toLocaleString('pt-BR')}/s`;
+                verificarConquista('petsEquipados', equipados, true);
+                rebirthStatusDisplay.innerText = `Rebirth: ${rebirths} (${rebirths + 1}x)`;
+                if (noPetHint) noPetHint.style.display = inventarioPets.length === 0 ? 'block' : 'none';
+            }
+
+            // --- SISTEMA DE RANKING (SIMULADO) ---
+            function renderizarLeaderboard() {
+                const jogadoresFalsos = [
+                    { nome: 'xX_ProGamer_Xx', score: 1500000 },
+                    { nome: 'ReiDosPets', score: 980000 },
+                    { nome: 'DonaDoJogo', score: 750000 },
+                    { nome: 'NoobMaster69', score: 420000 },
+                    { nome: 'ClickerGod', score: 210000 },
+                    { nome: 'Moedeiro', score: 85000 },
+                    { nome: 'AFK_Player', score: 12000 },
+                ];
+
+                const jogadorAtual = { nome: 'Você', score: totalCliquesHistorico, isPlayer: true };
+                const listaCompleta = [...jogadoresFalsos, jogadorAtual];
+                listaCompleta.sort((a, b) => b.score - a.score);
+
+                listaRanking.innerHTML = "";
+                listaCompleta.forEach((p, index) => {
+                    const item = document.createElement('div');
+                    item.className = `rank-item ${p.isPlayer ? 'player' : ''}`;
+                    item.innerHTML = `<span class="rank-name">${index + 1}. ${p.nome}</span> <span class="rank-score">${Math.floor(p.score).toLocaleString('pt-BR')} clq</span>`;
+                    listaRanking.appendChild(item);
+                });
+            }
+
+            // --- SISTEMA DE CRECHE (DAYCARE — gera Cliques offline) ---
+            function renderizarDaycare() {
+                const playerList = document.getElementById('player-daycare-list');
+                const daycareList = document.getElementById('daycare-list');
+                playerList.innerHTML = "";
+                daycareList.innerHTML = "";
+
+                document.getElementById('offline-earnings').innerText = Math.floor(offlineEarnings).toLocaleString('pt-BR');
+
+                inventarioPets.forEach(pet => {
+                    const item = document.createElement('div');
+                    item.className = 'trade-pet-item';
+                    item.innerHTML = `${pet.petNome} (+${pet.yield} clq/s)`;
+                    item.addEventListener('click', () => {
+                        pet.inDaycare = !pet.inDaycare;
+                        if (pet.inDaycare && pet.equipped) {
+                            pet.equipped = false;
+                            if (pet.isShiny && pet.mesh) removerEmissorShiny(pet.mesh);
+                            if (pet.mesh) scene.remove(pet.mesh);
+                            pet.mesh = null;
+                        }
+                        salvarProgresso();
+                        renderizarInventario();
+                        renderizarDaycare();
+                        atualizarMultiplicadorUI();
+                    });
+
+                    if (pet.inDaycare) daycareList.appendChild(item);
+                    else playerList.appendChild(item);
+                });
+
+                if (playerList.innerHTML === "") playerList.innerHTML = "<span style='color:#999'>Nenhum pet no inventário.</span>";
+                if (daycareList.innerHTML === "") daycareList.innerHTML = "<span style='color:#999'>Nenhum pet na creche.</span>";
+            }
+
+            document.getElementById('claim-earnings-btn').addEventListener('click', () => {
+                if (offlineEarnings > 0) {
+                    const ganho = Math.min(250000, Math.floor(offlineEarnings));
+                    offlineEarnings = 0;
+                    document.getElementById('offline-earnings').innerText = '0';
+                    adicionarCliques(ganho);
+                    tocarSom('recompensa');
+                    mostrarAviso(`Você coletou ${ganho.toLocaleString('pt-BR')} cliques dos seus pets!`, 'green');
+                    salvarProgresso();
+                } else {
+                    mostrarAviso("Nenhum clique offline para coletar.");
+                }
+            });
+
+            // --- SISTEMA DE RANKING DE REBIRTHS (SIMULADO) ---
+            function renderizarRebirthLeaderboard() {
+                const rebirthLeaderboardList = document.getElementById('rebirth-leaderboard-list');
+                const jogadoresFalsos = [
+                    { nome: 'ReiDoRebirth', score: 50 },
+                    { nome: 'Eterno', score: 35 },
+                    { nome: 'LoopMaster', score: 22 },
+                    { nome: 'Ascendido', score: 15 },
+                    { nome: 'Novato+', score: 5 },
+                ];
+
+                const jogadorAtual = { nome: 'Você', score: rebirths, isPlayer: true };
+                const listaCompleta = [...jogadoresFalsos, jogadorAtual];
+                listaCompleta.sort((a, b) => b.score - a.score);
+
+                rebirthLeaderboardList.innerHTML = "";
+                listaCompleta.forEach((p, index) => {
+                    const item = document.createElement('div');
+                    item.className = `rank-item ${p.isPlayer ? 'player' : ''}`;
+                    item.innerHTML = `<span class="rank-name">${index + 1}. ${p.nome}</span> <span class="rank-score">${Math.floor(p.score)} Rebirths</span>`;
+                    rebirthLeaderboardList.appendChild(item);
+                });
+            }
+
+            // --- SISTEMA DE MISSÕES DIÁRIAS (Recompensa em Cliques) ---
+            let missoesAtivas = [];
+            const todasAsMissoes = [
+                { id: 'coletarMoedas', desc: 'Colete orbes de clique no mapa', target: 10, reward: 2000 },
+                { id: 'chocarOvos', desc: 'Choque qualquer ovo', target: 3, reward: 5000 },
+                { id: 'clicarBotao', desc: 'Clique no botão de cliques', target: 100, reward: 1500 },
+                { id: 'desbloquearPortal', desc: 'Desbloqueie um portão/portal', target: 1, reward: 5000 },
+            ];
+
+            function inicializarMissoes() {
+                const hoje = getHojeKey();
+                let dadosSalvos = null;
+                try {
+                    dadosSalvos = JSON.parse(localStorage.getItem(CHAVE_MISSOES));
+                } catch (e) {}
+
+                if (dadosSalvos && dadosSalvos.data === hoje && Array.isArray(dadosSalvos.missoes)) {
+                    missoesAtivas = dadosSalvos.missoes;
+                } else {
+                    const missoesEmbaralhadas = [...todasAsMissoes].sort(() => 0.5 - Math.random());
+                    missoesAtivas = missoesEmbaralhadas.slice(0, 2).map(m => ({ ...m, progresso: 0, coletado: false }));
+                    salvarMissoes();
+                }
+            }
+
+            function salvarMissoes() {
+                try {
+                    localStorage.setItem(CHAVE_MISSOES, JSON.stringify({ data: getHojeKey(), missoes: missoesAtivas }));
+                } catch (e) {}
+            }
+
+            function progredirMissao(id, valor = 1) {
+                const missao = missoesAtivas.find(m => m.id === id && !m.coletado);
+                if (missao) {
+                    missao.progresso = Math.min(missao.target, missao.progresso + valor);
+                    salvarMissoes();
+                    if (janelaQuests.style.display === 'flex') renderizarQuests();
+                }
+            }
+
+            function renderizarQuests() {
+                const listaQuests = document.getElementById('quests-list');
+                listaQuests.innerHTML = "";
+
+                if (missoesAtivas.length === 0) {
+                    listaQuests.innerHTML = "<div>Nenhuma missão hoje. Volte amanhã!</div>";
+                    return;
+                }
+
+                missoesAtivas.forEach(missao => {
+                    const item = document.createElement('div');
+                    item.className = 'quest-item';
+                    const progressoPercent = (missao.progresso / missao.target) * 100;
+                    const completada = missao.progresso >= missao.target;
+
+                    item.innerHTML = `
+                        <div class="quest-title">${missao.desc}</div>
+                        <div class="quest-progress-bar">
+                            <div class="quest-progress-fill" style="width: ${progressoPercent}%"></div>
+                        </div>
+                        <div>Progresso: ${missao.progresso} / ${missao.target}</div>
+                        <div class="quest-reward">Recompensa: +${missao.reward.toLocaleString('pt-BR')} cliques</div>
+                        <button class="quest-claim-btn" ${!completada || missao.coletado ? 'disabled' : ''}>
+                            ${missao.coletado ? 'COLETADO' : (completada ? 'COLETAR' : 'EM ANDAMENTO')}
+                        </button>
+                    `;
+
+                    const btnColetar = item.querySelector('.quest-claim-btn');
+                    if (completada && !missao.coletado) {
+                        btnColetar.addEventListener('click', () => {
+                            missao.coletado = true;
+                            adicionarCliques(missao.reward);
+                            tocarSom('recompensa');
+                            salvarMissoes();
+                            renderizarQuests();
+                        });
+                    }
+                    listaQuests.appendChild(item);
+                });
+            }
+
+            // --- SISTEMA DE TROCA (SIMULADO) ---
+            let petSelecionadoParaTroca = null;
+            let ofertaNpc = null;
+
+            function inicializarTroca() {
+                petSelecionadoParaTroca = null;
+                const todosOsPetsPossiveis = [...eggs, ...ilha2Ovos, ...ilha3Ovos];
+                const petOfertadoInfo = todosOsPetsPossiveis[Math.floor(Math.random() * todosOsPetsPossiveis.length)];
+                ofertaNpc = {
+                    petNome: petOfertadoInfo.petNome,
+                    petCor: petOfertadoInfo.petCor,
+                    yield: petOfertadoInfo.yield,
+                    corHex: petOfertadoInfo.corHex,
+                    isShiny: false,
+                    equipped: false,
+                    inDaycare: false,
+                    level: 1,
+                    mesh: null
+                };
+
+                document.getElementById('npc-trade-offer').innerHTML = `<div class="trade-pet-item">${ofertaNpc.petNome} (+${ofertaNpc.yield} clq/s)</div>`;
+
+                const listaTradeJogador = document.getElementById('player-trade-list');
+                listaTradeJogador.innerHTML = "";
+                const petsParaTroca = inventarioPets.filter(p => !p.equipped && !p.inDaycare);
+
+                if (petsParaTroca.length === 0) {
+                    listaTradeJogador.innerHTML = "<span style='color:#999'>Nenhum pet disponível.</span>";
+                    return;
+                }
+
+                petsParaTroca.forEach(pet => {
+                    const item = document.createElement('div');
+                    item.className = 'trade-pet-item';
+                    item.innerHTML = `${pet.petNome} (+${pet.yield} clq/s)`;
+                    item.addEventListener('click', () => {
+                        document.querySelectorAll('#player-trade-list .trade-pet-item').forEach(el => el.classList.remove('selected'));
+                        item.classList.add('selected');
+                        petSelecionadoParaTroca = pet;
+                    });
+                    listaTradeJogador.appendChild(item);
+                });
+            }
+
+            document.getElementById('confirm-trade-btn').addEventListener('click', () => {
+                if (!petSelecionadoParaTroca) {
+                    mostrarAviso("Selecione um pet seu para trocar!", 'red');
+                    return;
+                }
+                if (!ofertaNpc) {
+                    mostrarAviso("Erro na oferta do NPC. Tente novamente.", 'red');
+                    return;
+                }
+
+                const indexParaRemover = inventarioPets.indexOf(petSelecionadoParaTroca);
+                if (indexParaRemover > -1) {
+                    inventarioPets.splice(indexParaRemover, 1);
+                    inventarioPets.push(ofertaNpc);
+                    tocarSom('recompensa');
+                    mostrarAviso(`Troca realizada! Recebeu ${ofertaNpc.petNome}!`, 'green');
+                    petSelecionadoParaTroca = null;
+                    ofertaNpc = null;
+                    renderizarInventario();
+                    salvarProgresso();
+                    inicializarTroca();
+                }
+            });
+
+            // --- SISTEMA DE CÓDIGOS (Recompensa exclusivamente em Cliques ou Pet) ---
+            const codigosValidos = {
+                'BEMVINDO': { tipo: 'cliques', valor: 500 },
+                'BOOST': { tipo: 'cliques', valor: 1500 },
+                'RELEASE': { tipo: 'cliques', valor: 300 },
+                'DEV_PET': { tipo: 'pet', petInfo: { petNome: "Dev Pet", petCor: 0x9933ff, yield: 150, corHex: "#9933ff", isShiny: false, level: 1 } }
+            };
+
+            btnRedeem.addEventListener('click', () => {
+                const code = inputCode.value.toUpperCase().trim();
+                const statusMsg = document.getElementById('code-status');
+                if (!code) return;
+
+                if (codigosResgatados.includes(code)) {
+                    statusMsg.innerText = "Código já resgatado!";
+                    statusMsg.style.color = "#ffaa00";
+                    tocarSom('erro');
+                } else if (codigosValidos[code]) {
+                    const recompensa = codigosValidos[code];
+                    if (recompensa.tipo === 'cliques') {
+                        adicionarCliques(recompensa.valor);
+                        statusMsg.innerText = `Recompensa recebida: +${recompensa.valor.toLocaleString('pt-BR')} cliques!`;
+                    } else if (recompensa.tipo === 'pet') {
+                        const petJaExiste = inventarioPets.some(p => p.petNome === recompensa.petInfo.petNome);
+                        if (petJaExiste) {
+                            statusMsg.innerText = "Você já tem este pet exclusivo!";
+                            statusMsg.style.color = "#ffaa00";
+                            tocarSom('erro');
+                            inputCode.value = "";
+                            return;
+                        }
+                        inventarioPets.push({ ...recompensa.petInfo, equipped: false, inDaycare: false, mesh: null });
+                        renderizarInventario();
+                        atualizarMultiplicadorUI();
+                        statusMsg.innerText = `Pet exclusivo "${recompensa.petInfo.petNome}" recebido!`;
+                    }
+                    codigosResgatados.push(code);
+                    salvarProgresso();
+                    statusMsg.style.color = "#44dd44";
+                    tocarSom('recompensa');
+                } else {
+                    statusMsg.innerText = "Código inválido!";
+                    statusMsg.style.color = "#ff3333";
+                    tocarSom('erro');
+                }
+                inputCode.value = "";
+            });
+
+            function verificarConquista(id, valor, isSet = false) {
+                const conquistaDef = todasAsConquistas[id];
+                if (!conquistaDef || (conquistas[id] && conquistas[id].unlocked)) return;
+
+                if (!conquistas[id]) conquistas[id] = { progress: 0, unlocked: false };
+                conquistas[id].progress = isSet ? valor : (conquistas[id].progress + valor);
+
+                if (conquistas[id].progress >= conquistaDef.target) {
+                    conquistas[id].unlocked = true;
+                    mostrarAviso(`🌟 Conquista Desbloqueada: ${conquistaDef.nome}!`, 'gold');
+                    tocarSom('desbloqueio');
+                    salvarProgresso();
+                    if (janelaAchievements.style.display === 'flex') renderizarConquistas();
+                }
+            }
+
+            function renderizarConquistas() {
+                const list = document.getElementById('achievements-list');
+                list.innerHTML = "";
+                for (const id in todasAsConquistas) {
+                    const achDef = todasAsConquistas[id];
+                    const playerAch = conquistas[id] || { unlocked: false };
+                    list.innerHTML += `<div class="achievement-item ${playerAch.unlocked ? 'unlocked' : ''}"><div class="achievement-title">${achDef.nome}</div><div class="achievement-desc">${achDef.desc}</div></div>`;
+                }
+            }
+
+            // --- SALVAMENTO E CARREGAMENTO POR USUÁRIO ---
+            function salvarProgresso() {
+                try {
+                    const petsParaSalvar = inventarioPets.map(p => {
+                        const { mesh, ...petSalvo } = p;
+                        return petSalvo;
+                    });
+                    const moedasPendentes = moedasReaisMapa.map(m => ({
+                        source: m.source,
+                        islandId: m.islandId || null,
+                        cycleId: m.cycleId || null,
+                        coinIndex: m.coinIndex ?? 0
+                    }));
+                    const estadoJogo = {
+                        cliques,
+                        totalCliquesHistorico,
+                        ciclosMilhao,
+                        bausDiariosColetados,
+                        pendingRealCoins: moedasPendentes,
+                        inventario: petsParaSalvar,
+                        portaisAbertos: gates.map(g => g.aberta),
+                        rebirths,
+                        codigosResgatados,
+                        autoClickLevel,
+                        isMuted,
+                        daycare: {
+                            timestamp: Date.now(),
+                            totalYield: inventarioPets.filter(p => p.inDaycare).reduce((sum, p) => sum + p.yield, 0)
+                        },
+                        conquistas,
+                        portaisAtivados: portais.map(p => p.ativado)
+                    };
+                    localStorage.setItem(CHAVE_SALVAMENTO, JSON.stringify(estadoJogo));
+                } catch (e) {}
+            }
+
+            function carregarProgresso() {
+                try {
+                    const dadosSalvos = localStorage.getItem(CHAVE_SALVAMENTO);
+                    if (!dadosSalvos) return;
+                    const estadoJogo = JSON.parse(dadosSalvos);
+
+                    cliques = Number.isFinite(estadoJogo.cliques) && estadoJogo.cliques >= 0 ? Math.min(META_CLIQUES_MILHAO - 1, estadoJogo.cliques) : 0;
+                    totalCliquesHistorico = Number.isFinite(estadoJogo.totalCliquesHistorico) ? estadoJogo.totalCliquesHistorico : cliques;
+                    ciclosMilhao = Number.isFinite(estadoJogo.ciclosMilhao) ? estadoJogo.ciclosMilhao : 0;
+                    bausDiariosColetados = (estadoJogo.bausDiariosColetados && typeof estadoJogo.bausDiariosColetados === 'object') ? estadoJogo.bausDiariosColetados : {};
+
+                    rebirths = estadoJogo.rebirths ?? 0;
+                    codigosResgatados = Array.isArray(estadoJogo.codigosResgatados) ? estadoJogo.codigosResgatados : [];
+                    autoClickLevel = estadoJogo.autoClickLevel || 0;
+                    atualizarAutoClickUI();
+
+                    isMuted = !!estadoJogo.isMuted;
+                    btnMute.innerText = isMuted ? '🔇' : '🔊';
+
+                    if (estadoJogo.daycare && estadoJogo.daycare.timestamp) {
+                        const offlineTime = Math.max(0, (Date.now() - estadoJogo.daycare.timestamp) / 1000);
+                        const rebirthMultiplier = (estadoJogo.rebirths || 0) + 1;
+                        offlineEarnings = Math.min(250000, offlineTime * (estadoJogo.daycare.totalYield || 0) * rebirthMultiplier);
+                    } else {
+                        offlineEarnings = 0;
+                    }
+
+                    inventarioPets = Array.isArray(estadoJogo.inventario) ? estadoJogo.inventario : [];
+                    inventarioPets.forEach(pet => {
+                        pet.mesh = null;
+                        if (pet.equipped && !pet.inDaycare) spawnPetVisual(pet);
+                    });
+
+                    if (Array.isArray(estadoJogo.portaisAbertos) && estadoJogo.portaisAbertos.length === gates.length) {
+                        gates.forEach((gate, index) => {
+                            if (estadoJogo.portaisAbertos[index]) {
+                                gate.aberta = true;
+                                gate.group.visible = false;
+                            }
+                        });
+                    }
+
+                    conquistas = estadoJogo.conquistas || {};
+
+                    if (Array.isArray(estadoJogo.portaisAtivados) && estadoJogo.portaisAtivados.length === portais.length) {
+                        portais.forEach((portal, index) => {
+                            portal.ativado = !!estadoJogo.portaisAtivados[index];
+                            if (portal.ativado) portal.mesh.material.emissiveIntensity = 1;
+                        });
+                    }
+
+                    if (Array.isArray(estadoJogo.pendingRealCoins) && estadoJogo.pendingRealCoins.length > 0) {
+                        pendingRealCoins = estadoJogo.pendingRealCoins.slice(0, 12);
+                        pendingRealCoins.forEach((c, idx) => {
+                            const angle = (idx / Math.max(1, pendingRealCoins.length)) * Math.PI * 2;
+                            const dropPos = player.position.clone().add(new THREE.Vector3(Math.cos(angle) * 3.8, 0, Math.sin(angle) * 3.8));
+                            spawnMoedaRealNoMapa(dropPos, c.source, c);
+                        });
+                        pendingRealCoins = [];
+                    }
+
+                    atualizarVisualBausDiarios();
+                } catch (e) {
+                    console.warn('Falha ao carregar save, iniciando novo jogo.', e);
+                }
+            }
+
+            function getCustoRebirth() {
+                return Math.min(900000, 600000 + rebirths * 50000);
+            }
+
+            function executarRebirth() {
+                const custo = getCustoRebirth();
+                if (cliques < custo) {
+                    mostrarAviso(`Você precisa de ${custo.toLocaleString('pt-BR')} cliques para renascer!`, 'red');
+                    return;
+                }
+                if (!confirm(`Tem certeza que deseja renascer por ${custo.toLocaleString('pt-BR')} cliques? Seus pets e cliques serão resetados em troca de um multiplicador permanente (seu saldo R$ e baús diários NÃO são afetados).`)) {
+                    return;
+                }
+                rebirths++;
+                cliques = 0;
+                inventarioPets.forEach(pet => { if (pet.mesh) scene.remove(pet.mesh); });
+                inventarioPets = [];
+                gates.forEach(gate => {
+                    gate.aberta = false;
+                    gate.group.visible = true;
+                });
+                player.position.set(0, 1, 18);
+                salvarProgresso();
+                verificarConquista('rebirth', 1);
+                atualizarDisplayCliques();
+                renderizarInventario();
+                atualizarMultiplicadorUI();
+                mostrarAviso(`👑 Rebirth ${rebirths} concluído! Multiplicador agora é ${rebirths + 1}x!`, 'gold');
+            }
+
+            // CONFIGURAÇÃO DA CENA THREE.JS
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.Fog(0x87ceeb, 85, 280);
+
+            function calcularFov() {
+                return window.innerWidth < window.innerHeight ? 75 : 65;
+            }
+            const camera = new THREE.PerspectiveCamera(calcularFov(), window.innerWidth / window.innerHeight, 0.1, 1000);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0xffffff, 1.15);
+            scene.add(ambient);
+            const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+            sun.position.set(20, 40, 20);
+            scene.add(sun);
+
+            // Helper para criar placas flutuantes
+            function criarPlaca(texto, corFundo, corTexto, pos, parent, escala = [9, 2.2]) {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 128;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = corFundo;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.lineWidth = 8;
+                ctx.strokeStyle = '#ffffff';
+                ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+                ctx.fillStyle = corTexto;
+                ctx.font = 'bold 40px Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(texto, canvas.width / 2, canvas.height / 2);
+
+                const tex = new THREE.CanvasTexture(canvas);
+                const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+                const sprite = new THREE.Sprite(mat);
+                sprite.position.copy(pos);
+                sprite.scale.set(escala[0], escala[1], 1);
+                parent.add(sprite);
+                return sprite;
+            }
+
+            // PERSONAGEM (ESTILO ROBLOX)
+            const player = new THREE.Group();
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 1), new THREE.MeshStandardMaterial({ color: 0x0055ff, roughness: 0.7 }));
+            torso.position.y = 2; player.add(torso);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xffd400, roughness: 0.7 }));
+            head.position.y = 3.7; player.add(head);
+            const matPerna = new THREE.MeshStandardMaterial({ color: 0x00aa00, roughness: 0.7 });
+            const pernaEsq = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1, 0.9), matPerna); pernaEsq.position.set(-0.45, 0.5, 0);
+            const pernaDir = pernaEsq.clone(); pernaDir.position.x = 0.45; player.add(pernaEsq, pernaDir);
+            const matBraco = new THREE.MeshStandardMaterial({ color: 0xffd400, roughness: 0.7 });
+            const bracoEsq = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 0.8), matBraco); bracoEsq.position.set(-1.15, 1.9, 0);
+            const bracoDir = bracoEsq.clone(); bracoDir.position.x = 1.15; player.add(bracoEsq, bracoDir);
+            player.position.set(0, 1, 18);
+            player.userData.isGrounded = true;
+            scene.add(player);
+
+            // CÂMERA EM 3ª PESSOA
+            let cameraYaw = 0;
+            let cameraPitch = 0.35;
+            let cameraDistance = 12;
+
+            function atualizarCamera() {
+                const targetX = player.position.x;
+                const targetY = player.position.y + 2.8;
+                const targetZ = player.position.z;
+                const horizDist = Math.cos(cameraPitch) * cameraDistance;
+                camera.position.set(
+                    targetX + Math.sin(cameraYaw) * horizDist,
+                    targetY + Math.sin(cameraPitch) * cameraDistance,
+                    targetZ + Math.cos(cameraYaw) * horizDist
+                );
+                camera.lookAt(targetX, targetY, targetZ);
+            }
+            atualizarCamera();
+
+            let isDraggingCamera = false;
+            let activePointerId = null;
+            let lastPointerX = 0;
+            let lastPointerY = 0;
+
+            renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+            renderer.domElement.addEventListener('pointerdown', (event) => {
+                iniciarAudioContext();
+                if (activePointerId === null && (event.button === 0 || event.button === 2 || event.pointerType === 'touch')) {
+                    isDraggingCamera = true;
+                    activePointerId = event.pointerId;
+                    lastPointerX = event.clientX;
+                    lastPointerY = event.clientY;
+                    try { renderer.domElement.setPointerCapture(event.pointerId); } catch (e) {}
+                }
+            });
+            window.addEventListener('pointermove', (event) => {
+                if (!isDraggingCamera || event.pointerId !== activePointerId) return;
+                const dx = event.clientX - lastPointerX;
+                const dy = event.clientY - lastPointerY;
+                lastPointerX = event.clientX;
+                lastPointerY = event.clientY;
+                cameraYaw -= dx * 0.007;
+                cameraPitch = Math.max(-0.1, Math.min(1.25, cameraPitch + dy * 0.006));
+                player.rotation.y = cameraYaw;
+                atualizarCamera();
+            });
+            function encerrarArrasteCamera(event) {
+                if (event.pointerId === activePointerId) {
+                    isDraggingCamera = false;
+                    activePointerId = null;
+                    try { renderer.domElement.releasePointerCapture(event.pointerId); } catch (e) {}
+                }
+            }
+            window.addEventListener('pointerup', encerrarArrasteCamera);
+            window.addEventListener('pointercancel', encerrarArrasteCamera);
+            renderer.domElement.addEventListener('wheel', (event) => {
+                cameraDistance = Math.max(5, Math.min(26, cameraDistance + event.deltaY * 0.01));
+                atualizarCamera();
+            }, { passive: true });
+
+            const keys = { w: false, a: false, s: false, d: false, e: false, shift: false, ' ': false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+            window.addEventListener('keydown', (ev) => {
+                const key = ev.key.toLowerCase();
+                if (key in keys) keys[key] = true;
+                if (ev.key in keys) keys[ev.key] = true;
+                if (key === ' ' && player.userData.isGrounded) {
+                    playerVelocityY = jumpStrength;
+                    player.userData.isGrounded = false;
+                }
+            });
+            window.addEventListener('keyup', (ev) => {
+                const key = ev.key.toLowerCase();
+                if (key in keys) keys[key] = false;
+                if (ev.key in keys) keys[ev.key] = false;
+            });
+
+            function bindHoldButton(id, keyName) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const down = (e) => { e.preventDefault(); iniciarAudioContext(); keys[keyName] = true; el.classList.add('active'); };
+                const up = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('active'); };
+                el.addEventListener('touchstart', down, { passive: false });
+                el.addEventListener('touchend', up, { passive: false });
+                el.addEventListener('touchcancel', up, { passive: false });
+                el.addEventListener('mousedown', down);
+                el.addEventListener('mouseup', up);
+                el.addEventListener('mouseleave', up);
+            }
+            bindHoldButton('dpad-up', 'w');
+            bindHoldButton('dpad-down', 's');
+            bindHoldButton('dpad-left', 'a');
+            bindHoldButton('dpad-right', 'd');
+
+            const btnJump = document.getElementById('btn-jump');
+            const pular = (e) => {
+                e.preventDefault();
+                iniciarAudioContext();
+                if (player.userData.isGrounded) {
+                    playerVelocityY = jumpStrength;
+                    player.userData.isGrounded = false;
+                }
+            };
+            btnJump.addEventListener('touchstart', pular, { passive: false });
+            btnJump.addEventListener('mousedown', pular);
+
+            const acionarInteracao = (e) => {
+                e.preventDefault();
+                iniciarAudioContext();
+                keys.e = true;
+            };
+            document.getElementById('btn-action-e').addEventListener('touchstart', acionarInteracao, { passive: false });
+            document.getElementById('btn-action-e').addEventListener('click', acionarInteracao);
+            promptInteracao.addEventListener('click', acionarInteracao);
+
+            // --- BARREIRAS DE CLIQUES ---
+            const gates = [];
+            function criarPortaMoeda(x, z, largura, preco, corPorta, rotulo) {
+                const groupPorta = new THREE.Group();
+                groupPorta.position.set(x, 0, z);
+                const meshParede = new THREE.Mesh(
+                    new THREE.BoxGeometry(largura, 7, 0.5),
+                    new THREE.MeshStandardMaterial({ color: corPorta, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+                );
+                meshParede.position.y = 3.5;
+                groupPorta.add(meshParede);
+
+                const matPilar = new THREE.MeshStandardMaterial({ color: 0x222222 });
+                const pilarL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.5, 0.9), matPilar);
+                pilarL.position.set(-largura / 2, 3.75, 0);
+                const pilarR = pilarL.clone();
+                pilarR.position.x = largura / 2;
+                groupPorta.add(pilarL, pilarR);
+
+                const vigaTop = new THREE.Mesh(new THREE.BoxGeometry(largura + 0.9, 0.8, 0.9), matPilar);
+                vigaTop.position.set(0, 7.5, 0);
+                groupPorta.add(vigaTop);
+
+                const grupoCadeado = new THREE.Group();
+                const matCadeado = new THREE.MeshStandardMaterial({ color: 0xffcc00, metalness: 0.8, roughness: 0.4 });
+                grupoCadeado.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 0.4), matCadeado));
+                const hasteCadeado = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.12, 8, 20, Math.PI), matCadeado);
+                hasteCadeado.position.y = 0.5;
+                grupoCadeado.add(hasteCadeado);
+                grupoCadeado.position.set(0, 3.8, 0.5);
+                grupoCadeado.scale.set(1.4, 1.4, 1.4);
+                groupPorta.add(grupoCadeado);
+
+                const matBarra = new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.9, roughness: 0.5 });
+                const geoBarra = new THREE.BoxGeometry(0.2, 7, 0.2);
+                const barra1 = new THREE.Mesh(geoBarra, matBarra); barra1.position.set(-largura / 4, 3.5, 0);
+                const barra2 = new THREE.Mesh(geoBarra, matBarra); barra2.position.set(0, 3.5, 0);
+                const barra3 = new THREE.Mesh(geoBarra, matBarra); barra3.position.set(largura / 4, 3.5, 0);
+                groupPorta.add(barra1, barra2, barra3);
+
+                if (rotulo) {
+                    criarPlaca(rotulo, 'rgba(0,0,0,0.78)', '#ffcc00', new THREE.Vector3(0, 9.2, 0), groupPorta, [8.5, 2]);
+                }
+
+                scene.add(groupPorta);
+                gates.push({ group: groupPorta, cadeado: grupoCadeado, x, z, largura, preco, aberta: false, cor: corPorta });
+            }
+            criarPortaMoeda(-22, -4, 11, 300, 0xff3333, 'PORTÃO 300 CLQ');
+            criarPortaMoeda(22, -4, 11, 1000, 0x3333ff, 'PORTÃO 1.000 CLQ');
+
+            // --- PAREDE QUEBRÁVEL E CAVERNA SECRETA ---
+            const paredeQuebravel = new THREE.Mesh(
+                new THREE.BoxGeometry(10, 8, 2),
+                new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.95, metalness: 0.05 })
+            );
+            paredeQuebravel.position.set(30, 4, 28);
+            paredeQuebravel.rotation.y = Math.PI / 2;
+            paredeQuebravel.userData = { isBreakable: true, health: 100, maxHealth: 100 };
+            scene.add(paredeQuebravel);
+
+            const placaParede = criarPlaca('PAREDE SECRETA', 'rgba(90,45,15,0.85)', '#ffdd88', new THREE.Vector3(30, 9.5, 28), scene, [8.5, 2]);
+
+            const caverna = new THREE.Group();
+            caverna.visible = false;
+            const cavernaFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(20, 1, 20),
+                new THREE.MeshStandardMaterial({ color: 0x2a1f36, roughness: 0.95 })
+            );
+            cavernaFloor.position.set(42, 0, 28);
+            caverna.add(cavernaFloor);
+
+            const matPedraCaverna = new THREE.MeshStandardMaterial({ color: 0x1b1524, roughness: 0.95 });
+            const cavParedeNorte = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 1.5), matPedraCaverna);
+            cavParedeNorte.position.set(42, 4, 18.5);
+            const cavParedeSul = cavParedeNorte.clone();
+            cavParedeSul.position.set(42, 4, 37.5);
+            const cavParedeLeste = new THREE.Mesh(new THREE.BoxGeometry(1.5, 8, 20), matPedraCaverna);
+            cavParedeLeste.position.set(51.5, 4, 28);
+            caverna.add(cavParedeNorte, cavParedeSul, cavParedeLeste);
+            criarPlaca('CAVERNA SECRETA', 'rgba(40,0,70,0.85)', '#e0aaff', new THREE.Vector3(44, 7.5, 28), caverna, [9, 2]);
+            scene.add(caverna);
+
+            // --- PLAZA PRINCIPAL ---
+            const plaza = new THREE.Group();
+            scene.add(plaza);
+
+            const plazaFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(74, 1, 74),
+                new THREE.MeshStandardMaterial({ color: 0x77dd77, roughness: 0.85 })
+            );
+            plaza.add(plazaFloor);
+
+            const matCaminho = new THREE.MeshStandardMaterial({ color: 0xe6d6b8, roughness: 0.9 });
+            const caminhoNorte = new THREE.Mesh(new THREE.BoxGeometry(8, 0.14, 38), matCaminho);
+            caminhoNorte.position.set(0, 0.52, -1);
+            const caminhoLeste = new THREE.Mesh(new THREE.BoxGeometry(28, 0.14, 7), matCaminho);
+            caminhoLeste.position.set(14, 0.52, 2);
+            const caminhoOeste = new THREE.Mesh(new THREE.BoxGeometry(28, 0.14, 7), matCaminho);
+            caminhoOeste.position.set(-14, 0.52, 2);
+            const caminhoCaverna = new THREE.Mesh(new THREE.BoxGeometry(18, 0.14, 6), matCaminho);
+            caminhoCaverna.position.set(18, 0.52, 28);
+            plaza.add(caminhoNorte, caminhoLeste, caminhoOeste, caminhoCaverna);
+
+            const matBorda = new THREE.MeshStandardMaterial({ color: 0x4ca64c, roughness: 0.9 });
+            const bordaNorte = new THREE.Mesh(new THREE.BoxGeometry(74, 1.4, 1.2), matBorda); bordaNorte.position.set(0, 0.7, -36.5);
+            const bordaSul = bordaNorte.clone(); bordaSul.position.set(0, 0.7, 36.5);
+            const bordaOeste = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 74), matBorda); bordaOeste.position.set(-36.5, 0.7, 0);
+            plaza.add(bordaNorte, bordaSul, bordaOeste);
+
+            const plazaRing = new THREE.Mesh(
+                new THREE.TorusGeometry(6.5, 0.18, 16, 60),
+                new THREE.MeshStandardMaterial({ color: 0xff44ff, emissive: 0xff44ff, emissiveIntensity: 1.6 })
+            );
+            plazaRing.rotation.x = Math.PI / 2;
+            plazaRing.position.set(0, 0.6, 18);
+            plaza.add(plazaRing);
+
+            // Plataforma dos Ovos
+            const eggArea = new THREE.Group();
+            scene.add(eggArea);
+            const eggFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(44, 0.6, 14),
+                new THREE.MeshStandardMaterial({ color: 0xff7fcf, roughness: 0.7 })
+            );
+            eggFloor.position.set(0, 0.6, -24);
+            eggArea.add(eggFloor);
+            criarPlaca('ÁREA DOS OVOS (CLIQUES)', 'rgba(200,40,140,0.85)', '#ffffff', new THREE.Vector3(0, 7.2, -24), eggArea, [11, 2.2]);
+
+            const eggs = [
+                { nome: "Comum", cor: 0xffffff, x: -16, z: -24, preco: 50, petCor: 0x999999, petNome: "Gato de Pedra", yield: 2, corHex: "#ffffff" },
+                { nome: "Raro", cor: 0x33aaff, x: -8, z: -24, preco: 250, petCor: 0x00aaff, petNome: "Slime Aquático", yield: 5, corHex: "#33aaff" },
+                { nome: "Épico", cor: 0xff44ff, x: 0, z: -24, preco: 750, petCor: 0xaa00ff, petNome: "Mago das Sombras", yield: 15, corHex: "#ff44ff" },
+                { nome: "Lendário", cor: 0xffcc00, x: 8, z: -24, preco: 2500, petCor: 0xffaa00, petNome: "Dragão Dourado", yield: 50, corHex: "#ffcc00" },
+                { nome: "Divino", cor: 0xff4444, x: 16, z: -24, preco: 10000, petCor: 0xff1111, petNome: "Fênix Suprema", yield: 200, corHex: "#ff4444" }
+            ];
+
+            const pedestals = [];
+            function criarPedestalOvo(info, ilha) {
+                const group = new THREE.Group();
+                group.position.set(info.x, 1, info.z !== undefined ? info.z : -24);
+                group.add(new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.8, 0.9, 28), new THREE.MeshStandardMaterial({ color: 0xffffff })));
+                const eggRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.15, 16, 48), new THREE.MeshStandardMaterial({ color: info.cor, emissive: info.cor, emissiveIntensity: 1.6 }));
+                eggRing.rotation.x = Math.PI / 2; eggRing.position.y = 0.5; group.add(eggRing);
+                const egg = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 24), new THREE.MeshStandardMaterial({ color: info.cor, emissive: info.cor, emissiveIntensity: 0.4 }));
+                egg.scale.y = 1.35; egg.position.y = 2.4; group.add(egg);
+                ilha.add(group);
+                ilha.updateMatrixWorld(true);
+                const worldPos = new THREE.Vector3();
+                group.getWorldPosition(worldPos);
+                pedestals.push({ egg, ring: eggRing, info, worldX: worldPos.x, worldZ: worldPos.z });
+            }
+            eggs.forEach(info => criarPedestalOvo(info, eggArea));
+
+            const ilha2Ovos = [
+                { nome: "Vulcânico", cor: 0xff8800, x: -12, z: -2, preco: 25000, petCor: 0xff6600, petNome: "Golem de Magma", yield: 500, corHex: "#ff8800" },
+                { nome: "Obsidiana", cor: 0x660099, x: 12, z: -2, preco: 75000, petCor: 0x3a0a4a, petNome: "Ceifador do Vazio", yield: 1200, corHex: "#aa66ff" },
+            ];
+            const ilha3Ovos = [
+                { nome: "Gelado", cor: 0x99ddff, x: -12, z: -2, preco: 200000, petCor: 0x66ccff, petNome: "Yeti Congelado", yield: 3000, corHex: "#99ddff" },
+                { nome: "Cristalino", cor: 0xeeffff, x: 12, z: -2, preco: 500000, petCor: 0xffffff, petNome: "Serpente de Diamante", yield: 10000, corHex: "#eeffff" },
+            ];
+            const ovoSombrio = { nome: "Sombrio", cor: 0x6600aa, x: 44, z: 28, preco: 350000, petCor: 0x480066, petNome: "Espectro Vazio", yield: 5000, corHex: "#b366ff" };
+            criarPedestalOvo(ovoSombrio, caverna);
+
+            // --- BAÚS DIÁRIOS (R$ 0,01) EM TODAS AS 4 ILHAS ---
+            const bausDiarios = [];
+            function criarBauDiario(info) {
+                const group = new THREE.Group();
+                group.position.copy(info.pos);
+
+                const baseMat = new THREE.MeshStandardMaterial({ color: 0x7c3f10, roughness: 0.7, metalness: 0.15 });
+                const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.25 });
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.5, 1.9), baseMat);
+                body.position.y = 0.75;
+                group.add(body);
+
+                const trim = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.24, 2.02), goldMat);
+                trim.position.y = 1.45;
+                group.add(trim);
+
+                const lock = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.26), goldMat);
+                lock.position.set(0, 1.25, 1.02);
+                group.add(lock);
+
+                const lidPivot = new THREE.Group();
+                lidPivot.position.set(0, 1.5, -0.95);
+                const lid = new THREE.Mesh(new THREE.BoxGeometry(2.84, 0.65, 1.94), goldMat);
+                lid.position.set(0, 0.32, 0.95);
+                lidPivot.add(lid);
+                group.add(lidPivot);
+
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(2.2, 0.14, 14, 42),
+                    new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.5 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.08;
+                group.add(ring);
+
+                const placa = criarPlaca('BAÚ DIÁRIO • R$ 0,01', 'rgba(120,60,0,0.9)', '#fef08a', new THREE.Vector3(0, 4.1, 0), group, [8.5, 1.9]);
+                const placaColetado = criarPlaca('BAÚ COLETADO ✓', 'rgba(20,50,25,0.88)', '#86efac', new THREE.Vector3(0, 4.1, 0), group, [8.5, 1.9]);
+                placaColetado.visible = false;
+
+                info.parent.add(group);
+                bausDiarios.push({
+                    id: info.id,
+                    nome: info.nome,
+                    group,
+                    lidPivot,
+                    ring,
+                    placa,
+                    placaColetado,
+                    baseMat
+                });
+            }
+
+            function atualizarVisualBausDiarios() {
+                const hojeMap = getBausColetadosHojeMap();
+                bausDiarios.forEach(bau => {
+                    const coletado = !!hojeMap[bau.id];
+                    bau.lidPivot.rotation.x = coletado ? -1.1 : 0;
+                    bau.ring.material.color.setHex(coletado ? 0x556677 : 0x39ff14);
+                    bau.ring.material.emissive.setHex(coletado ? 0x223344 : 0x39ff14);
+                    bau.placa.visible = !coletado;
+                    bau.placaColetado.visible = coletado;
+                });
+                atualizarDisplayWallet();
+            }
+
+            // --- MOLDES DE GEOMETRIA E MATERIAL ---
+            const petCorpoGeom = new THREE.BoxGeometry(1, 1, 1);
+            const petOlhoGeom = new THREE.BoxGeometry(0.2, 0.2, 0.1);
+            const matOlho = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff });
+            const orbeCliqueGeom = new THREE.OctahedronGeometry(0.75, 0);
+            const matOrbeComum = new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x0099cc, metalness: 0.4, roughness: 0.25 });
+            const matOrbeRaro = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, metalness: 0.6, roughness: 0.2 });
+
+            const moedaRealGeom = new THREE.CylinderGeometry(1.05, 1.05, 0.28, 24);
+            const matMoedaReal = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00, emissiveIntensity: 0.85, metalness: 0.9, roughness: 0.15 });
+
+            function spawnPetVisual(petInstancia) {
+                const isShiny = petInstancia.isShiny;
+                const grupoPet = new THREE.Group();
+                if (isShiny) grupoPet.scale.set(1.2, 1.2, 1.2);
+                const corpo = new THREE.Mesh(petCorpoGeom, new THREE.MeshStandardMaterial({
+                    color: petInstancia.petCor,
+                    roughness: isShiny ? 0.2 : 0.5,
+                    metalness: isShiny ? 0.8 : 0
+                }));
+                grupoPet.add(corpo);
+                if (isShiny) criarEmissorShiny(grupoPet);
+                const olhoEsq = new THREE.Mesh(petOlhoGeom, matOlho); olhoEsq.position.set(-0.25, 0.1, 0.51);
+                const olhoDir = olhoEsq.clone(); olhoDir.position.x = 0.25; grupoPet.add(olhoEsq, olhoDir);
+                grupoPet.position.copy(player.position).add(new THREE.Vector3(-2, 2, 2));
+                scene.add(grupoPet);
+                petInstancia.mesh = grupoPet;
+            }
+
+            // --- ORBES COLETÁVEIS DE CLIQUES (NÃO SÃO R$ 0,01!) ---
+            const orbesCliques = [];
+            function spawnOrbeClique(pos, isRareOverride = false) {
+                if (orbesCliques.length >= 10) return;
+                const isRare = isRareOverride || Math.random() < 0.1;
+                const valor = isRare ? 250 : 25;
+                const mesh = new THREE.Mesh(orbeCliqueGeom, isRare ? matOrbeRaro : matOrbeComum);
+                if (pos) {
+                    mesh.position.copy(pos);
+                } else {
+                    mesh.position.set(THREE.MathUtils.randFloat(-28, 20), 2, THREE.MathUtils.randFloat(-10, 28));
+                }
+                scene.add(mesh);
+                orbesCliques.push({ mesh, valor, baseY: mesh.position.y });
+            }
+
+            // --- MOEDAS REAIS (R$ 0,01) QUE CAEM NO MAPA ---
+            const moedasReaisMapa = [];
+            function spawnMoedaRealNoMapa(posAlvo, source, meta = {}) {
+                const coinGroup = new THREE.Group();
+                const disc = new THREE.Mesh(moedaRealGeom, matMoedaReal);
+                disc.rotation.x = Math.PI / 2;
+                coinGroup.add(disc);
+
+                const halo = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.35, 0.12, 12, 32),
+                    new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.85 })
+                );
+                halo.rotation.x = Math.PI / 2;
+                halo.position.y = -0.7;
+                coinGroup.add(halo);
+
+                criarPlaca('R$ 0,01', 'rgba(18,52,20,0.92)', '#fef08a', new THREE.Vector3(0, 1.9, 0), coinGroup, [3.8, 1.0]);
+
+                const targetY = posAlvo.y + 1.35;
+                coinGroup.position.set(posAlvo.x, posAlvo.y + 7.5, posAlvo.z);
+                scene.add(coinGroup);
+
+                moedasReaisMapa.push({
+                    group: coinGroup,
+                    disc,
+                    halo,
+                    targetY,
+                    velY: 0,
+                    settled: false,
+                    source,
+                    islandId: meta.islandId || null,
+                    cycleId: meta.cycleId || null,
+                    coinIndex: meta.coinIndex ?? 0
+                });
+                atualizarDisplayWallet();
+            }
+
+            function spawnMoedasReaisNoMapa(quantidade, source, cycleId) {
+                for (let i = 0; i < quantidade; i++) {
+                    const angle = (i / quantidade) * Math.PI * 2;
+                    const dist = 4.2;
+                    const posAlvo = new THREE.Vector3(
+                        player.position.x + Math.cos(angle) * dist,
+                        player.position.y,
+                        player.position.z + Math.sin(angle) * dist
+                    );
+                    spawnMoedaRealNoMapa(posAlvo, source, { cycleId, coinIndex: i });
+                }
+            }
+
+            // --- SISTEMA DE PARTÍCULAS ---
+            let sistemasParticulas = [];
+            function criarEfeitoParticulas(posicao, cor) {
+                const geometria = new THREE.BufferGeometry();
+                const vertices = [];
+                const velocidades = [];
+                for (let i = 0; i < 90; i++) {
+                    vertices.push(0, 0, 0);
+                    velocidades.push((Math.random() - 0.5) * 0.4, Math.random() * 0.5, (Math.random() - 0.5) * 0.4);
+                }
+                geometria.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                const material = new THREE.PointsMaterial({ color: cor, size: 0.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+                const particulas = new THREE.Points(geometria, material);
+                particulas.position.copy(posicao);
+                scene.add(particulas);
+                sistemasParticulas.push({ points: particulas, velocities: velocidades, age: 0 });
+            }
+
+            function criarEfeitoBoost(posicao, direcao) {
+                const geometria = new THREE.BufferGeometry();
+                const vertices = [];
+                const velocidades = [];
+                for (let i = 0; i < 30; i++) {
+                    vertices.push(0, 1, 0);
+                    velocidades.push(-direcao.x + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, -direcao.z + (Math.random() - 0.5) * 0.3);
+                }
+                geometria.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                const material = new THREE.PointsMaterial({ color: 0x00ffff, size: 0.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+                const particulas = new THREE.Points(geometria, material);
+                particulas.position.copy(posicao);
+                scene.add(particulas);
+                sistemasParticulas.push({ points: particulas, velocities: velocidades, age: 0 });
+            }
+
+            function criarEfeitoPoeira(posicao) {
+                const geometria = new THREE.BufferGeometry();
+                const vertices = [];
+                const velocidades = [];
+                for (let i = 0; i < 24; i++) {
+                    vertices.push(0, 0.2, 0);
+                    velocidades.push((Math.random() - 0.5) * 0.1, Math.random() * 0.05, (Math.random() - 0.5) * 0.1);
+                }
+                geometria.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                const material = new THREE.PointsMaterial({ color: 0x8B4513, size: 0.4, transparent: true, depthWrite: false });
+                const particulas = new THREE.Points(geometria, material);
+                particulas.position.copy(posicao);
+                scene.add(particulas);
+                sistemasParticulas.push({ points: particulas, velocities: velocidades, age: 0 });
+            }
+
+            const shinyEmitters = [];
+            const shinyMat = new THREE.PointsMaterial({ color: 0xffd700, size: 0.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+
+            function criarEmissorShiny(petMesh) {
+                const geometria = new THREE.BufferGeometry();
+                const vertices = new Float32Array(50 * 3);
+                geometria.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                const emitter = new THREE.Points(geometria, shinyMat);
+                petMesh.add(emitter);
+                shinyEmitters.push({ system: emitter, pet: petMesh, age: 0 });
+            }
+
+            function removerEmissorShiny(petMesh) {
+                const index = shinyEmitters.findIndex(e => e.pet === petMesh);
+                if (index > -1) {
+                    petMesh.remove(shinyEmitters[index].system);
+                    shinyEmitters.splice(index, 1);
+                }
+            }
+
+            // --- PORTAIS E ILHAS ---
+            const portais = [];
+            function criarPortal(info) {
+                const portalMesh = new THREE.Mesh(
+                    new THREE.TorusGeometry(2.6, 0.42, 20, 64),
+                    new THREE.MeshStandardMaterial({ color: info.cor, emissive: info.cor, emissiveIntensity: 2.2 })
+                );
+                portalMesh.position.copy(info.pos);
+                portalMesh.rotation.y = info.rotY !== undefined ? info.rotY : 0;
+                info.parent.add(portalMesh);
+
+                if (info.label) {
+                    criarPlaca(info.label, 'rgba(0,0,0,0.82)', '#ffffff', info.pos.clone().add(new THREE.Vector3(0, 4.1, 0)), info.parent, [9.5, 2]);
+                }
+                portais.push({ mesh: portalMesh, ativado: info.custo === 0, ...info });
+            }
+
+            criarPortal({ id: 'vulcao', label: 'VULCÃO (80K CLQ)', cor: 0xff3300, pos: new THREE.Vector3(28, 3.2, -12), rotY: Math.PI / 2, parent: plaza, custo: 80000, destino: new THREE.Vector3(140, -3.5, -10) });
+            criarPortal({ id: 'obby', label: 'OBBY (25K CLQ)', cor: 0x9933ff, pos: new THREE.Vector3(28, 3.2, 12), rotY: Math.PI / 2, parent: plaza, custo: 25000, destino: new THREE.Vector3(-160, 21.5, 0) });
+
+            // BAÚ DIÁRIO — ILHA 1 (PLAZA)
+            criarBauDiario({ id: 'plaza', nome: 'Plaza Principal', pos: new THREE.Vector3(-14, 0.5, 16), parent: plaza });
+
+            // --- ILHA 2: VULCÃO ---
+            const ilha2 = new THREE.Group();
+            ilha2.position.set(140, -5, -20);
+            scene.add(ilha2);
+
+            const chaoIlha2 = new THREE.Mesh(new THREE.BoxGeometry(56, 1, 56), new THREE.MeshStandardMaterial({ color: 0x4f2a2a, roughness: 0.9 }));
+            ilha2.add(chaoIlha2);
+            const caminhoVulcao = new THREE.Mesh(new THREE.BoxGeometry(8, 0.14, 46), new THREE.MeshStandardMaterial({ color: 0x221616, roughness: 0.8 }));
+            caminhoVulcao.position.set(0, 0.52, 0);
+            ilha2.add(caminhoVulcao);
+
+            const matPilarVulcao = new THREE.MeshStandardMaterial({ color: 0x2e1515, roughness: 0.9 });
+            const matLavaTopo = new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff4400, emissiveIntensity: 1.5 });
+            [[-23, -23], [23, -23], [-23, 23], [23, 23]].forEach(([px, pz]) => {
+                const pilar = new THREE.Mesh(new THREE.BoxGeometry(3, 7, 3), matPilarVulcao);
+                pilar.position.set(px, 3.5, pz);
+                const topo = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.8, 3.2), matLavaTopo);
+                topo.position.set(px, 7.2, pz);
+                ilha2.add(pilar, topo);
+            });
+
+            criarPlaca('ILHA DO VULCÃO', 'rgba(120,20,0,0.85)', '#ffdd88', new THREE.Vector3(0, 9.5, -2), ilha2, [12, 2.4]);
+            ilha2Ovos.forEach(info => criarPedestalOvo(info, ilha2));
+            criarBauDiario({ id: 'vulcao', nome: 'Ilha do Vulcão', pos: new THREE.Vector3(0, 0.5, 8), parent: ilha2 });
+
+            criarPortal({ id: 'gelo', label: 'GELO (250K CLQ)', cor: 0x00ffff, pos: new THREE.Vector3(0, 3.2, -18), rotY: 0, parent: ilha2, custo: 250000, destino: new THREE.Vector3(140, -13.5, -150) });
+            criarPortal({ id: 'retorno_vulcao', label: 'VOLTAR P/ PLAZA', cor: 0x44ff88, pos: new THREE.Vector3(0, 3.2, 20), rotY: 0, parent: ilha2, custo: 0, destino: new THREE.Vector3(0, 1.5, 18) });
+
+            // --- ILHA 3: GELO ---
+            const ilha3 = new THREE.Group();
+            ilha3.position.set(140, -15, -160);
+            scene.add(ilha3);
+
+            const chaoIlha3 = new THREE.Mesh(new THREE.BoxGeometry(56, 1, 56), new THREE.MeshStandardMaterial({ color: 0xccffff, roughness: 0.45 }));
+            ilha3.add(chaoIlha3);
+            const caminhoGelo = new THREE.Mesh(new THREE.BoxGeometry(8, 0.14, 46), new THREE.MeshStandardMaterial({ color: 0x88ddee, roughness: 0.3 }));
+            caminhoGelo.position.set(0, 0.52, 0);
+            ilha3.add(caminhoGelo);
+
+            const matCristalGelo = new THREE.MeshStandardMaterial({ color: 0x66e0ff, emissive: 0x0099cc, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 });
+            [[-23, -23], [23, -23], [-23, 23], [23, 23]].forEach(([px, pz]) => {
+                const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(2.5, 0), matCristalGelo);
+                cristal.position.set(px, 3.5, pz);
+                cristal.scale.set(0.9, 1.8, 0.9);
+                ilha3.add(cristal);
+            });
+
+            criarPlaca('ILHA DE GELO', 'rgba(0,110,160,0.85)', '#e0ffff', new THREE.Vector3(0, 9.5, -2), ilha3, [11, 2.4]);
+            ilha3Ovos.forEach(info => criarPedestalOvo(info, ilha3));
+            criarBauDiario({ id: 'gelo', nome: 'Ilha de Gelo', pos: new THREE.Vector3(0, 0.5, 8), parent: ilha3 });
+
+            criarPortal({ id: 'retorno_gelo', label: 'VOLTAR P/ PLAZA', cor: 0x44ff88, pos: new THREE.Vector3(0, 3.2, 20), rotY: 0, parent: ilha3, custo: 0, destino: new THREE.Vector3(0, 1.5, 18) });
+
+            const altarRebirth = new THREE.Group();
+            const baseAltar = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.8, 1, 6), new THREE.MeshStandardMaterial({ color: 0x222233 }));
+            const cristalAltar = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 0), new THREE.MeshStandardMaterial({ color: 0xaa88ff, emissive: 0xaa88ff, emissiveIntensity: 2, transparent: true, opacity: 0.85 }));
+            cristalAltar.position.y = 2.2;
+            altarRebirth.add(baseAltar, cristalAltar);
+            altarRebirth.position.set(0, 1, -16);
+            ilha3.add(altarRebirth);
+            criarPlaca('ALTAR DE REBIRTH', 'rgba(90,0,150,0.88)', '#ffccff', new THREE.Vector3(0, 6.2, -16), ilha3, [10, 2]);
+
+            // --- ILHA 4: OBBY / PARKOUR ---
+            const ilha4 = new THREE.Group();
+            ilha4.position.set(-160, 20, 0);
+            scene.add(ilha4);
+
+            const obbyPlatforms = [];
+            const matPlataforma = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.6 });
+            const matPlatInicio = new THREE.MeshStandardMaterial({ color: 0xbb88ff, roughness: 0.6 });
+            function criarPlataforma(x, y, z, w, d, mat = matPlataforma) {
+                const plat = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), mat);
+                plat.position.set(x, y, z);
+                ilha4.add(plat);
+                obbyPlatforms.push(plat);
+            }
+            criarPlataforma(0, 0, 0, 12, 12, matPlatInicio);
+            criarPlataforma(0, 0, -12, 6, 6);
+            criarPlataforma(6, 1, -22, 6, 6);
+            criarPlataforma(-6, 2, -32, 6, 6);
+            criarPlataforma(0, 2, -43, 6, 6);
+
+            // BAÚ DIÁRIO — ILHA 4 (OBBY)
+            criarBauDiario({ id: 'obby', nome: 'Ilha Obby', pos: new THREE.Vector3(4, 0.5, 0), parent: ilha4 });
+
+            const plataformaFinal = new THREE.Mesh(
+                new THREE.CylinderGeometry(5.5, 5.5, 1, 32),
+                new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa8800, emissiveIntensity: 0.4 })
+            );
+            plataformaFinal.position.set(0, 2, -55);
+            ilha4.add(plataformaFinal);
+            criarPlaca('META (+15K CLQ)', 'rgba(180,120,0,0.9)', '#ffffff', new THREE.Vector3(0, 6.5, -55), ilha4, [9.5, 2]);
+
+            criarPortal({ id: 'retorno_obby', label: 'SAIR DO OBBY', cor: 0x44ff88, pos: new THREE.Vector3(0, 3.2, 4.5), rotY: 0, parent: ilha4, custo: 0, destino: new THREE.Vector3(0, 1.5, 18) });
+
+            // Rastro (Trail)
+            const trailParts = [];
+            const trailMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
+            const trailGeometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+            let ultimoTempoTrail = 0;
+            function spawnTrailPart() {
+                const part = new THREE.Mesh(trailGeometry, trailMaterial.clone());
+                part.position.copy(player.position);
+                part.position.y = player.position.y + 0.1;
+                part.userData.life = 1.0;
+                scene.add(part);
+                trailParts.push(part);
+            }
+
+            // Sincronização com o app pai VORTEX VIP
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin) return;
+                const data = event.data;
+                if (!data || typeof data !== 'object') return;
+                if (data.type === 'vortex_eggplaza_balance_sync') {
+                    if (Number.isFinite(Number(data.balance))) {
+                        saldoVortex = Math.max(0, Math.round(Number(data.balance) * 100) / 100);
+                    }
+                    if (Array.isArray(data.claimedDailyChestsToday)) {
+                        const hojeMap = getBausColetadosHojeMap();
+                        data.claimedDailyChestsToday.forEach(islandId => {
+                            hojeMap[islandId] = true;
+                        });
+                        atualizarVisualBausDiarios();
+                    }
+                    atualizarDisplayWallet();
+                }
+            });
+
+            // ANIMATION LOOP
+            let ultimoTempoClique = 0;
+            let ultimoTempoSave = 0;
+            let ultimoTempoSpawnOrbe = 0;
+            let ultimoTempoPasso = 0;
+            let earthquakeTimer = Math.random() * 300 + 300;
+            let boostTimer = 0;
+            let ultimaPosicaoY = player.position.y;
+            let isShaking = false;
+
+            const forwardVec = new THREE.Vector3();
+            const rightVec = new THREE.Vector3();
+            const worldPosTmp = new THREE.Vector3();
+            const boxTmp = new THREE.Box3();
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const t = performance.now() * 0.001;
+
+                if (cooldownTeleporte > 0) cooldownTeleporte--;
+                if (boostCooldown > 0) boostCooldown -= 1 / 60;
+                earthquakeTimer -= 1 / 60;
+
+                // Cliques passivos (0 se não tiver pets nem auto-click)
+                if (t - ultimoTempoClique > 1.0) {
+                    const cps = calcularCliquesPorSegundo();
+                    if (cps > 0) {
+                        adicionarCliques(cps);
+                    }
+                    ultimoTempoClique = t;
+                }
+
+                if (t - ultimoTempoSave > 5.0) {
+                    salvarProgresso();
+                    ultimoTempoSave = t;
+                }
+
+                if (t - ultimoTempoSpawnOrbe > 10.0) {
+                    spawnOrbeClique();
+                    ultimoTempoSpawnOrbe = t;
+                }
+
+                if (earthquakeTimer <= 0 && !isShaking) {
+                    isShaking = true;
+                    document.body.classList.add('shaking');
+                    verificarConquista('terremoto', 1);
+                    for (let i = 0; i < 5; i++) {
+                        const offset = new THREE.Vector3((Math.random() - 0.5) * 10, 6, (Math.random() - 0.5) * 10);
+                        spawnOrbeClique(player.position.clone().add(offset), true);
+                    }
+                    setTimeout(() => {
+                        isShaking = false;
+                        document.body.classList.remove('shaking');
+                        earthquakeTimer = Math.random() * 300 + 300;
+                    }, 3000);
+                }
+
+                let isBoosting = false;
+                if (keys.shift && boostCooldown <= 0) {
+                    boostCooldown = 10;
+                    boostTimer = 3;
+                }
+                if (boostTimer > 0) {
+                    boostTimer -= 1 / 60;
+                    isBoosting = true;
+                }
+
+                forwardVec.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+                rightVec.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+
+                let isMoving = false;
+                const moveSpeed = isBoosting ? 0.9 : 0.35;
+
+                if (keys.w || keys.ArrowUp) { player.position.addScaledVector(forwardVec, moveSpeed); isMoving = true; }
+                if (keys.s || keys.ArrowDown) { player.position.addScaledVector(forwardVec, -moveSpeed); isMoving = true; }
+                if (keys.a || keys.ArrowLeft) { player.position.addScaledVector(rightVec, -moveSpeed); isMoving = true; }
+                if (keys.d || keys.ArrowRight) { player.position.addScaledVector(rightVec, moveSpeed); isMoving = true; }
+
+                if (isBoosting) criarEfeitoBoost(player.position, forwardVec);
+
+                if (isMoving) {
+                    player.rotation.y = cameraYaw;
+                    if (t - ultimoTempoPasso > 0.3) {
+                        tocarSom('passo');
+                        ultimoTempoPasso = t;
+                    }
+                    if (t - ultimoTempoTrail > 0.06 && !isBoosting) { spawnTrailPart(); ultimoTempoTrail = t; }
+                    bracoEsq.rotation.x = Math.sin(t * 10) * 0.5;
+                    bracoDir.rotation.x = -Math.sin(t * 10) * 0.5;
+                    pernaEsq.rotation.x = -Math.sin(t * 10) * 0.4;
+                    pernaDir.rotation.x = Math.sin(t * 10) * 0.4;
+                } else {
+                    bracoEsq.rotation.x = 0; bracoDir.rotation.x = 0;
+                    pernaEsq.rotation.x = 0; pernaDir.rotation.x = 0;
+                }
+
+                // GRAVIDADE E PULO
+                playerVelocityY -= gravity;
+                player.position.y += playerVelocityY;
+                player.userData.isGrounded = false;
+
+                const collidableSurfaces = [
+                    { mesh: eggFloor, groundY: 0.9 },
+                    { mesh: plazaFloor, groundY: 0.5 },
+                    { mesh: chaoIlha2, groundY: -4.5 },
+                    { mesh: chaoIlha3, groundY: -14.5 },
+                    { mesh: plataformaFinal, groundY: 22.5 },
+                    ...obbyPlatforms.map(p => {
+                        p.getWorldPosition(worldPosTmp);
+                        return { mesh: p, groundY: worldPosTmp.y + 0.5 };
+                    })
+                ];
+                if (caverna.visible) {
+                    collidableSurfaces.unshift({ mesh: cavernaFloor, groundY: 0.5 });
+                }
+
+                let onGround = false;
+                for (const surface of collidableSurfaces) {
+                    boxTmp.setFromObject(surface.mesh);
+                    if (
+                        player.position.x >= boxTmp.min.x && player.position.x <= boxTmp.max.x &&
+                        player.position.z >= boxTmp.min.z && player.position.z <= boxTmp.max.z &&
+                        player.position.y <= surface.groundY + 1.1 && player.position.y >= surface.groundY - 1.2 &&
+                        playerVelocityY <= 0
+                    ) {
+                        player.position.y = surface.groundY;
+                        playerVelocityY = 0;
+                        player.userData.isGrounded = true;
+                        onGround = true;
+                        break;
+                    }
+                }
+
+                if (onGround && ultimaPosicaoY > player.position.y + 0.05) {
+                    criarEfeitoPoeira(player.position);
+                }
+                ultimaPosicaoY = player.position.y;
+
+                // COLISÃO COM PORTÕES
+                gates.forEach(gate => {
+                    if (!gate.aberta && player.position.z < gate.z + 1.5 && player.position.z > gate.z - 1.5 && Math.abs(player.position.x - gate.x) < gate.largura / 2) {
+                        player.position.z = player.position.z > gate.z ? gate.z + 1.5 : gate.z - 1.5;
+                    }
+                });
+
+                // QUEDA NO VAZIO
+                if (player.position.y < -50) {
+                    const onIlha2 = player.position.x > 90 && player.position.z > -90;
+                    const onIlha3 = player.position.x > 90 && player.position.z <= -90;
+                    const onObby = player.position.x < -100;
+                    if (onIlha2) player.position.set(140, -3.5, -10);
+                    else if (onIlha3) player.position.set(140, -13.5, -150);
+                    else if (onObby) player.position.set(-160, 21.5, 0);
+                    else player.position.set(0, 1, 18);
+                    playerVelocityY = 0;
+                }
+
+                atualizarCamera();
+
+                // PETS EQUIPADOS
+                const petsEquipadosAtivos = inventarioPets.filter(p => p.equipped && p.mesh && !p.inDaycare);
+                petsEquipadosAtivos.forEach((pet, index) => {
+                    const anguloSeparacao = (index * (Math.PI * 2) / Math.max(1, petsEquipadosAtivos.length)) + t * 2;
+                    const alvoX = player.position.x + Math.sin(anguloSeparacao) * 2.5;
+                    const alvoZ = player.position.z + Math.cos(anguloSeparacao) * 2.5;
+                    const alvoY = player.position.y + 1.4 + Math.sin(t * 6 + index) * 0.2;
+                    pet.mesh.position.x += (alvoX - pet.mesh.position.x) * 0.12;
+                    pet.mesh.position.z += (alvoZ - pet.mesh.position.z) * 0.12;
+                    pet.mesh.position.y += (alvoY - pet.mesh.position.y) * 0.12;
+                    pet.mesh.rotation.y = player.rotation.y;
+                });
+
+                // ORBES DE CLIQUES NO CHÃO
+                for (let i = orbesCliques.length - 1; i >= 0; i--) {
+                    const orbeObj = orbesCliques[i];
+                    orbeObj.mesh.rotation.y += 0.04;
+                    if (orbeObj.baseY > 1.8) orbeObj.baseY = Math.max(1.8, orbeObj.baseY - 0.12);
+                    orbeObj.mesh.position.y = orbeObj.baseY + Math.sin(t * 4 + i) * 0.25;
+
+                    if (player.position.distanceTo(orbeObj.mesh.position) < 2.2) {
+                        adicionarCliques(orbeObj.valor);
+                        progredirMissao('coletarMoedas');
+                        verificarConquista('moedasColetadas', 1);
+                        tocarSom('coleta');
+                        scene.remove(orbeObj.mesh);
+                        orbesCliques.splice(i, 1);
+                    }
+                }
+
+                // MOEDAS REAIS (R$ 0,01) NO MAPA
+                for (let i = moedasReaisMapa.length - 1; i >= 0; i--) {
+                    const m = moedasReaisMapa[i];
+                    m.disc.rotation.z += 0.06;
+                    m.halo.rotation.z -= 0.05;
+                    if (!m.settled) {
+                        m.velY -= 0.018;
+                        m.group.position.y += m.velY;
+                        if (m.group.position.y <= m.targetY) {
+                            m.group.position.y = m.targetY;
+                            if (Math.abs(m.velY) > 0.12) {
+                                m.velY = -m.velY * 0.45;
+                            } else {
+                                m.velY = 0;
+                                m.settled = true;
+                            }
+                        }
+                    } else {
+                        m.group.position.y = m.targetY + Math.sin(t * 5 + i) * 0.28;
+                    }
+
+                    if (player.position.distanceTo(m.group.position) < 2.8) {
+                        const meta = { source: m.source, islandId: m.islandId, cycleId: m.cycleId, coinIndex: m.coinIndex };
+                        scene.remove(m.group);
+                        moedasReaisMapa.splice(i, 1);
+                        criarEfeitoParticulas(player.position.clone().add(new THREE.Vector3(0, 2, 0)), 0x39ff14);
+                        tocarSom('recompensa');
+                        saldoVortex = Math.round((saldoVortex + VALOR_MOEDA_REAL) * 100) / 100;
+                        atualizarDisplayWallet();
+                        mostrarAviso('💰 +R$ 0,01 creditado no seu saldo VORTEX VIP!', 'green');
+                        enviarMensagemPai({
+                            type: 'vortex_eggplaza_credit_brl',
+                            amount: VALOR_MOEDA_REAL,
+                            source: meta.source,
+                            islandId: meta.islandId,
+                            cycleId: meta.cycleId,
+                            coinIndex: meta.coinIndex
+                        });
+                        salvarProgresso();
+                    }
+                }
+
+                // INTERAÇÕES
+                let objetoInteragivel = null;
+
+                // Baús diários (R$ 0,01)
+                for (const bau of bausDiarios) {
+                    bau.group.getWorldPosition(worldPosTmp);
+                    if (player.position.distanceTo(worldPosTmp) < 4.5) {
+                        objetoInteragivel = { tipo: 'daily_chest', ref: bau };
+                        break;
+                    }
+                }
+
+                if (!objetoInteragivel) {
+                    gates.forEach(gate => {
+                        if (!gate.aberta && Math.abs(player.position.x - gate.x) < gate.largura / 2 + 1 && Math.abs(player.position.z - gate.z) < 3) {
+                            objetoInteragivel = { tipo: 'gate', ref: gate };
+                        }
+                    });
+                }
+
+                if (!objetoInteragivel) {
+                    altarRebirth.getWorldPosition(worldPosTmp);
+                    if (player.position.distanceTo(worldPosTmp) < 5) {
+                        objetoInteragivel = { tipo: 'rebirth', ref: { custo: getCustoRebirth() } };
+                    }
+                }
+
+                if (!objetoInteragivel && paredeQuebravel.userData.health > 0 && player.position.distanceTo(paredeQuebravel.position) < 8) {
+                    objetoInteragivel = { tipo: 'parede', ref: paredeQuebravel };
+                }
+
+                if (!objetoInteragivel) {
+                    for (const portal of portais) {
+                        portal.mesh.getWorldPosition(worldPosTmp);
+                        if (player.position.distanceTo(worldPosTmp) < 4.5) {
+                            objetoInteragivel = { tipo: 'portal', ref: portal };
+                            break;
+                        }
+                    }
+                }
+
+                if (!objetoInteragivel) {
+                    for (const p of pedestals) {
+                        const dist = Math.hypot(player.position.x - p.worldX, player.position.z - p.worldZ);
+                        const isCaverna = p.info.nome === "Sombrio";
+                        if (dist < 4.2 && (!isCaverna || caverna.visible)) {
+                            objetoInteragivel = { tipo: 'egg', ref: p };
+                            break;
+                        }
+                    }
+                }
+
+                plataformaFinal.getWorldPosition(worldPosTmp);
+                if (player.position.distanceTo(worldPosTmp) < 5.5 && player.position.y > 10) {
+                    player.position.set(0, 1.5, 18);
+                    cooldownTeleporte = 45;
+                    adicionarCliques(15000);
+                    tocarSom('recompensa');
+                    mostrarAviso('🏆 Parkour concluído! +15.000 cliques!', 'gold');
+                }
+
+                if (objetoInteragivel) {
+                    promptInteracao.style.display = "block";
+                    if (objetoInteragivel.tipo === 'daily_chest') {
+                        const bau = objetoInteragivel.ref;
+                        const hojeMap = getBausColetadosHojeMap();
+                        if (hojeMap[bau.id]) {
+                            promptInteracao.innerHTML = `✅ Baú Diário (${bau.nome}) já aberto hoje!<br><span style="font-size:11px;color:#ccc;">Volte amanhã para mais R$ 0,01</span>`;
+                            if (keys.e) keys.e = false;
+                        } else {
+                            promptInteracao.innerHTML = `🎁 Toque ou pressione <b>E</b>: Abrir Baú Diário (${bau.nome})<br><span style="font-size:12px;color:#39ff14;">Solta 1 moeda de R$ 0,01 no mapa!</span>`;
+                            if (keys.e) {
+                                keys.e = false;
+                                hojeMap[bau.id] = true;
+                                atualizarVisualBausDiarios();
+                                bau.group.getWorldPosition(worldPosTmp);
+                                const dropPos = worldPosTmp.clone().add(new THREE.Vector3(0, 0, 3.2));
+                                spawnMoedaRealNoMapa(dropPos, 'daily_chest', { islandId: bau.id });
+                                criarEfeitoParticulas(worldPosTmp.clone().add(new THREE.Vector3(0, 2, 0)), 0xffd700);
+                                tocarSom('desbloqueio');
+                                mostrarAviso(`🎁 Baú Diário (${bau.nome}) aberto! Pegue a moeda de R$ 0,01 à frente do baú!`, 'gold');
+                                salvarProgresso();
+                            }
+                        }
+                    } else if (objetoInteragivel.tipo === 'egg') {
+                        const p = objetoInteragivel.ref;
+                        promptInteracao.innerHTML = `Toque ou pressione <b>E</b>: Ovo ${p.info.nome}<br><span style="font-size:12px;color:#00ffcc;">Custo: ${p.info.preco.toLocaleString('pt-BR')} cliques</span>`;
+                        if (keys.e) {
+                            keys.e = false;
+                            if (cliques >= p.info.preco) {
+                                cliques -= p.info.preco;
+                                atualizarDisplayCliques();
+                                const isShiny = Math.random() < 0.001;
+                                const finalYield = isShiny ? p.info.yield * 10 : p.info.yield;
+                                const finalPetName = isShiny ? `✨ ${p.info.petNome} Brilhante` : p.info.petNome;
+                                const equipAuto = inventarioPets.filter(pt => pt.equipped && !pt.inDaycare).length < 3;
+                                const novoPet = { petNome: finalPetName, petCor: p.info.petCor, yield: finalYield, corHex: p.info.corHex, equipped: equipAuto, inDaycare: false, mesh: null, isShiny, level: 1 };
+                                inventarioPets.push(novoPet);
+                                if (equipAuto) spawnPetVisual(novoPet);
+                                renderizarInventario();
+                                atualizarMultiplicadorUI();
+                                atualizarDisplayCliques();
+                                salvarProgresso();
+                                progredirMissao('chocarOvos');
+                                verificarConquista('ovosChocados', 1);
+                                tocarSom('compra');
+                                mostrarAviso(isShiny ? `⭐ PET BRILHANTE: ${finalPetName}!` : `🐾 Você chocou: ${p.info.petNome} (+${finalYield} clq/s)!`, isShiny ? 'gold' : 'green');
+                            } else {
+                                tocarSom('erro');
+                                mostrarAviso(`Cliques insuficientes! Precisa de ${p.info.preco.toLocaleString('pt-BR')} cliques.`, 'red');
+                            }
+                        }
+                    } else if (objetoInteragivel.tipo === 'gate') {
+                        const gate = objetoInteragivel.ref;
+                        promptInteracao.innerHTML = `Toque ou pressione <b>E</b> para desbloquear<br><span style="font-size:12px;color:#00ffcc;">Custo: ${gate.preco.toLocaleString('pt-BR')} cliques</span>`;
+                        if (keys.e) {
+                            keys.e = false;
+                            if (cliques >= gate.preco) {
+                                cliques -= gate.preco;
+                                atualizarDisplayCliques();
+                                gate.aberta = true;
+                                gate.group.visible = false;
+                                salvarProgresso();
+                                progredirMissao('desbloquearPortal');
+                                tocarSom('desbloqueio');
+                                criarEfeitoParticulas(new THREE.Vector3(gate.x, 2, gate.z), gate.cor);
+                            } else {
+                                tocarSom('erro');
+                                mostrarAviso("Cliques insuficientes!", 'red');
+                            }
+                        }
+                    } else if (objetoInteragivel.tipo === 'rebirth') {
+                        const rebirthInfo = objetoInteragivel.ref;
+                        promptInteracao.innerHTML = `Toque ou pressione <b>E</b> para RENASCER<br><span style="font-size:12px;color:#ff99ff;">Custo: ${rebirthInfo.custo.toLocaleString('pt-BR')} cliques</span>`;
+                        if (keys.e) { keys.e = false; executarRebirth(); }
+                    } else if (objetoInteragivel.tipo === 'parede') {
+                        const parede = objetoInteragivel.ref;
+                        promptInteracao.innerHTML = `Toque ou pressione <b>E</b> para ATACAR<br><span style="font-size:12px;color:#ccc;">Vida: ${parede.userData.health}/${parede.userData.maxHealth}</span>`;
+                        if (keys.e) {
+                            keys.e = false;
+                            parede.userData.health -= 10;
+                            tocarSom('passo');
+                            if (parede.userData.health <= 0) {
+                                scene.remove(parede);
+                                scene.remove(placaParede);
+                                caverna.visible = true;
+                                tocarSom('desbloqueio');
+                                criarEfeitoParticulas(parede.position, 0x8B4513);
+                                verificarConquista('paredeQuebrada', 1);
+                                mostrarAviso("Caverna secreta revelada!", 'gold');
+                            }
+                        }
+                    } else if (objetoInteragivel.tipo === 'portal') {
+                        const portal = objetoInteragivel.ref;
+                        if (portal.ativado) {
+                            promptInteracao.innerHTML = `Teleportando...`;
+                            if (cooldownTeleporte === 0) {
+                                player.position.copy(portal.destino);
+                                cooldownTeleporte = 45;
+                            }
+                        } else {
+                            promptInteracao.innerHTML = `Toque ou pressione <b>E</b> para ativar portal<br><span style="font-size:12px;color:#00ffcc;">Custo: ${portal.custo.toLocaleString('pt-BR')} cliques</span>`;
+                            if (keys.e) {
+                                keys.e = false;
+                                if (cliques >= portal.custo) {
+                                    cliques -= portal.custo;
+                                    atualizarDisplayCliques();
+                                    portal.ativado = true;
+                                    portal.mesh.material.emissiveIntensity = 1;
+                                    tocarSom('desbloqueio');
+                                    salvarProgresso();
+                                    verificarConquista('portais', 1);
+                                    mostrarAviso(`Portal desbloqueado!`, 'green');
+                                } else {
+                                    tocarSom('erro');
+                                    mostrarAviso("Cliques insuficientes!", 'red');
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    promptInteracao.style.display = "none";
+                }
+
+                // PARTÍCULAS
+                for (let i = sistemasParticulas.length - 1; i >= 0; i--) {
+                    const sistema = sistemasParticulas[i];
+                    sistema.age += 0.015;
+                    const posicoes = sistema.points.geometry.attributes.position;
+                    for (let j = 0; j < posicoes.count; j++) {
+                        posicoes.array[j * 3] += sistema.velocities[j * 3];
+                        posicoes.array[j * 3 + 1] += sistema.velocities[j * 3 + 1];
+                        posicoes.array[j * 3 + 2] += sistema.velocities[j * 3 + 2];
+                        sistema.velocities[j * 3 + 1] -= 0.01;
+                    }
+                    posicoes.needsUpdate = true;
+                    sistema.points.material.opacity = Math.max(0, 1.0 - (sistema.age / 1.5));
+                    if (sistema.age > 1.5) {
+                        scene.remove(sistema.points);
+                        sistemasParticulas.splice(i, 1);
+                    }
+                }
+
+                shinyEmitters.forEach(emitter => {
+                    const positions = emitter.system.geometry.attributes.position.array;
+                    for (let i = 0; i < positions.length; i += 3) {
+                        if (positions[i + 1] > 2.0) {
+                            positions[i] = (Math.random() - 0.5) * 1.5;
+                            positions[i + 1] = (Math.random() - 0.5) * 1.5;
+                            positions[i + 2] = (Math.random() - 0.5) * 1.5;
+                        }
+                        positions[i + 1] += 0.02;
+                    }
+                    emitter.system.geometry.attributes.position.needsUpdate = true;
+                });
+
+                for (let i = trailParts.length - 1; i >= 0; i--) {
+                    const part = trailParts[i];
+                    part.userData.life -= 0.03;
+                    part.material.opacity = Math.max(0, part.userData.life);
+                    const s = Math.max(0.01, part.userData.life);
+                    part.scale.set(s, s, s);
+                    if (part.userData.life <= 0) {
+                        scene.remove(part);
+                        trailParts.splice(i, 1);
+                    }
+                }
+
+                gates.forEach(gate => {
+                    if (!gate.aberta && gate.cadeado) {
+                        gate.cadeado.rotation.y += 0.02;
+                        gate.cadeado.position.y = 3.8 + Math.sin(t * 2) * 0.2;
+                    }
+                });
+                pedestals.forEach((p, i) => {
+                    p.egg.rotation.y += 0.02;
+                    p.egg.position.y = 2.4 + Math.sin(t * 3 + i) * 0.22;
+                });
+                bausDiarios.forEach((bau, i) => {
+                    if (!getBausColetadosHojeMap()[bau.id]) {
+                        bau.ring.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.06);
+                    }
+                });
+                cristalAltar.rotation.y += 0.01;
+                cristalAltar.position.y = 2.2 + Math.sin(t) * 0.2;
+                portais.forEach(p => { p.mesh.rotation.z += 0.02; });
+
+                renderer.render(scene, camera);
+            }
+
+            carregarProgresso();
+            renderizarInventario();
+            inicializarMissoes();
+            renderizarDaycare();
+            atualizarAutoClickUI();
+            atualizarMultiplicadorUI();
+            atualizarDisplayCliques();
+            atualizarVisualBausDiarios();
+            enviarMensagemPai({ type: 'vortex_eggplaza_ready' });
+            animate();
+
+            window.addEventListener("resize", () => {
+                camera.fov = calcularFov();
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            window.addEventListener('beforeunload', salvarProgresso);
+        })();
+    </script>
+</body>
+</html>

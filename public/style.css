@@ -47713,6 +47713,163 @@ body.games-screen-active #main-fab-btn {
     justify-content: center;
 }
 
+/* ==========================================================================
+   VORTEX VIP ⚡ - EGG PLAZA 3D (v1.0.416)
+   ========================================================================== */
+.games-lobby-card.theme-eggplaza {
+    background: linear-gradient(155deg, rgba(16, 94, 72, 0.9), rgba(14, 24, 38, 0.96));
+    border-color: rgba(57, 255, 20, 0.55);
+}
+
+.lobby-card-tag.tag-eggplaza,
+.game-tab-eggplaza-badge {
+    background: linear-gradient(90deg, rgba(57, 255, 20, 0.22), rgba(250, 204, 21, 0.25));
+    border: 1px solid rgba(57, 255, 20, 0.55);
+    color: #fef08a;
+}
+
+.game-tab-eggplaza-badge {
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+}
+
+.eggplaza-game-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(160deg, rgba(12, 26, 36, 0.96), rgba(10, 14, 24, 0.98));
+    border: 1px solid rgba(57, 255, 20, 0.4);
+    border-radius: 18px;
+}
+
+.eggplaza-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.eggplaza-badge {
+    background: rgba(57, 255, 20, 0.14);
+    border-color: rgba(57, 255, 20, 0.5);
+    color: #bef264;
+}
+
+.eggplaza-top-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.eggplaza-balance-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(57, 255, 20, 0.45);
+    color: #ecfdf5;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.eggplaza-balance-pill strong {
+    color: #39ff14;
+}
+
+.eggplaza-ctrl-btn {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(30, 41, 59, 0.9);
+    color: #f8fafc;
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.eggplaza-ctrl-btn:hover {
+    background: rgba(51, 65, 85, 0.95);
+    transform: translateY(-1px);
+}
+
+.eggplaza-ctrl-btn.eggplaza-ctrl-primary {
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+    color: #041b0b;
+    border-color: #86efac;
+}
+
+.eggplaza-frame-wrap {
+    position: relative;
+    width: 100%;
+    height: min(74dvh, 660px);
+    min-height: 440px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid rgba(57, 255, 20, 0.35);
+    background: #87ceeb;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.eggplaza-frame-wrap.is-pseudo-fullscreen {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    min-height: 100dvh;
+    z-index: 99990;
+    border-radius: 0;
+    border: none;
+}
+
+.eggplaza-game-iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #87ceeb;
+}
+
+.eggplaza-rules-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(250, 204, 21, 0.3);
+    font-size: 0.78rem;
+    color: #e2e8f0;
+    line-height: 1.4;
+}
+
+.eggplaza-rule-item strong {
+    color: #fef08a;
+}
+
+@media (max-width: 640px) {
+    .eggplaza-game-card {
+        padding: 8px;
+    }
+    .eggplaza-frame-wrap {
+        height: min(68dvh, 520px);
+        min-height: 380px;
+    }
+    .eggplaza-top-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+
 
 
 

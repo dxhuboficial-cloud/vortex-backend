@@ -2,7 +2,7 @@
    VORTEX VIP ⚡ - Service Worker Oficial PWA
    ========================================================================== */
 
-const CACHE_NAME = 'vortex-vip-v1.0.415';
+const CACHE_NAME = 'vortex-vip-v1.0.416';
 
 // App Shell enxuto para instalação/atualização rápida em redes móveis (~2MB mais leve);
 // ícones extras e sons são armazenados sob demanda pelo cache-first local.
@@ -13,8 +13,9 @@ const PRECACHE_ASSETS = [
   '/terms.html',
   '/manual.html',
   '/rules.html',
-  '/style.css?v=1.0.415',
-  '/script.js?v=1.0.415',
+  '/egg-plaza-3d.html',
+  '/style.css?v=1.0.416',
+  '/script.js?v=1.0.416',
   '/manifest.json',
   '/icons/vortex-vip-192.png',
   '/icons/ia-quantum-master.jpg',
@@ -80,12 +81,12 @@ function safeCachePut(cache, request, response) {
 }
 
 function isAppShellHtmlPath(pathname) {
-  return pathname === '/' || pathname === '/index.html' || pathname === '/privacy.html' || pathname === '/terms.html' || pathname === '/manual.html' || pathname === '/rules.html';
+  return pathname === '/' || pathname === '/index.html' || pathname === '/privacy.html' || pathname === '/terms.html' || pathname === '/manual.html' || pathname === '/rules.html' || pathname === '/egg-plaza-3d.html';
 }
 
 function getAppShellFallbackKey(url) {
   if (!url) return '/index.html';
-  if (['/privacy.html', '/terms.html', '/manual.html', '/rules.html'].includes(url.pathname)) {
+  if (['/privacy.html', '/terms.html', '/manual.html', '/rules.html', '/egg-plaza-3d.html'].includes(url.pathname)) {
     return url.pathname;
   }
   return '/index.html';

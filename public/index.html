@@ -44,10 +44,10 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.415">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.415">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.415">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.415">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.416">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.416">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.416">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.416">
     <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -133,11 +133,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.415" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.415" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.415"></noscript>
+    <link rel="preload" href="style.css?v=1.0.416" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.416" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.416"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.415" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.416" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +146,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.415">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.415">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.416">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.416">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -413,7 +413,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.415</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.416</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -789,6 +789,18 @@
                             <span class="lobby-card-cta">Jogar Agora →</span>
                         </button>
 
+                        <button type="button" class="games-lobby-card theme-eggplaza" id="lobby-game-card-eggplaza" data-lobby-game="eggplaza">
+                            <div class="lobby-card-top">
+                                <span class="lobby-card-icon">🥚</span>
+                                <span class="lobby-card-tag tag-eggplaza">3D • R$ 0,01 🐾</span>
+                            </div>
+                            <div class="lobby-card-body">
+                                <strong class="lobby-card-title">Egg Plaza 3D</strong>
+                                <span class="lobby-card-desc">Baú Diário R$ 0,01 em cada ilha + Pets e 3 moedas a cada 1M de cliques!</span>
+                            </div>
+                            <span class="lobby-card-cta">Jogar Agora →</span>
+                        </button>
+
                         <div class="games-lobby-card is-coming-soon">
                             <div class="lobby-card-top">
                                 <span class="lobby-card-icon">🃏</span>
@@ -843,6 +855,10 @@
                         <button type="button" class="games-subtab-btn" id="tab-btn-raspadinha" data-game-target="raspadinha">
                             <span>🎫 Raspadinha VIP</span>
                             <span class="game-tab-raspadinha-badge">MILIONÁRIA 💰</span>
+                        </button>
+                        <button type="button" class="games-subtab-btn" id="tab-btn-eggplaza" data-game-target="eggplaza">
+                            <span>🥚 Egg Plaza 3D</span>
+                            <span class="game-tab-eggplaza-badge">3D • R$ 0,01</span>
                         </button>
                     </div>
 
@@ -1376,6 +1392,31 @@
                         <div class="raspadinha-rules-box">
                             <div class="raspadinha-rule-item">🎁 <strong>3 Raspadinhas Grátis:</strong> prêmio de <strong>R$ 0,10</strong> se tiver sorte (3 símbolos iguais) ou <strong>R$ 0,00</strong> se não tiver sorte.</div>
                             <div class="raspadinha-rule-item">💰 <strong>Pacote R$ 5,00 (Pix):</strong> garante <strong>10 Raspadinhas</strong> no total — prêmio de <strong>R$ 0,50</strong> se tiver sorte ou <strong>R$ 0,00</strong> se não tiver sorte.</div>
+                        </div>
+                    </div>
+
+                    <!-- Card do Jogo 6: Egg Plaza 3D 🥚🐾 (v1.0.416) -->
+                    <div class="vortex-game-card eggplaza-game-card" id="game-card-eggplaza" style="display:none;">
+                        <div class="eggplaza-top-bar">
+                            <div class="game-card-badge eggplaza-badge">
+                                <span class="game-badge-pulse gold-pulse"></span>
+                                <span>🥚 EGG PLAZA 3D • MOEDA R$ 0,01</span>
+                            </div>
+                            <div class="eggplaza-top-actions">
+                                <span class="eggplaza-balance-pill">💰 Saldo: <strong id="eggplaza-user-balance-val">R$ 0,00</strong></span>
+                                <button type="button" class="eggplaza-ctrl-btn" id="eggplaza-reload-btn" title="Recarregar jogo">🔄 Recarregar</button>
+                                <button type="button" class="eggplaza-ctrl-btn eggplaza-ctrl-primary" id="eggplaza-fullscreen-btn" title="Tela cheia">⛶ Tela Cheia</button>
+                            </div>
+                        </div>
+
+                        <div class="eggplaza-frame-wrap" id="eggplaza-frame-wrap">
+                            <iframe id="eggplaza-game-iframe" class="eggplaza-game-iframe" title="Egg Plaza 3D" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                        </div>
+
+                        <div class="eggplaza-rules-box">
+                            <div class="eggplaza-rule-item">🎁 <strong>Baú Diário (R$ 0,01):</strong> disponível 1×/dia em <strong>todas as 4 ilhas</strong> (Plaza, Vulcão, Gelo e Obby) — funciona mesmo <strong>sem Pets</strong>!</div>
+                            <div class="eggplaza-rule-item">🐾 <strong>Pets &amp; Ovos (Cliques):</strong> farme cliques para comprar Pets nos ovos. Pets dão impulso no clique para chegar mais rápido a <strong>1.000.000 de cliques</strong>.</div>
+                            <div class="eggplaza-rule-item">🪙 <strong>Meta 1.000.000 de Cliques:</strong> com Pets, ao atingir 1M caem <strong>3 moedas de R$ 0,01</strong> no mapa para coletar e os cliques <strong>zeram para 0</strong>!</div>
                         </div>
                     </div>
 
@@ -5144,7 +5185,7 @@
                     </section>
                 </div>
 
-                <!-- 16. Aba Painel de Análise, Controle & Denúncias da IA Quantum Master (v1.0.415) -->
+                <!-- 16. Aba Painel de Análise, Controle & Denúncias da IA Quantum Master (v1.0.416) -->
                 <div id="admin-view-quantum-ai" class="admin-view">
                     <div class="admin-qm-header-bar">
                         <div>
@@ -8477,7 +8518,7 @@
                     <div id="legal-guide-pane-terms" class="legal-guide-pane active">
                         <div class="privacy-policy-modal-badge-row">
                             <span class="privacy-modal-pill"><i data-lucide="scale"></i> DxHub Tecnologia</span>
-                            <span class="privacy-modal-pill cyan"><i data-lucide="check-circle-2"></i> v1.0.415</span>
+                            <span class="privacy-modal-pill cyan"><i data-lucide="check-circle-2"></i> v1.0.416</span>
                             <span class="privacy-modal-pill yellow"><i data-lucide="globe"></i> Brasil / LGPD</span>
                         </div>
                         <div class="privacy-modal-sections-list">
@@ -10493,6 +10534,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.415" defer></script>
+    <script type="module" src="script.js?v=1.0.416" defer></script>
 </body>
 </html>

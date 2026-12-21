@@ -17510,7 +17510,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.415';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.416';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27237,7 +27237,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.415';
+export const CURRENT_APP_VERSION = '1.0.416';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -52223,6 +52223,16 @@ export const GAMES_CATALOG = [
         desc: 'Raspe e ache 3 símbolos iguais! 3 raspadinhas grátis valendo R$ 0,10 ou compre 10 por R$ 5,00 valendo R$ 0,50 cada. Vale a sorte!',
         tabBtnId: 'tab-btn-raspadinha',
         cardId: 'game-card-raspadinha'
+    },
+    {
+        id: 'eggplaza',
+        name: 'Egg Plaza 3D 🥚🐾',
+        shortName: '🥚 Egg Plaza 3D',
+        icon: '🥚',
+        badge: '3D • Baú R$ 0,01 • 1M cliques = 3× R$ 0,01',
+        desc: 'Explore 4 ilhas em 3D! Baú Diário de R$ 0,01 em cada ilha (mesmo sem Pets). Compre Pets com cliques para acelerar até 1M e derrubar 3 moedas de R$ 0,01 no mapa!',
+        tabBtnId: 'tab-btn-eggplaza',
+        cardId: 'game-card-eggplaza'
     }
 ];
 
@@ -52231,8 +52241,16 @@ export let gamesConfig = {
     diamante: true,
     roleta: true,
     natal: true,
-    raspadinha: true
+    raspadinha: true,
+    eggplaza: true
 };
+
+export const EGGPLAZA_COIN_VALUE = 0.01;
+export const EGGPLAZA_CLICKS_TARGET = 1000000;
+export const EGGPLAZA_COINS_PER_MILLION = 3;
+export const EGGPLAZA_ISLANDS = ['plaza', 'vulcao', 'gelo', 'obby'];
+const eggPlazaCreditedCoinKeys = new Set();
+let eggPlazaMessageListenerBound = false;
 
 export const PLATFORM_EVENT_CONFETTI_SYMBOLS = ['✨', '⚡', '🌟', '💥', '🎊', '🎉', '💫', '🍀', '🌲'];
 const PLATFORM_EVENT_CONFETTI_COLORS = ['#39ff14', '#facc15', '#38bdf8', '#f43f5e', '#a855f7', '#22d3ee', '#fb923c'];
@@ -57574,6 +57592,7 @@ export function showGamesLobby(options = {}) {
     if (typeof stopTigrinhoFallingCardsBg === 'function') stopTigrinhoFallingCardsBg();
     if (typeof stopTigrinhoFortuneCardSound === 'function') stopTigrinhoFortuneCardSound();
     if (typeof stopTigrinhoReelSpinSound === 'function') stopTigrinhoReelSpinSound();
+    if (typeof unmountEggPlazaIframe === 'function') unmountEggPlazaIframe();
     const gamesContainer = document.getElementById('games-category-container');
     if (gamesContainer?.dataset) {
         gamesContainer.dataset.stageLocked = 'false';
@@ -57665,6 +57684,7 @@ export function exitGamesFullscreen() {
         if (typeof stopTigrinhoFortuneCardSound === 'function') stopTigrinhoFortuneCardSound();
         if (typeof stopTigrinhoReelSpinSound === 'function') stopTigrinhoReelSpinSound();
     }
+    if (typeof unmountEggPlazaIframe === 'function') unmountEggPlazaIframe();
     return true;
 }
 
@@ -57688,7 +57708,7 @@ export function initGamesControls() {
             }
         });
     }
-    ['tigrinho', 'diamante', 'roleta', 'natal', 'raspadinha'].forEach(gId => {
+    ['tigrinho', 'diamante', 'roleta', 'natal', 'raspadinha', 'eggplaza'].forEach(gId => {
         const lobbyBtn = document.getElementById('lobby-game-card-' + gId);
         if (lobbyBtn && lobbyBtn.dataset?.lobbyBound !== 'true') {
             if (lobbyBtn.dataset) lobbyBtn.dataset.lobbyBound = 'true';
@@ -57723,6 +57743,9 @@ export function initGamesControls() {
     }
     if (typeof initScratchcardControls === 'function') {
         initScratchcardControls();
+    }
+    if (typeof initEggPlazaControls === 'function') {
+        initEggPlazaControls();
     }
     if (typeof initAdminGamesControls === 'function') {
         initAdminGamesControls();
@@ -57919,31 +57942,39 @@ export function switchActiveGame(gameId, options = {}) {
     const cardDiamante = document.getElementById('game-card-diamante');
     const cardNatal = document.getElementById('game-card-christmas-wheel');
     const cardRaspadinha = document.getElementById('game-card-raspadinha');
+    const cardEggPlaza = document.getElementById('game-card-eggplaza');
     const btnTigrinho = document.getElementById('tab-btn-tigrinho');
     const btnRoleta = document.getElementById('tab-btn-roleta');
     const btnDiamante = document.getElementById('tab-btn-diamante');
     const btnNatal = document.getElementById('tab-btn-natal');
     const btnRaspadinha = document.getElementById('tab-btn-raspadinha');
+    const btnEggPlaza = document.getElementById('tab-btn-eggplaza');
 
     const isTigrinhoActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.tigrinho !== false : true;
     const isRoletaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.roleta !== false : true;
     const isDiamanteActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.diamante !== false : true;
     const isNatalActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.natal !== false : true;
     const isRaspadinhaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.raspadinha !== false : true;
+    const isEggPlazaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.eggplaza !== false : true;
 
     if (btnTigrinho) btnTigrinho.classList.toggle('active', gameId === 'tigrinho');
     if (btnRoleta) btnRoleta.classList.toggle('active', gameId === 'roleta');
     if (btnDiamante) btnDiamante.classList.toggle('active', gameId === 'diamante');
     if (btnNatal) btnNatal.classList.toggle('active', gameId === 'natal');
     if (btnRaspadinha) btnRaspadinha.classList.toggle('active', gameId === 'raspadinha');
+    if (btnEggPlaza) btnEggPlaza.classList.toggle('active', gameId === 'eggplaza');
 
     if (cardTigrinho) cardTigrinho.style.display = (gameId === 'tigrinho' && isTigrinhoActive) ? 'flex' : 'none';
     if (cardRoleta) cardRoleta.style.display = (gameId === 'roleta' && isRoletaActive) ? 'flex' : 'none';
     if (cardDiamante) cardDiamante.style.display = (gameId === 'diamante' && isDiamanteActive) ? 'flex' : 'none';
     if (cardNatal) cardNatal.style.display = (gameId === 'natal' && isNatalActive) ? 'flex' : 'none';
     if (cardRaspadinha) cardRaspadinha.style.display = (gameId === 'raspadinha' && isRaspadinhaActive) ? 'flex' : 'none';
+    if (cardEggPlaza) cardEggPlaza.style.display = (gameId === 'eggplaza' && isEggPlazaActive) ? 'flex' : 'none';
     if (gameId !== 'tigrinho') {
         stopTigrinhoFallingCardsBg();
+    }
+    if (gameId !== 'eggplaza' && typeof unmountEggPlazaIframe === 'function') {
+        unmountEggPlazaIframe();
     }
 
     const gamesContainer = document.getElementById('games-category-container');
@@ -57965,6 +57996,11 @@ export function switchActiveGame(gameId, options = {}) {
         updateTigrinhoUI();
     } else if (gameId === 'diamante' && isDiamanteActive) {
         updateMinesUI();
+    } else if (gameId === 'eggplaza' && isEggPlazaActive) {
+        if (typeof updateEggPlazaParentUI === 'function') updateEggPlazaParentUI();
+        if (options?.keepLobby !== true && typeof mountEggPlazaIframe === 'function') {
+            mountEggPlazaIframe();
+        }
     }
 }
 
@@ -59285,20 +59321,23 @@ export function applyGamesConfig() {
     const isDiamanteActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.diamante !== false : true;
     const isNatalActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.natal !== false : true;
     const isRaspadinhaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.raspadinha !== false : true;
+    const isEggPlazaActive = (typeof gamesConfig !== 'undefined' && gamesConfig) ? gamesConfig.eggplaza !== false : true;
 
     const lobbyTigrinho = document.getElementById('lobby-game-card-tigrinho');
     const lobbyRoleta = document.getElementById('lobby-game-card-roleta');
     const lobbyDiamante = document.getElementById('lobby-game-card-diamante');
     const lobbyNatal = document.getElementById('lobby-game-card-natal');
     const lobbyRaspadinha = document.getElementById('lobby-game-card-raspadinha');
+    const lobbyEggPlaza = document.getElementById('lobby-game-card-eggplaza');
 
     if (lobbyTigrinho) lobbyTigrinho.style.display = isTigrinhoActive ? 'flex' : 'none';
     if (lobbyRoleta) lobbyRoleta.style.display = isRoletaActive ? 'flex' : 'none';
     if (lobbyDiamante) lobbyDiamante.style.display = isDiamanteActive ? 'flex' : 'none';
     if (lobbyNatal) lobbyNatal.style.display = isNatalActive ? 'flex' : 'none';
     if (lobbyRaspadinha) lobbyRaspadinha.style.display = isRaspadinhaActive ? 'flex' : 'none';
+    if (lobbyEggPlaza) lobbyEggPlaza.style.display = isEggPlazaActive ? 'flex' : 'none';
 
-    const activeGamesCount = [isTigrinhoActive, isRoletaActive, isDiamanteActive, isNatalActive, isRaspadinhaActive].filter(Boolean).length;
+    const activeGamesCount = [isTigrinhoActive, isRoletaActive, isDiamanteActive, isNatalActive, isRaspadinhaActive, isEggPlazaActive].filter(Boolean).length;
     if (lobbyCountEl) {
         lobbyCountEl.textContent = activeGamesCount === 1 ? '1 jogo disponível' : `${activeGamesCount} jogos disponíveis`;
     }
@@ -59308,25 +59347,32 @@ export function applyGamesConfig() {
     const btnDiamante = document.getElementById('tab-btn-diamante');
     const btnNatal = document.getElementById('tab-btn-natal');
     const btnRaspadinha = document.getElementById('tab-btn-raspadinha');
+    const btnEggPlaza = document.getElementById('tab-btn-eggplaza');
     const cardTigrinho = document.getElementById('game-card-tigrinho');
     const cardRoleta = document.getElementById('game-card-lucky-wheel');
     const cardDiamante = document.getElementById('game-card-diamante');
     const cardNatal = document.getElementById('game-card-christmas-wheel');
     const cardRaspadinha = document.getElementById('game-card-raspadinha');
+    const cardEggPlaza = document.getElementById('game-card-eggplaza');
 
     if (btnTigrinho) btnTigrinho.style.display = isTigrinhoActive ? 'inline-flex' : 'none';
     if (btnRoleta) btnRoleta.style.display = isRoletaActive ? 'inline-flex' : 'none';
     if (btnDiamante) btnDiamante.style.display = isDiamanteActive ? 'inline-flex' : 'none';
     if (btnNatal) btnNatal.style.display = isNatalActive ? 'inline-flex' : 'none';
     if (btnRaspadinha) btnRaspadinha.style.display = isRaspadinhaActive ? 'inline-flex' : 'none';
+    if (btnEggPlaza) btnEggPlaza.style.display = isEggPlazaActive ? 'inline-flex' : 'none';
 
     if (cardTigrinho && !isTigrinhoActive) cardTigrinho.style.display = 'none';
     if (cardRoleta && !isRoletaActive) cardRoleta.style.display = 'none';
     if (cardDiamante && !isDiamanteActive) cardDiamante.style.display = 'none';
     if (cardNatal && !isNatalActive) cardNatal.style.display = 'none';
     if (cardRaspadinha && !isRaspadinhaActive) cardRaspadinha.style.display = 'none';
+    if (cardEggPlaza && !isEggPlazaActive) {
+        cardEggPlaza.style.display = 'none';
+        if (typeof unmountEggPlazaIframe === 'function') unmountEggPlazaIframe();
+    }
 
-    const hasAnyActiveGame = isTigrinhoActive || isRoletaActive || isDiamanteActive || isNatalActive || isRaspadinhaActive;
+    const hasAnyActiveGame = isTigrinhoActive || isRoletaActive || isDiamanteActive || isNatalActive || isRaspadinhaActive || isEggPlazaActive;
 
     if (!hasAnyActiveGame) {
         gamesStageHardLock = false;
@@ -59350,7 +59396,8 @@ export function applyGamesConfig() {
                 (lockedId === 'roleta' && isRoletaActive) ||
                 (lockedId === 'diamante' && isDiamanteActive) ||
                 (lockedId === 'natal' && isNatalActive) ||
-                (lockedId === 'raspadinha' && isRaspadinhaActive))
+                (lockedId === 'raspadinha' && isRaspadinhaActive) ||
+                (lockedId === 'eggplaza' && isEggPlazaActive))
             );
             if (lockedStillActive) {
                 if (lobbyHub) lobbyHub.style.display = 'none';
@@ -59370,8 +59417,9 @@ export function applyGamesConfig() {
             (currentActiveGame === 'roleta' && !isRoletaActive) || 
             (currentActiveGame === 'diamante' && !isDiamanteActive) ||
             (currentActiveGame === 'natal' && !isNatalActive) ||
-            (currentActiveGame === 'raspadinha' && !isRaspadinhaActive)) {
-            const nextGame = isTigrinhoActive ? 'tigrinho' : (isRoletaActive ? 'roleta' : (isNatalActive ? 'natal' : (isRaspadinhaActive ? 'raspadinha' : (isDiamanteActive ? 'diamante' : null))));
+            (currentActiveGame === 'raspadinha' && !isRaspadinhaActive) ||
+            (currentActiveGame === 'eggplaza' && !isEggPlazaActive)) {
+            const nextGame = isTigrinhoActive ? 'tigrinho' : (isRoletaActive ? 'roleta' : (isNatalActive ? 'natal' : (isRaspadinhaActive ? 'raspadinha' : (isDiamanteActive ? 'diamante' : (isEggPlazaActive ? 'eggplaza' : null)))));
             if (nextGame) {
                 switchActiveGame(nextGame, { keepLobby });
             }
@@ -59487,6 +59535,246 @@ export function initAdminGamesControls() {
     document.getElementById('admin-tab-games-btn')?.addEventListener('click', () => {
         switchAdminTab('games');
     });
+}
+
+/* ==========================================================================
+   VORTEX VIP ⚡ - EGG PLAZA 3D (PONTE R$ 0,01 & CONTROLES) (v1.0.416)
+   ========================================================================== */
+
+export function getEggPlazaTodayKey() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function getEggPlazaStorageKey() {
+    const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? String(currentUser.uid).replace(/[^a-zA-Z0-9_-]/g, '') : 'guest';
+    return 'vortex_eggplaza_daily_chests_' + uid;
+}
+
+export function getEggPlazaClaimedChestsToday() {
+    const today = getEggPlazaTodayKey();
+    const set = new Set();
+    try {
+        const profileMap = currentProfile?.eggPlazaDailyChests;
+        if (profileMap && typeof profileMap === 'object' && profileMap[today]) {
+            EGGPLAZA_ISLANDS.forEach(island => {
+                if (profileMap[today][island]) set.add(island);
+            });
+        }
+    } catch (_) {}
+    try {
+        const raw = localStorage.getItem(getEggPlazaStorageKey());
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed[today]) {
+                EGGPLAZA_ISLANDS.forEach(island => {
+                    if (parsed[today][island]) set.add(island);
+                });
+            }
+        }
+    } catch (_) {}
+    return Array.from(set);
+}
+
+function saveEggPlazaClaimedChestToday(islandId) {
+    const today = getEggPlazaTodayKey();
+    if (!currentProfile || typeof currentProfile !== 'object') return;
+    if (!currentProfile.eggPlazaDailyChests || typeof currentProfile.eggPlazaDailyChests !== 'object') {
+        currentProfile.eggPlazaDailyChests = {};
+    }
+    if (!currentProfile.eggPlazaDailyChests[today] || typeof currentProfile.eggPlazaDailyChests[today] !== 'object') {
+        currentProfile.eggPlazaDailyChests[today] = {};
+    }
+    currentProfile.eggPlazaDailyChests[today][islandId] = true;
+    try {
+        localStorage.setItem(getEggPlazaStorageKey(), JSON.stringify(currentProfile.eggPlazaDailyChests));
+    } catch (_) {}
+}
+
+export function getEggPlazaIframeUrl() {
+    const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
+    const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
+    return `egg-plaza-3d.html?v=1.0.416&uid=${uid}&balance=${bal}`;
+}
+
+export function updateEggPlazaParentUI() {
+    const balEl = document.getElementById('eggplaza-user-balance-val');
+    if (balEl) {
+        const bal = Number(currentProfile?.rewardCoinsBalance) || 0;
+        balEl.textContent = (typeof formatBRLCurrency === 'function') ? formatBRLCurrency(bal) : ('R$ ' + bal.toFixed(2).replace('.', ','));
+    }
+}
+
+export function syncEggPlazaBalanceToIframe() {
+    const iframe = document.getElementById('eggplaza-game-iframe');
+    if (!iframe || !iframe.contentWindow) return;
+    try {
+        const targetOrigin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '*';
+        iframe.contentWindow.postMessage({
+            type: 'vortex_eggplaza_balance_sync',
+            balance: Math.round(((Number(currentProfile?.rewardCoinsBalance) || 0)) * 100) / 100,
+            claimedDailyChestsToday: getEggPlazaClaimedChestsToday()
+        }, targetOrigin);
+    } catch (_) {}
+}
+
+export function mountEggPlazaIframe(forceReload = false) {
+    const iframe = document.getElementById('eggplaza-game-iframe');
+    if (!iframe) return false;
+    const nextUrl = getEggPlazaIframeUrl();
+    const currentSrc = iframe.getAttribute('src') || iframe.src || '';
+    if (forceReload || !currentSrc || currentSrc === 'about:blank' || !currentSrc.includes('egg-plaza-3d.html')) {
+        iframe.src = nextUrl;
+    } else {
+        syncEggPlazaBalanceToIframe();
+    }
+    updateEggPlazaParentUI();
+    return true;
+}
+
+export function unmountEggPlazaIframe() {
+    const iframe = document.getElementById('eggplaza-game-iframe');
+    if (iframe) {
+        const currentSrc = iframe.getAttribute('src') || iframe.src || '';
+        if (currentSrc && currentSrc !== 'about:blank') {
+            iframe.src = 'about:blank';
+        }
+    }
+    const wrap = document.getElementById('eggplaza-frame-wrap');
+    if (wrap?.classList) {
+        wrap.classList.remove('is-pseudo-fullscreen');
+    }
+    return true;
+}
+
+export function toggleEggPlazaFullscreen() {
+    const wrap = document.getElementById('eggplaza-frame-wrap');
+    if (!wrap) return false;
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+        if (typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().catch(() => {});
+        }
+        wrap.classList?.remove('is-pseudo-fullscreen');
+        return false;
+    }
+    if (typeof wrap.requestFullscreen === 'function') {
+        wrap.requestFullscreen().catch(() => {
+            wrap.classList?.toggle('is-pseudo-fullscreen');
+        });
+        return true;
+    }
+    wrap.classList?.toggle('is-pseudo-fullscreen');
+    return wrap.classList?.contains('is-pseudo-fullscreen') === true;
+}
+
+export function handleEggPlazaMessage(event) {
+    if (!event || !event.data || typeof event.data !== 'object') return false;
+    const expectedOrigin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
+    if (expectedOrigin && event.origin !== expectedOrigin) {
+        return false;
+    }
+    const data = event.data;
+    if (data.type === 'vortex_eggplaza_ready') {
+        syncEggPlazaBalanceToIframe();
+        return true;
+    }
+    if (data.type !== 'vortex_eggplaza_credit_brl') {
+        return false;
+    }
+
+    const source = String(data.source || '');
+    const today = getEggPlazaTodayKey();
+    const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? String(currentUser.uid) : 'guest';
+
+    if (source === 'daily_chest') {
+        const islandId = String(data.islandId || '');
+        if (!EGGPLAZA_ISLANDS.includes(islandId)) return false;
+        const alreadyClaimed = getEggPlazaClaimedChestsToday();
+        if (alreadyClaimed.includes(islandId)) {
+            syncEggPlazaBalanceToIframe();
+            return false;
+        }
+        saveEggPlazaClaimedChestToday(islandId);
+    } else if (source === 'million_clicks_coin') {
+        const cycleId = String(data.cycleId || '').trim();
+        const coinIndex = Number(data.coinIndex);
+        if (!cycleId || !Number.isInteger(coinIndex) || coinIndex < 0 || coinIndex >= EGGPLAZA_COINS_PER_MILLION) {
+            return false;
+        }
+        const coinKey = `${uid}:${cycleId}:${coinIndex}`;
+        if (eggPlazaCreditedCoinKeys.has(coinKey)) {
+            return false;
+        }
+        eggPlazaCreditedCoinKeys.add(coinKey);
+    } else {
+        return false;
+    }
+
+    // Valor fixo imutável de R$ 0,01 — ignora qualquer valor enviado pelo cliente/iframe
+    if (currentProfile && typeof currentProfile === 'object') {
+        currentProfile.rewardCoinsBalance = Math.round(((Number(currentProfile.rewardCoinsBalance) || 0) + EGGPLAZA_COIN_VALUE) * 100) / 100;
+    }
+
+    if (typeof updateDoc === 'function' && typeof db !== 'undefined' && currentUser && currentUser.uid) {
+        const updatePayload = {
+            rewardCoinsBalance: currentProfile.rewardCoinsBalance || 0
+        };
+        if (source === 'daily_chest') {
+            updatePayload[`eggPlazaDailyChests.${today}.${data.islandId}`] = true;
+        }
+        updateDoc(doc(db, 'users', currentUser.uid), updatePayload).catch(err => {
+            console.warn('[VORTEX] Erro ao sincronizar saldo do Egg Plaza 3D no Firestore:', err);
+        });
+    }
+
+    if (typeof updateEggPlazaParentUI === 'function') updateEggPlazaParentUI();
+    if (typeof updateTigrinhoUI === 'function') updateTigrinhoUI();
+    if (typeof updateLuckyWheelUI === 'function') updateLuckyWheelUI();
+    if (typeof updateDailyChestUI === 'function') updateDailyChestUI();
+    if (typeof playCoinRewardSound === 'function') playCoinRewardSound();
+    if (typeof showToast === 'function') {
+        const msg = source === 'daily_chest'
+            ? 'Baú Diário coletado! +R$ 0,01 creditado no seu Baú Pix.'
+            : 'Moeda de 1M de Cliques coletada! +R$ 0,01 creditado no seu Baú Pix.';
+        showToast('Egg Plaza 3D 🥚', msg, 'green');
+    }
+    syncEggPlazaBalanceToIframe();
+    return true;
+}
+
+export function initEggPlazaControls() {
+    document.getElementById('tab-btn-eggplaza')?.addEventListener('click', () => switchActiveGame('eggplaza'));
+    const reloadBtn = document.getElementById('eggplaza-reload-btn');
+    if (reloadBtn && reloadBtn.dataset?.epBound !== 'true') {
+        if (reloadBtn.dataset) reloadBtn.dataset.epBound = 'true';
+        reloadBtn.addEventListener('click', () => mountEggPlazaIframe(true));
+    }
+    const fsBtn = document.getElementById('eggplaza-fullscreen-btn');
+    if (fsBtn && fsBtn.dataset?.epBound !== 'true') {
+        if (fsBtn.dataset) fsBtn.dataset.epBound = 'true';
+        fsBtn.addEventListener('click', () => toggleEggPlazaFullscreen());
+    }
+    if (!eggPlazaMessageListenerBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        eggPlazaMessageListenerBound = true;
+        window.addEventListener('message', handleEggPlazaMessage);
+    }
+    updateEggPlazaParentUI();
+}
+
+if (typeof window !== 'undefined') {
+    window.EGGPLAZA_COIN_VALUE = EGGPLAZA_COIN_VALUE;
+    window.EGGPLAZA_CLICKS_TARGET = EGGPLAZA_CLICKS_TARGET;
+    window.EGGPLAZA_COINS_PER_MILLION = EGGPLAZA_COINS_PER_MILLION;
+    window.EGGPLAZA_ISLANDS = EGGPLAZA_ISLANDS;
+    window.getEggPlazaTodayKey = getEggPlazaTodayKey;
+    window.getEggPlazaClaimedChestsToday = getEggPlazaClaimedChestsToday;
+    window.getEggPlazaIframeUrl = getEggPlazaIframeUrl;
+    window.mountEggPlazaIframe = mountEggPlazaIframe;
+    window.unmountEggPlazaIframe = unmountEggPlazaIframe;
+    window.updateEggPlazaParentUI = updateEggPlazaParentUI;
+    window.syncEggPlazaBalanceToIframe = syncEggPlazaBalanceToIframe;
+    window.toggleEggPlazaFullscreen = toggleEggPlazaFullscreen;
+    window.handleEggPlazaMessage = handleEggPlazaMessage;
+    window.initEggPlazaControls = initEggPlazaControls;
 }
 
 /* ==========================================================================
