@@ -47535,6 +47535,184 @@ body.games-screen-active #main-fab-btn {
     color: #22e6f5;
 }
 
+/* ==========================================================================
+   VORTEX VIP v1.0.415: CANAL — ABA PODCASTS (CRIAR PODCAST 30/209 + VÍDEOS & FOTOS)
+   ========================================================================== */
+.channel-create-podcast-btn {
+    border-color: rgba(0, 229, 255, 0.55) !important;
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(124, 58, 237, 0.22)) !important;
+    color: #e0faff !important;
+    font-weight: 700 !important;
+}
+
+.channel-podcasts-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.channel-podcast-card {
+    background: rgba(10, 16, 30, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.channel-podcast-card.active {
+    border-color: rgba(0, 229, 255, 0.8);
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25);
+}
+
+.channel-podcast-card-header {
+    padding: 12px 14px 8px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.channel-podcast-card-title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.channel-podcast-card-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.channel-podcast-card-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    color: #7dd3fc;
+    white-space: nowrap;
+}
+
+.channel-podcast-card-desc {
+    margin: 0;
+    padding: 0 14px 10px;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.channel-podcast-card-media-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+    padding: 0 14px 12px;
+}
+
+.channel-podcast-card-media-item {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    aspect-ratio: 16 / 10;
+}
+
+.channel-podcast-card-media-item img,
+.channel-podcast-card-media-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.channel-podcast-card-actions {
+    display: flex;
+    gap: 8px;
+    padding: 0 14px 12px;
+    flex-wrap: wrap;
+}
+
+.channel-podcast-media-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.channel-podcast-media-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+}
+
+.channel-podcast-media-thumb {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #020617;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    aspect-ratio: 1 / 1;
+}
+
+.channel-podcast-media-thumb img,
+.channel-podcast-media-thumb video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.channel-podcast-media-type-badge {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    background: rgba(2, 6, 23, 0.85);
+    color: #e0faff;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+}
+
+.channel-podcast-media-remove-btn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(239, 68, 68, 0.92);
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.channel-podcast-footer-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.channel-podcast-cancel-btn {
+    flex: 1;
+    justify-content: center;
+}
+
 
 
 

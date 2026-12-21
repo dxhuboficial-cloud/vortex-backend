@@ -1,6 +1,6 @@
 {
-  "version": "1.0.414",
-  "build": 414,
+  "version": "1.0.415",
+  "build": 415,
   "releaseDate": "2026-12-21",
-  "notes": "IA Quantum Master: Denunciar IA, Painel ADM completo (Ativar/Desativar, Denúncias exclusivas, Score/Gráfico/Alertas/Cota), inclusão no gráfico de uso da plataforma e Histórico com editar nome, apagar e backup JSON (v1.0.414)"
+  "notes": "Canal — Aba Podcasts: criar, editar e excluir Podcasts com título (até 30 caracteres), descrição (até 209 caracteres) e anexo de vídeos e fotos (v1.0.415)"
 }

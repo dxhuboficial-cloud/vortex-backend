@@ -17510,7 +17510,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'rede-social'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.414';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.415';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27237,7 +27237,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.414';
+export const CURRENT_APP_VERSION = '1.0.415';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -67142,6 +67142,111 @@ export function renderChannelScreen() {
         if (tabKey === 'playlists') btn.title = playlistsUnlocked ? 'Playlists' : 'Libera no Nível 50';
     });
 
+    // Barra e Cards de Podcasts
+    const podcastsBar = document.getElementById('channel-podcasts-toolbar');
+    const podcastsCardsGrid = document.getElementById('channel-podcasts-cards-grid');
+    if (podcastsBar) {
+        if (activeChannelTab === 'podcasts' && podcastsUnlocked) {
+            const savedPodcasts = getChannelPodcastsForUser(userData);
+            const createPodcastBtnHtml = (isOwner && isChannelActive)
+                ? `<button type="button" id="channel-create-podcast-btn" class="channel-pill-btn channel-create-podcast-btn" title="Criar novo podcast"><i data-lucide="mic"></i><span>+ Criar Podcast</span></button>`
+                : '';
+            podcastsBar.style.display = 'flex';
+            podcastsBar.innerHTML = [
+                createPodcastBtnHtml,
+                `<button type="button" class="channel-playlist-chip channel-podcast-chip ${activeChannelPodcastFilter === 'all' ? 'active' : ''}" data-podcast="all">Todos (${savedPodcasts.length})</button>`,
+                ...savedPodcasts.map(pd => {
+                    const isActivePd = activeChannelPodcastFilter === pd.id;
+                    return `<button type="button" class="channel-playlist-chip channel-podcast-chip ${isActivePd ? 'active' : ''}" data-podcast="${escapeHTML(pd.id)}">${escapeHTML(pd.title)}</button>`;
+                })
+            ].filter(Boolean).join('');
+            const createPdEl = document.getElementById('channel-create-podcast-btn') || podcastsBar.querySelector?.('#channel-create-podcast-btn');
+            if (createPdEl) {
+                createPdEl.addEventListener('click', () => {
+                    playSound(clickSound);
+                    openChannelPodcastModal(null);
+                });
+            }
+            podcastsBar.querySelectorAll('.channel-podcast-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    activeChannelPodcastFilter = chip.dataset.podcast || 'all';
+                    renderChannelScreen();
+                });
+            });
+
+            if (podcastsCardsGrid) {
+                const visiblePodcasts = activeChannelPodcastFilter === 'all'
+                    ? savedPodcasts
+                    : savedPodcasts.filter(pd => pd.id === activeChannelPodcastFilter);
+                if (visiblePodcasts.length > 0 && (isOwner || isChannelActive)) {
+                    podcastsCardsGrid.style.display = 'grid';
+                    podcastsCardsGrid.innerHTML = visiblePodcasts.map(pd => {
+                        const safeId = escapeHTML(pd.id);
+                        const videosCount = pd.mediaItems.filter(m => m.type === 'video').length;
+                        const photosCount = pd.mediaItems.filter(m => m.type === 'image').length;
+                        const linkedPosts = pd.postIds
+                            .map(pid => (Array.isArray(cachedFeedPosts) ? cachedFeedPosts : []).find(p => String(p.id) === String(pid)))
+                            .filter(Boolean);
+                        const allMediaHtml = [
+                            ...pd.mediaItems.map(m => m.type === 'video'
+                                ? `<div class="channel-podcast-card-media-item"><video src="${escapeHTML(m.url)}" controls playsinline preload="metadata"></video></div>`
+                                : `<div class="channel-podcast-card-media-item"><img src="${escapeHTML(m.url)}" alt="${escapeHTML(pd.title)}"></div>`
+                            ),
+                            ...linkedPosts.map(lp => {
+                                const src = lp.mediaUrl || lp.url || lp.imageUrl || lp.videoUrl || '';
+                                if (!src) return '';
+                                return lp.type === 'video'
+                                    ? `<div class="channel-podcast-card-media-item"><video src="${escapeHTML(src)}" controls playsinline preload="metadata"></video></div>`
+                                    : `<div class="channel-podcast-card-media-item"><img src="${escapeHTML(src)}" alt="${escapeHTML(pd.title)}"></div>`;
+                            })
+                        ].filter(Boolean).join('');
+                        const ownerActionsHtml = (isOwner && isChannelActive)
+                            ? `<div class="channel-podcast-card-actions">
+                                    <button type="button" class="channel-pill-btn channel-playlist-card-btn" data-action="edit-channel-podcast" data-podcast-id="${safeId}" title="Editar podcast"><i data-lucide="edit-2"></i><span>Editar</span></button>
+                                    <button type="button" class="channel-pill-btn channel-danger-pill channel-playlist-card-btn" data-action="delete-channel-podcast" data-podcast-id="${safeId}" title="Excluir podcast"><i data-lucide="trash-2"></i><span>Excluir</span></button>
+                               </div>`
+                            : '';
+                        return `<article class="channel-podcast-card${activeChannelPodcastFilter === pd.id ? ' active' : ''}" data-podcast-id="${safeId}">
+                            <div class="channel-podcast-card-header">
+                                <h4 class="channel-podcast-card-title">${escapeHTML(pd.title)}</h4>
+                                <div class="channel-podcast-card-badges">
+                                    ${videosCount > 0 ? `<span class="channel-podcast-card-badge">${videosCount} ${videosCount === 1 ? 'vídeo' : 'vídeos'}</span>` : ''}
+                                    ${photosCount > 0 ? `<span class="channel-podcast-card-badge">${photosCount} ${photosCount === 1 ? 'foto' : 'fotos'}</span>` : ''}
+                                </div>
+                            </div>
+                            ${pd.description ? `<p class="channel-podcast-card-desc">${escapeHTML(pd.description)}</p>` : ''}
+                            ${allMediaHtml ? `<div class="channel-podcast-card-media-grid">${allMediaHtml}</div>` : ''}
+                            ${ownerActionsHtml}
+                        </article>`;
+                    }).join('');
+                    podcastsCardsGrid.querySelectorAll('[data-action="edit-channel-podcast"]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e?.stopPropagation?.();
+                            playSound(clickSound);
+                            openChannelPodcastModal(btn.dataset?.podcastId || null);
+                        });
+                    });
+                    podcastsCardsGrid.querySelectorAll('[data-action="delete-channel-podcast"]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e?.stopPropagation?.();
+                            deleteChannelPodcast(btn.dataset?.podcastId || '');
+                        });
+                    });
+                } else {
+                    podcastsCardsGrid.style.display = 'none';
+                    podcastsCardsGrid.innerHTML = '';
+                }
+            }
+        } else {
+            podcastsBar.style.display = 'none';
+            podcastsBar.innerHTML = '';
+            if (podcastsCardsGrid) {
+                podcastsCardsGrid.style.display = 'none';
+                podcastsCardsGrid.innerHTML = '';
+            }
+        }
+    }
+
     // Barra e Cards de Playlists
     const playlistsBar = document.getElementById('channel-playlists-toolbar');
     const playlistsCardsGrid = document.getElementById('channel-playlists-cards-grid');
@@ -67262,6 +67367,8 @@ export function renderChannelScreen() {
         if (tabsWrap && tabsWrap.style) tabsWrap.style.display = 'none';
         if (playlistsBar) playlistsBar.style.display = 'none';
         if (playlistsCardsGrid) playlistsCardsGrid.style.display = 'none';
+        if (podcastsBar) podcastsBar.style.display = 'none';
+        if (podcastsCardsGrid) podcastsCardsGrid.style.display = 'none';
         if (mediaGridEl) {
             lastRenderedChannelGridKey = '';
             mediaGridEl.innerHTML = '';
@@ -67329,8 +67436,9 @@ export function renderChannelMediaGrid(items = [], tab = 'inicio', isOwner = fal
     if (!Array.isArray(items) || items.length === 0) {
         lastRenderedChannelGridKey = '';
         gridEl.innerHTML = '';
-        if (emptyEl) emptyEl.style.display = 'flex';
-        if (emptyTextEl) {
+        const hasCustomPodcasts = tab === 'podcasts' && getChannelPodcastsForUser(ownerData).length > 0;
+        if (emptyEl) emptyEl.style.display = hasCustomPodcasts ? 'none' : 'flex';
+        if (emptyTextEl && !hasCustomPodcasts) {
             const labels = {
                 inicio: 'Nenhum vídeo ou Reels publicado ainda.',
                 videos: 'Nenhum vídeo longo publicado nesta aba ainda.',
@@ -67343,9 +67451,11 @@ export function renderChannelMediaGrid(items = [], tab = 'inicio', isOwner = fal
             };
             emptyTextEl.innerText = labels[tab] || labels.inicio;
         }
-        if (emptyPostBtn) {
+        if (emptyPostBtn && !hasCustomPodcasts) {
             emptyPostBtn.style.display = (isOwner && isChannelActive) ? 'inline-flex' : 'none';
-            emptyPostBtn.innerText = tab === 'imagens' ? '+ Publicar Imagem' : '+ Publicar Vídeo / Reels';
+            emptyPostBtn.innerText = tab === 'imagens'
+                ? '+ Publicar Imagem'
+                : (tab === 'podcasts' ? '+ Criar Podcast' : '+ Publicar Vídeo / Reels');
         }
         if (window.lucide) lucide.createIcons();
         return;
@@ -68076,6 +68186,411 @@ export async function deleteChannelPlaylist(playlistId) {
     showToast('Playlist Excluída', 'A playlist foi removida do canal.', 'blue');
     return { success: true, playlists: nextList };
 }
+
+/* ==========================================================================
+   VORTEX VIP v1.0.415: CANAL — ABA PODCASTS (CRIAR PODCAST 30/209 + VÍDEOS & FOTOS)
+   ========================================================================== */
+export const CHANNEL_PODCAST_TITLE_MAX = 30;
+export const CHANNEL_PODCAST_DESC_MAX = 209;
+export const MAX_CHANNEL_PODCAST_MEDIA_ITEMS = 12;
+let activeChannelPodcastFilter = 'all';
+let editingChannelPodcastId = null;
+let pendingChannelPodcastMedia = [];
+
+export function getChannelPodcastsForUser(userData = null) {
+    const raw = Array.isArray(userData?.channelPodcasts) ? userData.channelPodcasts : [];
+    return raw
+        .filter(item => item && typeof item === 'object' && (item.id || item.title))
+        .map((item, idx) => {
+            const title = String(item.title || '').trim().slice(0, CHANNEL_PODCAST_TITLE_MAX);
+            const description = String(item.description || '').trim().slice(0, CHANNEL_PODCAST_DESC_MAX);
+            const mediaItems = (Array.isArray(item.mediaItems) ? item.mediaItems : [])
+                .filter(m => m && m.url)
+                .slice(0, MAX_CHANNEL_PODCAST_MEDIA_ITEMS)
+                .map((m, mIdx) => ({
+                    id: String(m.id || `pd_m_${idx}_${mIdx}`),
+                    type: String(m.type || '').toLowerCase() === 'video' ? 'video' : 'image',
+                    url: String(m.url),
+                    name: String(m.name || ''),
+                    addedAt: Number(m.addedAt) || Date.now()
+                }));
+            const postIds = Array.isArray(item.postIds) ? item.postIds.map(String).filter(Boolean) : [];
+            return {
+                id: String(item.id || `podcast_${idx}_${item.createdAt || Date.now()}`),
+                title,
+                description,
+                mediaItems,
+                postIds,
+                createdAt: Number(item.createdAt) || Date.now(),
+                updatedAt: Number(item.updatedAt) || Number(item.createdAt) || Date.now()
+            };
+        })
+        .filter(pd => pd.title.length > 0)
+        .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+}
+
+export function syncChannelPodcastModalCounters() {
+    const titleInput = document.getElementById('channel-podcast-title-input');
+    const descInput = document.getElementById('channel-podcast-desc-input');
+    const titleCounter = document.getElementById('channel-podcast-title-counter');
+    const descCounter = document.getElementById('channel-podcast-desc-counter');
+    const mediaCounter = document.getElementById('channel-podcast-media-counter');
+
+    const titleLen = String(titleInput?.value || '').length;
+    const descLen = String(descInput?.value || '').length;
+    if (titleCounter) {
+        titleCounter.textContent = `${titleLen}/${CHANNEL_PODCAST_TITLE_MAX}`;
+        titleCounter.classList?.toggle('limit-reached', titleLen >= CHANNEL_PODCAST_TITLE_MAX);
+    }
+    if (descCounter) {
+        descCounter.textContent = `${descLen}/${CHANNEL_PODCAST_DESC_MAX}`;
+        descCounter.classList?.toggle('limit-reached', descLen >= CHANNEL_PODCAST_DESC_MAX);
+    }
+    const videosCount = pendingChannelPodcastMedia.filter(m => m.type === 'video').length;
+    const photosCount = pendingChannelPodcastMedia.filter(m => m.type === 'image').length;
+    if (mediaCounter) {
+        mediaCounter.textContent = `${pendingChannelPodcastMedia.length} ${pendingChannelPodcastMedia.length === 1 ? 'mídia' : 'mídias'} • ${videosCount} ${videosCount === 1 ? 'vídeo' : 'vídeos'} • ${photosCount} ${photosCount === 1 ? 'foto' : 'fotos'}`;
+    }
+}
+
+export function removePendingChannelPodcastMedia(itemId) {
+    const targetId = String(itemId || '');
+    pendingChannelPodcastMedia = pendingChannelPodcastMedia.filter(m => String(m.id) !== targetId);
+    renderChannelPodcastMediaPreviewGrid();
+    syncChannelPodcastModalCounters();
+    return pendingChannelPodcastMedia.length;
+}
+
+export function renderChannelPodcastMediaPreviewGrid() {
+    const gridEl = document.getElementById('channel-podcast-media-preview-grid');
+    if (!gridEl) return;
+    if (!pendingChannelPodcastMedia.length) {
+        gridEl.innerHTML = '<div style="font-size:0.78rem; color:#94a3b8; padding:4px 0; grid-column:1 / -1;">Nenhum vídeo ou foto anexado ainda.</div>';
+        return;
+    }
+    gridEl.innerHTML = pendingChannelPodcastMedia.map(item => {
+        const safeId = escapeHTML(item.id);
+        const safeUrl = escapeHTML(item.url);
+        const mediaEl = item.type === 'video'
+            ? `<video src="${safeUrl}" muted playsinline preload="metadata"></video>`
+            : `<img src="${safeUrl}" alt="${escapeHTML(item.name || 'Foto do podcast')}">`;
+        const badgeLabel = item.type === 'video' ? 'VÍDEO' : 'FOTO';
+        return `<div class="channel-podcast-media-thumb ${item.type === 'video' ? 'is-video' : 'is-image'}" data-media-id="${safeId}">
+            ${mediaEl}
+            <span class="channel-podcast-media-type-badge">${badgeLabel}</span>
+            <button type="button" class="channel-podcast-media-remove-btn" data-remove-podcast-media="${safeId}" aria-label="Remover mídia" title="Remover mídia">&times;</button>
+        </div>`;
+    }).join('');
+    gridEl.querySelectorAll('[data-remove-podcast-media]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e?.stopPropagation?.();
+            removePendingChannelPodcastMedia(btn.dataset?.removePodcastMedia || '');
+        });
+    });
+}
+
+function readFileAsDataUrlSimple(file) {
+    return new Promise((resolve) => {
+        if (typeof FileReader !== 'function') {
+            resolve('');
+            return;
+        }
+        try {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(file);
+        } catch (_) {
+            resolve('');
+        }
+    });
+}
+
+export async function handleChannelPodcastMediaFiles(fileList, forcedType = 'auto') {
+    const rawFiles = Array.from(fileList || []);
+    if (!rawFiles.length) return { added: 0, total: pendingChannelPodcastMedia.length };
+    let added = 0;
+
+    for (const file of rawFiles) {
+        if (!file) continue;
+        if (pendingChannelPodcastMedia.length >= MAX_CHANNEL_PODCAST_MEDIA_ITEMS) {
+            if (typeof showToast === 'function') {
+                showToast('Limite atingido', `Você pode anexar até ${MAX_CHANNEL_PODCAST_MEDIA_ITEMS} vídeos/fotos por podcast.`, 'yellow');
+            }
+            break;
+        }
+
+        const rawStr = typeof file === 'string' ? file.trim() : '';
+        const mime = String(file.type || '').toLowerCase();
+        const isVideo = forcedType === 'video'
+            || (forcedType === 'auto' && (mime.startsWith('video/') || /^data:video\//i.test(rawStr) || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(rawStr || String(file.name || ''))));
+        const type = isVideo ? 'video' : 'image';
+        let finalUrl = '';
+        let fileName = String(file.name || (isVideo ? 'video.mp4' : 'foto.jpg'));
+
+        if (rawStr) {
+            finalUrl = rawStr;
+        } else if (type === 'image') {
+            try {
+                if (typeof compressImageFileToKB === 'function') {
+                    const compressed = await compressImageFileToKB(file, { maxDimension: 1080, targetMaxKB: 220, quality: 0.82 });
+                    finalUrl = compressed?.dataUrl || compressed?.data || '';
+                }
+                if (!finalUrl && typeof compressImage === 'function') {
+                    finalUrl = await compressImage(file, 1080, 0.82);
+                }
+            } catch (_) {}
+            if (!finalUrl) finalUrl = await readFileAsDataUrlSimple(file);
+            if (!finalUrl && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                try { finalUrl = URL.createObjectURL(file); } catch (_) {}
+            }
+        } else {
+            finalUrl = await readFileAsDataUrlSimple(file);
+            if (!finalUrl && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                try { finalUrl = URL.createObjectURL(file); } catch (_) {}
+            }
+        }
+
+        if (finalUrl && typeof uploadMediaToCloudinary === 'function') {
+            try {
+                const cloudRes = await uploadMediaToCloudinary(finalUrl, { resourceType: type });
+                if (cloudRes?.ok && cloudRes?.url) finalUrl = cloudRes.url;
+            } catch (_) {}
+        }
+
+        if (!finalUrl) continue;
+        pendingChannelPodcastMedia.push({
+            id: `pd_m_${Date.now()}_${Math.floor(Math.random() * 99999)}_${added}`,
+            type,
+            url: finalUrl,
+            name: fileName,
+            addedAt: Date.now()
+        });
+        added++;
+    }
+
+    renderChannelPodcastMediaPreviewGrid();
+    syncChannelPodcastModalCounters();
+    return { added, total: pendingChannelPodcastMedia.length };
+}
+
+export function openChannelPodcastModal(podcastId = null) {
+    if (!currentUser?.uid) return false;
+    const modal = document.getElementById('channel-podcast-modal');
+    if (!modal) return false;
+    const userData = getEffectiveChannelUserData(currentUser.uid, currentProfile);
+    if (!isChannelFeatureUnlocked(userData, 'podcasts')) {
+        if (typeof showToast === 'function') {
+            showToast('Aba Podcasts Bloqueada 🔒', 'Alcance o Nível 30 para criar podcasts no canal.', 'yellow');
+        }
+        return false;
+    }
+
+    const podcasts = getChannelPodcastsForUser(userData);
+    const targetPd = podcastId ? (podcasts.find(p => p.id === String(podcastId)) || null) : null;
+    editingChannelPodcastId = targetPd ? targetPd.id : null;
+    pendingChannelPodcastMedia = targetPd ? targetPd.mediaItems.map(m => ({ ...m })) : [];
+
+    const modalTitleEl = document.getElementById('channel-podcast-modal-title');
+    const saveBtnEl = document.getElementById('save-channel-podcast-btn');
+    const topSaveBtnEl = document.getElementById('channel-podcast-topbar-save-btn');
+    const titleInput = document.getElementById('channel-podcast-title-input');
+    const descInput = document.getElementById('channel-podcast-desc-input');
+    const pickerEl = document.getElementById('channel-podcast-existing-picker');
+
+    if (modalTitleEl) modalTitleEl.innerText = targetPd ? 'Editar Podcast' : 'Criar Podcast';
+    if (saveBtnEl) saveBtnEl.innerText = targetPd ? 'Salvar Podcast' : 'Publicar Podcast';
+    if (topSaveBtnEl) topSaveBtnEl.innerText = targetPd ? 'Salvar' : 'Publicar';
+    if (titleInput) titleInput.value = targetPd ? targetPd.title : '';
+    if (descInput) descInput.value = targetPd ? targetPd.description : '';
+
+    if (pickerEl) {
+        const channelItems = (Array.isArray(cachedFeedPosts) ? cachedFeedPosts : []).filter(p =>
+            p && p.authorUid === currentUser.uid && !p.isDeleted && !p.deleted && (p.type === 'video' || p.type === 'image')
+        );
+        const selectedIds = new Set(targetPd ? targetPd.postIds : []);
+        if (!channelItems.length) {
+            pickerEl.innerHTML = '<div style="font-size:0.78rem; color:#94a3b8; padding:6px;">Nenhuma mídia publicada ainda. Você já pode adicionar vídeos e fotos direto acima.</div>';
+        } else {
+            pickerEl.innerHTML = channelItems.map(item => {
+                const pid = String(item.id || '');
+                const label = String(item.title || item.caption || (item.type === 'video' ? 'Vídeo' : 'Foto')).trim();
+                const isChecked = selectedIds.has(pid);
+                return `<label class="channel-playlist-video-option">
+                    <input type="checkbox" value="${escapeHTML(pid)}"${isChecked ? ' checked' : ''}>
+                    <span>${item.type === 'video' ? '🎬' : '🖼️'} ${escapeHTML(label)}</span>
+                </label>`;
+            }).join('');
+        }
+    }
+
+    renderChannelPodcastMediaPreviewGrid();
+    syncChannelPodcastModalCounters();
+    const scrollBody = document.getElementById('channel-podcast-scroll-body');
+    if (scrollBody) scrollBody.scrollTop = 0;
+
+    modal.classList?.add('active');
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.lucide) lucide.createIcons();
+    return true;
+}
+
+export function closeChannelPodcastModal() {
+    const modal = document.getElementById('channel-podcast-modal');
+    if (modal) {
+        modal.classList?.remove('active');
+        modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    editingChannelPodcastId = null;
+    pendingChannelPodcastMedia = [];
+    return true;
+}
+
+async function persistChannelPodcastsList(nextList) {
+    if (!currentUser?.uid) return;
+    if (currentProfile) currentProfile.channelPodcasts = nextList;
+    if (activeChannelUid === currentUser.uid && activeChannelUserData) {
+        activeChannelUserData.channelPodcasts = nextList;
+    }
+    if (typeof contactUserDataMap !== 'undefined' && contactUserDataMap?.set) {
+        const prev = contactUserDataMap.get(currentUser.uid) || {};
+        contactUserDataMap.set(currentUser.uid, { ...prev, channelPodcasts: nextList });
+    }
+    try {
+        if (typeof db !== 'undefined' && db && typeof setDoc === 'function' && typeof doc === 'function') {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                channelPodcasts: nextList,
+                updatedAt: Date.now()
+            }, { merge: true });
+        }
+    } catch (err) {
+        console.error('Erro ao salvar podcasts do canal:', err);
+    }
+}
+
+export async function saveChannelPodcast(overrideData = null) {
+    if (!currentUser?.uid) return { success: false, error: 'Faça login para salvar podcast.' };
+    const titleInput = document.getElementById('channel-podcast-title-input');
+    const descInput = document.getElementById('channel-podcast-desc-input');
+
+    const rawTitle = (overrideData && overrideData.title !== undefined)
+        ? String(overrideData.title)
+        : String(titleInput?.value || '');
+    const cleanTitle = rawTitle.trim().slice(0, CHANNEL_PODCAST_TITLE_MAX);
+    if (!cleanTitle) {
+        if (typeof showToast === 'function') {
+            showToast('Título obrigatório', `Informe um título para o podcast (até ${CHANNEL_PODCAST_TITLE_MAX} caracteres).`, 'red');
+        }
+        return { success: false, error: 'Informe um título para o podcast.' };
+    }
+
+    const rawDesc = (overrideData && overrideData.description !== undefined)
+        ? String(overrideData.description)
+        : String(descInput?.value || '');
+    const cleanDesc = rawDesc.trim().slice(0, CHANNEL_PODCAST_DESC_MAX);
+
+    const mediaItems = (overrideData && Array.isArray(overrideData.mediaItems))
+        ? overrideData.mediaItems.filter(m => m && m.url).slice(0, MAX_CHANNEL_PODCAST_MEDIA_ITEMS).map((m, idx) => ({
+            id: String(m.id || `pd_m_${Date.now()}_${idx}`),
+            type: String(m.type || '').toLowerCase() === 'video' ? 'video' : 'image',
+            url: String(m.url),
+            name: String(m.name || ''),
+            addedAt: Number(m.addedAt) || Date.now()
+        }))
+        : pendingChannelPodcastMedia.map(m => ({ ...m }));
+
+    const pickerEl = document.getElementById('channel-podcast-existing-picker');
+    const postIds = (overrideData && Array.isArray(overrideData.postIds))
+        ? overrideData.postIds.map(String).filter(Boolean)
+        : Array.from(pickerEl?.querySelectorAll?.('input[type="checkbox"]:checked') || []).map(el => String(el.value || '')).filter(Boolean);
+
+    const now = Date.now();
+    const existingList = getChannelPodcastsForUser(currentProfile);
+    const isEditing = Boolean(editingChannelPodcastId);
+    let savedPodcast = null;
+    let nextList = [];
+
+    if (isEditing) {
+        nextList = existingList.map(pd => {
+            if (pd.id !== editingChannelPodcastId) return pd;
+            savedPodcast = { ...pd, title: cleanTitle, description: cleanDesc, mediaItems, postIds, updatedAt: now };
+            return savedPodcast;
+        });
+    } else {
+        savedPodcast = {
+            id: `podcast_${now}_${Math.floor(Math.random() * 9999)}`,
+            title: cleanTitle,
+            description: cleanDesc,
+            mediaItems,
+            postIds,
+            createdAt: now,
+            updatedAt: now
+        };
+        nextList = [savedPodcast, ...existingList];
+    }
+
+    await persistChannelPodcastsList(nextList);
+
+    if (!isEditing && savedPodcast && typeof dispatchCreatorActivityNotification === 'function') {
+        dispatchCreatorActivityNotification('creator_podcast_new', {
+            creatorUid: currentUser.uid,
+            creatorProfile: currentProfile,
+            channelUid: currentUser.uid,
+            postId: savedPodcast.id
+        }).catch(() => {});
+    }
+
+    closeChannelPodcastModal();
+    activeChannelTab = 'podcasts';
+    renderChannelScreen();
+    if (typeof showToast === 'function') {
+        showToast(isEditing ? 'Podcast Atualizado! 🎙️' : 'Podcast Publicado! 🎙️', `"${cleanTitle}" está disponível na aba Podcasts.`, 'green');
+    }
+    return { success: true, podcast: savedPodcast, podcasts: nextList };
+}
+
+export async function deleteChannelPodcast(podcastId) {
+    if (!currentUser?.uid) return { success: false };
+    const cleanId = String(podcastId || '').trim();
+    if (!cleanId) return { success: false };
+    const existingList = getChannelPodcastsForUser(currentProfile);
+    const nextList = existingList.filter(pd => pd.id !== cleanId);
+    if (nextList.length === existingList.length) return { success: false };
+    if (activeChannelPodcastFilter === cleanId) {
+        activeChannelPodcastFilter = 'all';
+    }
+    await persistChannelPodcastsList(nextList);
+    renderChannelScreen();
+    if (typeof showToast === 'function') {
+        showToast('Podcast Excluído', 'O podcast foi removido do canal.', 'blue');
+    }
+    return { success: true, podcasts: nextList };
+}
+
+document.getElementById('close-channel-podcast-modal')?.addEventListener('click', () => closeChannelPodcastModal());
+document.getElementById('cancel-channel-podcast-btn')?.addEventListener('click', () => closeChannelPodcastModal());
+document.getElementById('save-channel-podcast-btn')?.addEventListener('click', () => saveChannelPodcast());
+document.getElementById('channel-podcast-topbar-save-btn')?.addEventListener('click', () => saveChannelPodcast());
+document.getElementById('channel-podcast-title-input')?.addEventListener('input', syncChannelPodcastModalCounters);
+document.getElementById('channel-podcast-desc-input')?.addEventListener('input', syncChannelPodcastModalCounters);
+document.getElementById('channel-podcast-add-video-btn')?.addEventListener('click', () => {
+    document.getElementById('channel-podcast-video-input')?.click();
+});
+document.getElementById('channel-podcast-add-photo-btn')?.addEventListener('click', () => {
+    document.getElementById('channel-podcast-photo-input')?.click();
+});
+document.getElementById('channel-podcast-video-input')?.addEventListener('change', async (e) => {
+    const files = e.target?.files;
+    if (files?.length) await handleChannelPodcastMediaFiles(files, 'video');
+    if (e.target) e.target.value = '';
+});
+document.getElementById('channel-podcast-photo-input')?.addEventListener('change', async (e) => {
+    const files = e.target?.files;
+    if (files?.length) await handleChannelPodcastMediaFiles(files, 'image');
+    if (e.target) e.target.value = '';
+});
 
 export function openChannelCustomizeModal() {
     if (!currentUser?.uid) return;
@@ -72705,6 +73220,18 @@ if (typeof window !== 'undefined') {
     window.saveChannelPlaylist = saveChannelPlaylist;
     window.renameChannelPlaylist = renameChannelPlaylist;
     window.deleteChannelPlaylist = deleteChannelPlaylist;
+    window.CHANNEL_PODCAST_TITLE_MAX = CHANNEL_PODCAST_TITLE_MAX;
+    window.CHANNEL_PODCAST_DESC_MAX = CHANNEL_PODCAST_DESC_MAX;
+    window.MAX_CHANNEL_PODCAST_MEDIA_ITEMS = MAX_CHANNEL_PODCAST_MEDIA_ITEMS;
+    window.getChannelPodcastsForUser = getChannelPodcastsForUser;
+    window.syncChannelPodcastModalCounters = syncChannelPodcastModalCounters;
+    window.removePendingChannelPodcastMedia = removePendingChannelPodcastMedia;
+    window.renderChannelPodcastMediaPreviewGrid = renderChannelPodcastMediaPreviewGrid;
+    window.handleChannelPodcastMediaFiles = handleChannelPodcastMediaFiles;
+    window.openChannelPodcastModal = openChannelPodcastModal;
+    window.closeChannelPodcastModal = closeChannelPodcastModal;
+    window.saveChannelPodcast = saveChannelPodcast;
+    window.deleteChannelPodcast = deleteChannelPodcast;
     window.getChannelFollowerAnalytics = getChannelFollowerAnalytics;
     window.openChannelAnalyticsModal = openChannelAnalyticsModal;
     window.openChannelAnalyticsScreen = openChannelAnalyticsModal;
