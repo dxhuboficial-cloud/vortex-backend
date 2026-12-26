@@ -17529,7 +17529,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'suporte'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.420';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.421';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27252,7 +27252,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.420';
+export const CURRENT_APP_VERSION = '1.0.421';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -39086,8 +39086,10 @@ document.querySelectorAll('.filter-pill').forEach(pill => {
 document.getElementById('search-trigger')?.addEventListener('click', () => {
     playSound(clickSound);
     document.getElementById('search-user-panel')?.classList.add('active');
+    const searchInput = document.getElementById('search-user-input');
+    if (searchInput) searchInput.value = '';
     loadUsersForSearch('');
-    document.getElementById('search-user-input')?.focus();
+    searchInput?.focus();
 });
 document.getElementById('close-search-panel')?.addEventListener('click', () => {
     playSound(clickSound);
@@ -54066,13 +54068,17 @@ export const DEFAULT_DAILY_CHEST_REWARD = 0.10;
 export const DAILY_CHEST_REWARD_MIN = 0.01;
 export const DAILY_CHEST_REWARD_MAX = 10.00;
 export const DAILY_CHEST_REWARD_STEP = 0.05;
+export const DAILY_CHEST_WITHDRAW_AMOUNTS = [1, 5, 10];
+export const WITHDRAWAL_TEMP_DISABLED_MESSAGE = 'O saque está desativado temporariamente.';
 
 let dailyChestConfig = {
     enabled: true,
     rewardAmount: DEFAULT_DAILY_CHEST_REWARD,
+    withdrawButtons: { '1': true, '5': true, '10': true },
     updatedAt: 0,
     updatedBy: ''
 };
+let selectedChestWithdrawAmount = 1;
 let dailyChestConfigListenerAttached = false;
 let dailyChestAdminControlsBound = false;
 
@@ -54352,8 +54358,180 @@ export function normalizeDailyChestRewardAmount(val) {
     return Math.round(clamped * 100) / 100;
 }
 
+export function normalizeWithdrawButtonsConfig(raw) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    return {
+        '1': src['1'] !== false && src[1] !== false,
+        '5': src['5'] !== false && src[5] !== false,
+        '10': src['10'] !== false && src[10] !== false
+    };
+}
+
+export function getWithdrawButtonsConfig() {
+    return { ...normalizeWithdrawButtonsConfig(dailyChestConfig.withdrawButtons) };
+}
+
+export function isWithdrawAmountEnabledByAdmin(amount) {
+    const amt = Number(amount);
+    if (!DAILY_CHEST_WITHDRAW_AMOUNTS.includes(amt)) return false;
+    const cfg = normalizeWithdrawButtonsConfig(dailyChestConfig.withdrawButtons);
+    return cfg[String(amt)] !== false;
+}
+
+export function getEnabledWithdrawAmounts() {
+    const cfg = normalizeWithdrawButtonsConfig(dailyChestConfig.withdrawButtons);
+    return DAILY_CHEST_WITHDRAW_AMOUNTS.filter(a => cfg[String(a)] !== false);
+}
+
+export function areAllWithdrawButtonsDisabled() {
+    return getEnabledWithdrawAmounts().length === 0;
+}
+
+export function getMinimumEnabledWithdrawAmount() {
+    const enabled = getEnabledWithdrawAmounts();
+    return enabled.length > 0 ? enabled[0] : null;
+}
+
+export function getSelectedChestWithdrawAmount() {
+    return selectedChestWithdrawAmount;
+}
+
+export function resolveDefaultWithdrawAmount(balance) {
+    const bal = Math.round((Number(balance) || 0) * 100) / 100;
+    if (
+        selectedChestWithdrawAmount !== null &&
+        DAILY_CHEST_WITHDRAW_AMOUNTS.includes(Number(selectedChestWithdrawAmount)) &&
+        isWithdrawAmountEnabledByAdmin(selectedChestWithdrawAmount) &&
+        bal >= Number(selectedChestWithdrawAmount)
+    ) {
+        return Number(selectedChestWithdrawAmount);
+    }
+    const enabled = getEnabledWithdrawAmounts();
+    for (const amt of enabled) {
+        if (bal >= amt) return amt;
+    }
+    return null;
+}
+
+export function updateDailyChestWithdrawAmountUI() {
+    if (typeof document === 'undefined') return;
+    const balance = Math.round((Number(currentProfile?.rewardCoinsBalance) || 0) * 100) / 100;
+    const isWithdrawnToday = Boolean(currentProfile && currentProfile.lastWithdrawalDate === getTodayDateString());
+    const allDisabled = areAllWithdrawButtonsDisabled();
+
+    if (allDisabled || isWithdrawnToday) {
+        selectedChestWithdrawAmount = null;
+    } else {
+        selectedChestWithdrawAmount = resolveDefaultWithdrawAmount(balance);
+    }
+
+    const disabledBanner = document.getElementById('chest-withdraw-disabled-banner');
+    const disabledText = document.getElementById('chest-withdraw-disabled-text');
+    if (disabledText) disabledText.textContent = WITHDRAWAL_TEMP_DISABLED_MESSAGE;
+    if (disabledBanner) {
+        disabledBanner.style.display = allDisabled ? 'flex' : 'none';
+    }
+
+    for (const amt of DAILY_CHEST_WITHDRAW_AMOUNTS) {
+        const btn = document.getElementById(`chest-withdraw-opt-${amt}`);
+        const statusEl = document.getElementById(`chest-withdraw-opt-status-${amt}`);
+        const enabledByAdmin = isWithdrawAmountEnabledByAdmin(amt);
+        const canAfford = balance >= amt;
+        const isLit = enabledByAdmin && canAfford && !isWithdrawnToday;
+        const isSelected = isLit && Number(selectedChestWithdrawAmount) === amt;
+
+        if (btn) {
+            btn.disabled = !isLit;
+            btn.classList?.toggle('is-lit', isLit);
+            btn.classList?.toggle('is-dimmed', !isLit);
+            btn.classList?.toggle('is-admin-disabled', !enabledByAdmin);
+            btn.classList?.toggle('is-selected', isSelected);
+            btn.setAttribute?.('aria-pressed', isSelected ? 'true' : 'false');
+        }
+        if (statusEl) {
+            if (!enabledByAdmin) {
+                statusEl.textContent = 'Desativado';
+            } else if (isWithdrawnToday) {
+                statusEl.textContent = 'Limite 1/dia';
+            } else if (!canAfford) {
+                statusEl.textContent = `Faltam ${formatBRLCurrency(amt - balance)}`;
+            } else if (isSelected) {
+                statusEl.textContent = 'Selecionado ✓';
+            } else {
+                statusEl.textContent = 'Disponível';
+            }
+        }
+    }
+
+    const activeAmt = (selectedChestWithdrawAmount && !allDisabled && !isWithdrawnToday) ? Number(selectedChestWithdrawAmount) : 0;
+    const withdrawModalAmount = document.getElementById('withdraw-modal-amount');
+    if (withdrawModalAmount) {
+        withdrawModalAmount.textContent = activeAmt > 0 ? formatBRLCurrency(activeAmt) : '—';
+    }
+    const withdrawModalBal = document.getElementById('withdraw-modal-balance');
+    if (withdrawModalBal) {
+        withdrawModalBal.textContent = formatBRLCurrency(balance);
+    }
+    const withdrawModalRem = document.getElementById('withdraw-modal-remaining');
+    if (withdrawModalRem) {
+        const remaining = activeAmt > 0 ? Math.round(Math.max(0, balance - activeAmt) * 100) / 100 : balance;
+        withdrawModalRem.textContent = formatBRLCurrency(remaining);
+    }
+    const pixKeyHint = document.getElementById('chest-pix-key-hint');
+    if (pixKeyHint) {
+        if (allDisabled) {
+            pixKeyHint.textContent = WITHDRAWAL_TEMP_DISABLED_MESSAGE;
+        } else if (activeAmt > 0) {
+            pixKeyHint.textContent = `Informe a chave correta para receber ${formatBRLCurrency(activeAmt)}`;
+        } else {
+            pixKeyHint.textContent = 'Atinja o valor de um botão liberado para receber via Pix';
+        }
+    }
+    const confirmBtn = document.getElementById('confirm-chest-withdraw-btn');
+    if (confirmBtn) {
+        if (allDisabled) {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i data-lucide="ban"></i> <span>Saque Desativado Temporariamente</span>';
+        } else if (isWithdrawnToday) {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i data-lucide="clock"></i> <span>Limite Diário Atingido (1/dia)</span>';
+        } else if (activeAmt > 0) {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = `<i data-lucide="check-circle-2"></i> <span>Confirmar Saque (${formatBRLCurrency(activeAmt)})</span>`;
+        } else {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i data-lucide="lock"></i> <span>Selecione um Valor</span>';
+        }
+    }
+}
+
+export function selectChestWithdrawAmount(amount) {
+    const amt = Number(amount);
+    if (!DAILY_CHEST_WITHDRAW_AMOUNTS.includes(amt)) return false;
+    if (areAllWithdrawButtonsDisabled() || !isWithdrawAmountEnabledByAdmin(amt)) {
+        updateDailyChestWithdrawAmountUI();
+        return false;
+    }
+    if (!currentProfile) return false;
+    const balance = Math.round((Number(currentProfile.rewardCoinsBalance) || 0) * 100) / 100;
+    if (currentProfile.lastWithdrawalDate === getTodayDateString()) {
+        updateDailyChestWithdrawAmountUI();
+        return false;
+    }
+    if (balance < amt) {
+        updateDailyChestWithdrawAmountUI();
+        return false;
+    }
+    selectedChestWithdrawAmount = amt;
+    updateDailyChestWithdrawAmountUI();
+    return true;
+}
+
 export function getDailyChestConfig() {
-    return { ...dailyChestConfig };
+    return {
+        ...dailyChestConfig,
+        withdrawButtons: normalizeWithdrawButtonsConfig(dailyChestConfig.withdrawButtons)
+    };
 }
 
 export function isDailyChestEnabled() {
@@ -54367,9 +54545,11 @@ export function getDailyChestRewardAmount() {
 export function applyDailyChestAdminConfig(cfg = dailyChestConfig) {
     const enabled = cfg?.enabled !== false;
     const rewardAmount = normalizeDailyChestRewardAmount(cfg?.rewardAmount ?? DEFAULT_DAILY_CHEST_REWARD);
+    const withdrawButtons = normalizeWithdrawButtonsConfig(cfg?.withdrawButtons ?? dailyChestConfig.withdrawButtons);
     dailyChestConfig = {
         enabled,
         rewardAmount,
+        withdrawButtons,
         updatedAt: Number(cfg?.updatedAt || 0),
         updatedBy: String(cfg?.updatedBy || '')
     };
@@ -54397,6 +54577,38 @@ export function applyDailyChestAdminConfig(cfg = dailyChestConfig) {
         if (rewardDisplay) rewardDisplay.textContent = formatBRLCurrency(rewardAmount);
         if (rewardInput) rewardInput.value = rewardAmount.toFixed(2);
 
+        const allWithdrawDisabled = DAILY_CHEST_WITHDRAW_AMOUNTS.every(a => withdrawButtons[String(a)] === false);
+        const toggleButtons = document.querySelectorAll('.admin-withdraw-tier-toggle-btn[data-withdraw-amount]');
+        toggleButtons.forEach((btn) => {
+            const amt = String(btn.dataset?.withdrawAmount || '');
+            const active = withdrawButtons[amt] !== false;
+            btn.classList?.toggle('is-active', active);
+            btn.classList?.toggle('is-off', !active);
+            btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+            const stateEl = btn.querySelector?.('.tier-state');
+            if (stateEl) {
+                stateEl.textContent = active ? 'Ativo' : 'Desativado';
+            } else {
+                btn.textContent = `${formatBRLCurrency(Number(amt) || 0)} • ${active ? 'Ativo' : 'Desativado'}`;
+            }
+        });
+        for (const amt of DAILY_CHEST_WITHDRAW_AMOUNTS) {
+            const singleBtn = document.getElementById(`admin-withdraw-btn-toggle-${amt}`);
+            if (!singleBtn) continue;
+            const active = withdrawButtons[String(amt)] !== false;
+            singleBtn.classList?.toggle('is-active', active);
+            singleBtn.classList?.toggle('is-off', !active);
+            singleBtn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+            const stateEl = singleBtn.querySelector?.('.tier-state');
+            if (stateEl) {
+                stateEl.textContent = active ? 'Ativo' : 'Desativado';
+            }
+        }
+        const statusNote1 = document.getElementById('admin-withdraw-buttons-status-note');
+        if (statusNote1) statusNote1.style.display = allWithdrawDisabled ? 'block' : 'none';
+        const statusNote2 = document.getElementById('admin-withdrawals-tiers-disabled-alert');
+        if (statusNote2) statusNote2.style.display = allWithdrawDisabled ? 'block' : 'none';
+
         const headerBtn = document.getElementById('daily-chest-header-btn');
         const readyDot = document.getElementById('daily-chest-ready-dot');
         if (!enabled) {
@@ -54410,6 +54622,7 @@ export function applyDailyChestAdminConfig(cfg = dailyChestConfig) {
             if (headerBtn) headerBtn.style.display = '';
         }
 
+        updateDailyChestWithdrawAmountUI();
         if (typeof updateDailyChestUI === 'function') {
             updateDailyChestUI();
         }
@@ -54448,6 +54661,7 @@ export async function adminSetDailyChestEnabled(enabled) {
     const payload = {
         enabled: nextEnabled,
         rewardAmount: getDailyChestRewardAmount(),
+        withdrawButtons: getWithdrawButtonsConfig(),
         updatedAt: now,
         updatedBy: currentUser?.email || currentUser?.uid || 'admin'
     };
@@ -54485,6 +54699,7 @@ export async function adminSetDailyChestRewardAmount(newAmount) {
     const payload = {
         enabled: isDailyChestEnabled(),
         rewardAmount: normalized,
+        withdrawButtons: getWithdrawButtonsConfig(),
         updatedAt: now,
         updatedBy: currentUser?.email || currentUser?.uid || 'admin'
     };
@@ -54511,6 +54726,54 @@ export async function adminAdjustDailyChestReward(delta = DAILY_CHEST_REWARD_STE
     return await adminSetDailyChestRewardAmount(next);
 }
 
+export async function adminSetWithdrawButtonEnabled(amount, enabled) {
+    if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+        showToast('Acesso Restrito', 'Apenas administradores podem ativar ou desativar os botões de saque.', 'red');
+        return { ok: false, reason: 'not_admin' };
+    }
+    const amt = Number(amount);
+    if (!DAILY_CHEST_WITHDRAW_AMOUNTS.includes(amt)) {
+        return { ok: false, reason: 'invalid_amount' };
+    }
+    const nextButtons = getWithdrawButtonsConfig();
+    nextButtons[String(amt)] = Boolean(enabled);
+    const now = Date.now();
+    const payload = {
+        enabled: isDailyChestEnabled(),
+        rewardAmount: getDailyChestRewardAmount(),
+        withdrawButtons: nextButtons,
+        updatedAt: now,
+        updatedBy: currentUser?.email || currentUser?.uid || 'admin'
+    };
+
+    applyDailyChestAdminConfig(payload);
+
+    if (typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+        await setDoc(doc(db, 'settings', 'daily_chest'), payload, { merge: true }).catch(e => {
+            console.warn('[VORTEX] Erro ao salvar status do botão de saque:', e);
+        });
+    }
+
+    const allOff = DAILY_CHEST_WITHDRAW_AMOUNTS.every(a => nextButtons[String(a)] === false);
+    if (allOff) {
+        showToast('Saque Desativado ⛔', WITHDRAWAL_TEMP_DISABLED_MESSAGE, 'orange');
+    } else {
+        showToast(
+            Boolean(enabled) ? `Saque ${formatBRLCurrency(amt)} Ativado!` : `Saque ${formatBRLCurrency(amt)} Desativado`,
+            Boolean(enabled)
+                ? `O botão de saque de ${formatBRLCurrency(amt)} agora está ativo para os usuários.`
+                : `O botão de saque de ${formatBRLCurrency(amt)} foi desativado no painel.`,
+            Boolean(enabled) ? 'green' : 'orange'
+        );
+    }
+    return { ok: true, amount: amt, enabled: Boolean(enabled), ...getDailyChestConfig() };
+}
+
+export async function adminToggleWithdrawButton(amount) {
+    const amt = Number(amount);
+    return await adminSetWithdrawButtonEnabled(amt, !isWithdrawAmountEnabledByAdmin(amt));
+}
+
 export function initDailyChestAdminControls() {
     if (!dailyChestAdminControlsBound && typeof document !== 'undefined') {
         dailyChestAdminControlsBound = true;
@@ -54532,6 +54795,14 @@ export function initDailyChestAdminControls() {
                 adminSetDailyChestRewardAmount(e.target.value);
             }
         });
+        document.querySelectorAll('[data-withdraw-amount]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const amt = Number(btn.dataset?.withdrawAmount);
+                if (DAILY_CHEST_WITHDRAW_AMOUNTS.includes(amt)) {
+                    adminToggleWithdrawButton(amt);
+                }
+            });
+        });
     }
     applyDailyChestAdminConfig(dailyChestConfig);
 }
@@ -54541,7 +54812,17 @@ if (typeof window !== 'undefined') {
     window.DAILY_CHEST_REWARD_MIN = DAILY_CHEST_REWARD_MIN;
     window.DAILY_CHEST_REWARD_MAX = DAILY_CHEST_REWARD_MAX;
     window.DAILY_CHEST_REWARD_STEP = DAILY_CHEST_REWARD_STEP;
+    window.DAILY_CHEST_WITHDRAW_AMOUNTS = DAILY_CHEST_WITHDRAW_AMOUNTS;
+    window.WITHDRAWAL_TEMP_DISABLED_MESSAGE = WITHDRAWAL_TEMP_DISABLED_MESSAGE;
     window.normalizeDailyChestRewardAmount = normalizeDailyChestRewardAmount;
+    window.normalizeWithdrawButtonsConfig = normalizeWithdrawButtonsConfig;
+    window.getWithdrawButtonsConfig = getWithdrawButtonsConfig;
+    window.isWithdrawAmountEnabledByAdmin = isWithdrawAmountEnabledByAdmin;
+    window.getEnabledWithdrawAmounts = getEnabledWithdrawAmounts;
+    window.areAllWithdrawButtonsDisabled = areAllWithdrawButtonsDisabled;
+    window.getSelectedChestWithdrawAmount = getSelectedChestWithdrawAmount;
+    window.selectChestWithdrawAmount = selectChestWithdrawAmount;
+    window.updateDailyChestWithdrawAmountUI = updateDailyChestWithdrawAmountUI;
     window.getDailyChestConfig = getDailyChestConfig;
     window.isDailyChestEnabled = isDailyChestEnabled;
     window.getDailyChestRewardAmount = getDailyChestRewardAmount;
@@ -54551,6 +54832,8 @@ if (typeof window !== 'undefined') {
     window.adminToggleDailyChestEnabled = adminToggleDailyChestEnabled;
     window.adminSetDailyChestRewardAmount = adminSetDailyChestRewardAmount;
     window.adminAdjustDailyChestReward = adminAdjustDailyChestReward;
+    window.adminSetWithdrawButtonEnabled = adminSetWithdrawButtonEnabled;
+    window.adminToggleWithdrawButton = adminToggleWithdrawButton;
     window.initDailyChestAdminControls = initDailyChestAdminControls;
 }
 
@@ -54561,11 +54844,17 @@ export function canClaimDailyChest() {
     return currentProfile.lastChestClaimDate !== today;
 }
 
-export function canWithdrawDailyChest() {
+export function canWithdrawDailyChest(amount = null) {
     if (!currentUser || !currentProfile) return false;
-    const balance = Number(currentProfile.rewardCoinsBalance) || 0;
+    if (areAllWithdrawButtonsDisabled()) return false;
     const today = getTodayDateString();
-    return balance >= 1.00 && currentProfile.lastWithdrawalDate !== today;
+    if (currentProfile.lastWithdrawalDate === today) return false;
+    const balance = Math.round((Number(currentProfile.rewardCoinsBalance) || 0) * 100) / 100;
+    if (amount !== null && amount !== undefined) {
+        const amt = Number(amount);
+        return isWithdrawAmountEnabledByAdmin(amt) && balance >= amt;
+    }
+    return getEnabledWithdrawAmounts().some(a => balance >= a);
 }
 
 export function updateDailyChestUI() {
@@ -54620,24 +54909,25 @@ export function updateDailyChestUI() {
             : '<i data-lucide="lock"></i> <span>Baú Desativado</span>';
     }
     const settingWithdrawBtn = document.getElementById('open-chest-withdraw-btn');
+    const allWithdrawDisabled = areAllWithdrawButtonsDisabled();
+    const minEnabledWithdraw = getMinimumEnabledWithdrawAmount();
+    const hasEligibleTier = !allWithdrawDisabled && getEnabledWithdrawAmounts().some(a => balance >= a);
     if (settingWithdrawBtn) {
-        if (balance >= 1.00) {
-            settingWithdrawBtn.style.display = 'inline-flex';
-            if (isWithdrawnToday) {
-                settingWithdrawBtn.disabled = true;
-                settingWithdrawBtn.title = 'Limite diário de 1 saque atingido hoje.';
-                settingWithdrawBtn.innerHTML = '<i data-lucide="clock"></i> <span>Saque Realizado (1/dia)</span>';
-            } else {
-                settingWithdrawBtn.disabled = false;
-                settingWithdrawBtn.title = 'Solicitar saque Pix de R$ 1,00';
-                settingWithdrawBtn.innerHTML = '<i data-lucide="banknote"></i> <span>Sacar R$ 1,00</span>';
-            }
+        settingWithdrawBtn.style.display = 'inline-flex';
+        settingWithdrawBtn.disabled = false;
+        if (allWithdrawDisabled) {
+            settingWithdrawBtn.title = WITHDRAWAL_TEMP_DISABLED_MESSAGE;
+            settingWithdrawBtn.innerHTML = '<i data-lucide="ban"></i> <span>Saque Desativado</span>';
+        } else if (isWithdrawnToday) {
+            settingWithdrawBtn.title = 'Limite diário de 1 saque atingido hoje.';
+            settingWithdrawBtn.innerHTML = '<i data-lucide="clock"></i> <span>Saque Realizado (1/dia)</span>';
+        } else if (hasEligibleTier) {
+            settingWithdrawBtn.title = 'Escolher valor e solicitar saque Pix (R$ 1,00 / R$ 5,00 / R$ 10,00)';
+            settingWithdrawBtn.innerHTML = '<i data-lucide="banknote"></i> <span>Sacar Pix</span>';
         } else {
-            settingWithdrawBtn.style.display = 'inline-flex';
-            settingWithdrawBtn.disabled = true;
-            const diff = Math.max(0, 1.00 - balance);
-            settingWithdrawBtn.title = `Faltam ${formatBRLCurrency(diff)} para atingir a meta de R$ 1,00.`;
-            settingWithdrawBtn.innerHTML = '<i data-lucide="lock"></i> <span>Meta: R$ 1,00</span>';
+            const diff = Math.max(0, (minEnabledWithdraw || 1) - balance);
+            settingWithdrawBtn.title = `Faltam ${formatBRLCurrency(diff)} para atingir a meta de ${formatBRLCurrency(minEnabledWithdraw || 1)}.`;
+            settingWithdrawBtn.innerHTML = `<i data-lucide="lock"></i> <span>Ver Saque (${formatBRLCurrency(minEnabledWithdraw || 1)})</span>`;
         }
     }
 
@@ -54693,44 +54983,47 @@ export function updateDailyChestUI() {
         }
     }
 
-    if (balance >= 1.00) {
+    if (allWithdrawDisabled) {
+        if (goalHint) {
+            goalHint.innerHTML = `<strong style="color:#f59e0b;">${WITHDRAWAL_TEMP_DISABLED_MESSAGE}</strong>`;
+        }
+        if (modalWithdrawBtn) {
+            modalWithdrawBtn.style.display = 'inline-flex';
+            modalWithdrawBtn.disabled = false;
+            modalWithdrawBtn.innerHTML = '<i data-lucide="ban"></i> <span>Saque Desativado ⛔</span>';
+        }
+    } else if (hasEligibleTier) {
         if (goalHint) {
             if (balance >= 2.00) {
-                goalHint.innerHTML = '🎉 <strong style="color:#ffe600;">Saldo acumulado (' + formatBRLCurrency(balance) + ')!</strong> O saldo não zera: você pode sacar R$ 1,00 por dia e o restante continuará seguro na sua conta até sacar tudo!';
+                goalHint.innerHTML = '🎉 <strong style="color:#ffe600;">Saldo acumulado (' + formatBRLCurrency(balance) + ')!</strong> Escolha R$ 1,00, R$ 5,00 ou R$ 10,00 (1 saque por dia) e o restante fica seguro na sua conta!';
             } else {
-                goalHint.innerHTML = '🎉 <strong style="color:#34c759;">Meta alcançada!</strong> Você já pode solicitar o saque de R$ 1,00 via Pix!';
+                goalHint.innerHTML = '🎉 <strong style="color:#34c759;">Meta alcançada!</strong> Você já pode solicitar seu saque via Pix!';
             }
         }
         if (modalWithdrawBtn) {
             modalWithdrawBtn.style.display = 'inline-flex';
+            modalWithdrawBtn.disabled = false;
             if (isWithdrawnToday) {
-                modalWithdrawBtn.disabled = true;
-                modalWithdrawBtn.innerHTML = '<i data-lucide="clock"></i> <span>Saque Realizado Hoje (Volte Amanhã)</span>';
+                modalWithdrawBtn.innerHTML = '<i data-lucide="clock"></i> <span>Saque Realizado Hoje (1/dia)</span>';
             } else {
-                modalWithdrawBtn.disabled = false;
-                modalWithdrawBtn.innerHTML = '<i data-lucide="banknote"></i> <span>Solicitar Saque de R$ 1,00 Pix 💸</span>';
+                modalWithdrawBtn.innerHTML = '<i data-lucide="banknote"></i> <span>Solicitar Saque Pix 💸</span>';
             }
         }
     } else {
-        const remainingDays = Math.ceil((1.00 - balance) / rewardAmount);
+        const targetAmt = minEnabledWithdraw || 1.00;
+        const remainingDays = Math.ceil((targetAmt - balance) / rewardAmount);
         if (goalHint) {
-            goalHint.textContent = `Faltam ${formatBRLCurrency(1.00 - balance)} (${remainingDays} dia(s) de baú) para liberar o saque Pix de R$ 1,00!`;
+            goalHint.textContent = `Faltam ${formatBRLCurrency(Math.max(0, targetAmt - balance))} (${remainingDays} dia(s) de baú) para liberar o saque Pix de ${formatBRLCurrency(targetAmt)}!`;
         }
         if (modalWithdrawBtn) {
-            modalWithdrawBtn.style.display = 'none';
+            modalWithdrawBtn.style.display = 'inline-flex';
+            modalWithdrawBtn.disabled = false;
+            modalWithdrawBtn.innerHTML = '<i data-lucide="banknote"></i> <span>Ver Opções de Saque</span>';
         }
     }
 
-    // 4. Modal de Saque Pix
-    const withdrawModalBal = document.getElementById('withdraw-modal-balance');
-    if (withdrawModalBal) {
-        withdrawModalBal.textContent = formatBRLCurrency(balance);
-    }
-    const withdrawModalRem = document.getElementById('withdraw-modal-remaining');
-    if (withdrawModalRem) {
-        const remaining = Math.round(Math.max(0, balance - 1.00) * 100) / 100;
-        withdrawModalRem.textContent = formatBRLCurrency(remaining);
-    }
+    // 4. Tela de Saque Pix (botões R$ 1 / R$ 5 / R$ 10 + banner de desativado)
+    updateDailyChestWithdrawAmountUI();
 
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
@@ -55115,15 +55408,8 @@ export function openDailyChestWithdrawModal() {
         showToast('Aviso', 'Faça login para solicitar saques.', 'orange');
         return;
     }
-    const balance = Number(currentProfile.rewardCoinsBalance) || 0;
-    if (balance < 1.00) {
-        showToast('Meta não atingida', `Você precisa de R$ 1,00 para sacar. Saldo atual: ${formatBRLCurrency(balance)}.`, 'orange');
-        return;
-    }
-    if (currentProfile.lastWithdrawalDate === getTodayDateString()) {
-        showToast('Limite Atingido', 'Você já realizou 1 saque hoje. O limite é de 1 saque por dia.', 'orange');
-        return;
-    }
+    const balance = Math.round((Number(currentProfile.rewardCoinsBalance) || 0) * 100) / 100;
+    selectedChestWithdrawAmount = areAllWithdrawButtonsDisabled() ? null : resolveDefaultWithdrawAmount(balance);
 
     const pixTypeSelect = document.getElementById('chest-pix-key-type');
     const pixInput = document.getElementById('chest-pix-key-input');
@@ -55234,17 +55520,17 @@ export async function claimDailyChestReward() {
     return true;
 }
 
-export async function submitChestWithdrawal() {
+export async function submitChestWithdrawal(explicitAmount = null) {
     if (!currentUser || !currentProfile) return;
-    const balance = Number(currentProfile.rewardCoinsBalance) || 0;
+    const balance = Math.round((Number(currentProfile.rewardCoinsBalance) || 0) * 100) / 100;
     const errorBanner = document.getElementById('chest-withdraw-error-msg');
 
-    if (balance < 1.00) {
+    if (areAllWithdrawButtonsDisabled()) {
         if (errorBanner) {
-            errorBanner.textContent = `Saldo insuficiente. A meta mínima para saque é de R$ 1,00 (Saldo atual: ${formatBRLCurrency(balance)}).`;
+            errorBanner.textContent = WITHDRAWAL_TEMP_DISABLED_MESSAGE;
             errorBanner.style.display = 'block';
         }
-        showToast('Meta não atingida', 'A meta mínima para saque é de R$ 1,00.', 'orange');
+        showToast('Saque Indisponível', WITHDRAWAL_TEMP_DISABLED_MESSAGE, 'orange');
         return;
     }
 
@@ -55257,6 +55543,39 @@ export async function submitChestWithdrawal() {
         showToast('Limite Diário', 'Você já realizou 1 saque hoje. Limite: 1 saque por dia.', 'orange');
         return;
     }
+
+    const chosenAmount = explicitAmount !== null && explicitAmount !== undefined
+        ? Number(explicitAmount)
+        : Number(selectedChestWithdrawAmount || resolveDefaultWithdrawAmount(balance));
+
+    if (!DAILY_CHEST_WITHDRAW_AMOUNTS.includes(chosenAmount)) {
+        if (errorBanner) {
+            errorBanner.textContent = 'Selecione um valor de saque válido (R$ 1,00, R$ 5,00 ou R$ 10,00).';
+            errorBanner.style.display = 'block';
+        }
+        showToast('Valor Inválido', 'Selecione R$ 1,00, R$ 5,00 ou R$ 10,00 para sacar.', 'orange');
+        return;
+    }
+
+    if (!isWithdrawAmountEnabledByAdmin(chosenAmount)) {
+        if (errorBanner) {
+            errorBanner.textContent = `O saque de ${formatBRLCurrency(chosenAmount)} está desativado temporariamente pela administração.`;
+            errorBanner.style.display = 'block';
+        }
+        showToast('Opção Desativada', `O saque de ${formatBRLCurrency(chosenAmount)} está desativado temporariamente.`, 'orange');
+        return;
+    }
+
+    if (balance < chosenAmount) {
+        if (errorBanner) {
+            errorBanner.textContent = `Saldo insuficiente para sacar ${formatBRLCurrency(chosenAmount)} (Saldo atual: ${formatBRLCurrency(balance)}).`;
+            errorBanner.style.display = 'block';
+        }
+        showToast('Meta não atingida', `Você precisa de pelo menos ${formatBRLCurrency(chosenAmount)} para sacar este valor.`, 'orange');
+        return;
+    }
+
+    selectedChestWithdrawAmount = chosenAmount;
 
     const pixKeyInput = document.getElementById('chest-pix-key-input');
     const pixTypeSelect = document.getElementById('chest-pix-key-type');
@@ -55278,15 +55597,16 @@ export async function submitChestWithdrawal() {
     if (submitBtn) submitBtn.disabled = true;
 
     try {
+        const remainingBalance = Math.round(Math.max(0, balance - chosenAmount) * 100) / 100;
         const withdrawalData = {
             uid: currentUser.uid,
             name: `${currentProfile.name || ''} ${currentProfile.surname || ''}`.trim() || 'Membro',
             username: currentProfile.username || '',
             pixKey: pixKey,
             pixKeyType: pixKeyType,
-            amount: 1.00,
+            amount: chosenAmount,
             previousBalance: balance,
-            remainingBalance: Math.round(Math.max(0, balance - 1.00) * 100) / 100,
+            remainingBalance: remainingBalance,
             status: 'pendente',
             createdAt: Date.now(),
             createdDate: today
@@ -55294,10 +55614,6 @@ export async function submitChestWithdrawal() {
 
         const docRef = await addDoc(collection(db, 'withdrawals'), withdrawalData);
         withdrawalData.id = docRef ? docRef.id : `wd_${Date.now()}`;
-
-        // Regra atualizada: Se tiver R$ 2,00 ou mais, NÃO zera!
-        // O valor restante permanece na conta até que o usuário saque tudo (limite de 1 saque por dia se o valor for alto).
-        const remainingBalance = Math.round(Math.max(0, balance - 1.00) * 100) / 100;
 
         currentProfile.pixKey = pixKey;
         currentProfile.pixKeyType = pixKeyType;
@@ -55338,8 +55654,8 @@ export async function submitChestWithdrawal() {
         listenToPendingWithdrawal(withdrawalData.id);
 
         const successMsg = remainingBalance > 0
-            ? ('Seu saque de R$ 1,00 foi solicitado via Pix! O saldo restante de ' + formatBRLCurrency(remainingBalance) + ' continua seguro na sua conta e poderá ser sacado amanhã (1 saque/dia).')
-            : 'Seu saque de R$ 1,00 foi enviado ao ADM e está em análise.';
+            ? (`Seu saque de ${formatBRLCurrency(chosenAmount)} foi solicitado via Pix! O saldo restante de ` + formatBRLCurrency(remainingBalance) + ' continua seguro na sua conta e poderá ser sacado amanhã (1 saque/dia).')
+            : `Seu saque de ${formatBRLCurrency(chosenAmount)} foi enviado ao ADM e está em análise.`;
 
         showToast('Saque em Análise ⏳', successMsg, 'green');
     } catch (err) {
@@ -55447,8 +55763,8 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
                     <button type="button" class="admin-revoke-withdrawal-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${itemAmount}">
                         <i data-lucide="rotate-ccw"></i> Revogar Saque
                     </button>
-                    <button type="button" class="admin-mark-paid-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}">
-                        <i data-lucide="check"></i> Marcar como Pago (R$ 1,00)
+                    <button type="button" class="admin-mark-paid-btn" data-id="${escapeHTML(item.id)}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${itemAmount}">
+                        <i data-lucide="check"></i> Marcar como Pago (${formatBRLCurrency(itemAmount)})
                     </button>
                 </div>
             `;
@@ -55510,7 +55826,8 @@ export function renderAdminWithdrawals(filter = 'all', searchQuery = '') {
             e.stopPropagation();
             const id = btn.dataset.id;
             const uid = btn.dataset.uid;
-            await adminMarkWithdrawalPaid(id, uid);
+            const amount = Number(btn.dataset.amount) || 1.00;
+            await adminMarkWithdrawalPaid(id, uid, amount);
         });
     });
 
@@ -55732,11 +56049,25 @@ export async function adminRejectWithdrawal(withdrawalId, userUid, amount = null
     });
 }
 
-export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
+export async function adminMarkWithdrawalPaid(withdrawalId, userUid, amount = null) {
     if (!withdrawalId) return;
     try {
+        const localWd = adminWithdrawalsList.find(w => w.id === withdrawalId) || null;
+        let resolvedAmount = Math.round((Number(amount || localWd?.amount || 1.00) || 1.00) * 100) / 100;
+        if (!amount && !localWd?.amount && typeof getDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            try {
+                const wdSnap = await getDoc(doc(db, 'withdrawals', withdrawalId));
+                if (wdSnap && wdSnap.exists()) {
+                    const data = wdSnap.data() || {};
+                    if (Number(data.amount) > 0) {
+                        resolvedAmount = Math.round(Number(data.amount) * 100) / 100;
+                    }
+                }
+            } catch (_) {}
+        }
         const paidAt = Date.now();
-        const paidMessage = 'Seu saque de R$ 1,00 do Baú Diário foi pago com sucesso pela administração da VORTEX VIP!';
+        const paidLabel = formatBRLCurrency(resolvedAmount);
+        const paidMessage = `Seu saque de ${paidLabel} do Baú Diário foi pago com sucesso pela administração da VORTEX VIP!`;
         if (typeof updateDoc === 'function' && typeof db !== 'undefined') {
             await updateDoc(doc(db, 'withdrawals', withdrawalId), {
                 status: 'concluido',
@@ -55752,7 +56083,7 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
                     lastWithdrawalOutcome: {
                         id: withdrawalId,
                         status: 'concluido',
-                        amount: 1.00,
+                        amount: resolvedAmount,
                         message: paidMessage,
                         at: paidAt
                     }
@@ -55763,6 +56094,7 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
                     type: 'withdrawal_paid',
                     title: 'Saque Pix Pago! 💸',
                     message: paidMessage,
+                    amount: resolvedAmount,
                     read: false,
                     createdAt: paidAt,
                     author: 'Administração VORTEX VIP'
@@ -55778,7 +56110,7 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
                 currentProfile.lastWithdrawalOutcome = {
                     id: withdrawalId,
                     status: 'concluido',
-                    amount: 1.00,
+                    amount: resolvedAmount,
                     message: paidMessage,
                     at: paidAt
                 };
@@ -55788,7 +56120,7 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
                     localStorage.removeItem('vortex_pending_withdrawal');
                 }
             } catch (_) {}
-            handleWithdrawalPaidRealtime({ id: withdrawalId, amount: 1.00 });
+            handleWithdrawalPaidRealtime({ id: withdrawalId, amount: resolvedAmount });
         }
 
         const found = adminWithdrawalsList.find(w => w.id === withdrawalId);
@@ -55799,7 +56131,7 @@ export async function adminMarkWithdrawalPaid(withdrawalId, userUid) {
         updateAdminWithdrawalsBadge();
         const searchVal = document.getElementById('admin-withdrawals-search-input')?.value || '';
         renderAdminWithdrawals(currentAdminWithdrawalsFilter, searchVal);
-        showToast('Saque Pago! ✅', 'Saque marcado como concluído e notificação enviada ao membro!', 'green');
+        showToast('Saque Pago! ✅', `Saque de ${paidLabel} marcado como concluído e notificação enviada ao membro!`, 'green');
     } catch (err) {
         console.error('Erro ao pagar saque:', err);
         showToast('Erro', 'Não foi possível marcar o saque como pago.', 'red');
@@ -55929,9 +56261,12 @@ export function handleWithdrawalPaidRealtime(withdrawalData = {}) {
     const subtitleEl = document.getElementById('withdrawal-review-subtitle');
     const subBadge = document.getElementById('withdrawal-review-sub-badge');
 
+    const paidAmount = Math.round((Number(withdrawalData?.amount) || 1.00) * 100) / 100;
+    const paidLabel = formatBRLCurrency(paidAmount);
+
     if (badgeTextEl) badgeTextEl.textContent = 'PAGAMENTO CONCLUÍDO ✅';
     if (titleEl) titleEl.innerHTML = '✅ Saque Pix Pago! 💸';
-    if (subtitleEl) subtitleEl.textContent = 'Seu saque de R$ 1,00 foi pago com sucesso pela administração da VORTEX VIP!';
+    if (subtitleEl) subtitleEl.textContent = `Seu saque de ${paidLabel} foi pago com sucesso pela administração da VORTEX VIP!`;
     if (subBadge) subBadge.innerHTML = '<i data-lucide="check"></i>';
 
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -55944,7 +56279,7 @@ export function handleWithdrawalPaidRealtime(withdrawalData = {}) {
             updateDailyChestUI();
         }
         if (typeof showToast === 'function') {
-            showToast('Saque Pix Pago! 💸', 'O valor de R$ 1,00 foi transferido com sucesso!', 'green');
+            showToast('Saque Pix Pago! 💸', `O valor de ${paidLabel} foi transferido com sucesso!`, 'green');
         }
     }, 2500);
     if (hideTimer && typeof hideTimer.unref === 'function') hideTimer.unref();
@@ -56116,7 +56451,13 @@ export function initDailyChestControls() {
     document.getElementById('daily-chest-withdraw-modal')?.addEventListener('click', (e) => {
         if (e.target && e.target.id === 'daily-chest-withdraw-modal') closeDailyChestWithdrawModal();
     });
-    document.getElementById('confirm-chest-withdraw-btn')?.addEventListener('click', submitChestWithdrawal);
+    document.getElementById('confirm-chest-withdraw-btn')?.addEventListener('click', () => submitChestWithdrawal());
+
+    for (const amt of DAILY_CHEST_WITHDRAW_AMOUNTS) {
+        document.getElementById(`chest-withdraw-opt-${amt}`)?.addEventListener('click', () => {
+            selectChestWithdrawAmount(amt);
+        });
+    }
 
     // Auto-save do Tipo de Chave Pix (CPF, Telefone, E-mail, Chave Aleatória, CNPJ - v1.0.276)
     const pixTypeSelect = document.getElementById('chest-pix-key-type');
@@ -59967,7 +60308,7 @@ export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
     const name = encodeURIComponent(getEggPlazaCurrentUserName());
-    return `egg-plaza-3d.html?v=1.0.420&uid=${uid}&balance=${bal}&name=${name}`;
+    return `egg-plaza-3d.html?v=1.0.421&uid=${uid}&balance=${bal}&name=${name}`;
 }
 
 export function updateEggPlazaParentUI() {

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.420",
-  "build": 420,
-  "releaseDate": "2026-12-21",
-  "notes": "Otimizações de desempenho, velocidade, estabilidade e latência (build minificado dist/, compressão HTTP br/gzip, keep-alive, cache imutável, gtag diferido, modulepreload, splash/LCP acelerado, inicialização em lotes ociosos, animações GPU-composited e anti-CLS) + IA Quantum Master padrão oficial no FAB ✦ + correções de Podcasts e Playlists (v1.0.420)"
+  "version": "1.0.421",
+  "build": 421,
+  "releaseDate": "2026-12-26",
+  "notes": "Tela de Saque do Baú Diário com 3 botões selecionáveis (R$ 1,00, R$ 5,00 e R$ 10,00) apagados até atingir o saldo e acesos/clicáveis ao atingir, regra de 1 saque/dia, controle individual no Painel ADM (aba Controles e aba Saques Baú) e aviso 'O saque está desativado temporariamente.' quando todos estiverem desativados (v1.0.421)"
 }
