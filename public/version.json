@@ -1,6 +1,6 @@
 {
-  "version": "1.0.423",
-  "build": 423,
+  "version": "1.0.424",
+  "build": 424,
   "releaseDate": "2026-12-26",
-  "notes": "Regras de ganhos atualizadas: Roleta de Natal (R$ 1,00 e R$ 0,50 difíceis, Presente Misterioso ??? mais raro), Roleta da Sorte (R$ 0,50 difícil, R$ 0,05/0,10/0,15/0,25 e Giro Extra médios, Tente Mais fácil, segundo R$ 0,05 virou R$ 0,00 super fácil) e Tigrinho VIP (mín. R$ 20,00 depositados via Pix R$ 10/20/30, aposta máx. R$ 5,00, limite antivício de 8 giros a cada 5 dias úteis, chance dinâmica por valor/giros, saldo separado com zeramento em 24h parado e reembolso no Baú travado ao gastar em qualquer jogo) (v1.0.423)"
+  "notes": "Removido card de Depósito Pix da tela do Baú Diário + som de moedas (/sounds/chest-coins.mp3) no resgate do Caça Diamantes + limpeza automática de IDs fantasmas ao fixar Shorts no canal (corrige falso 'Limite de 3 Shorts Fixados') (v1.0.424)"
 }

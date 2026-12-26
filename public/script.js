@@ -17529,7 +17529,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'suporte'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.423';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.424';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -27255,7 +27255,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.423';
+export const CURRENT_APP_VERSION = '1.0.424';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -54285,6 +54285,7 @@ export function playCoinRewardSound() {
         const audio = preloadDailyChestCoinSound();
         if (audio && typeof audio.play === 'function') {
             try {
+                if (typeof audio.pause === 'function') audio.pause();
                 audio.currentTime = 0;
                 audio.volume = 0.95;
                 const playPromise = audio.play();
@@ -59751,7 +59752,6 @@ export function initTigrinhoControls() {
 
     for (const amt of CHEST_DEPOSIT_AMOUNTS) {
         document.getElementById(`tigrinho-deposit-${amt}`)?.addEventListener('click', () => openChestDepositPixCheckout(amt));
-        document.getElementById(`chest-deposit-btn-${amt}`)?.addEventListener('click', () => openChestDepositPixCheckout(amt));
     }
     document.getElementById('daily-chest-refund-btn')?.addEventListener('click', () => requestChestDepositRefund());
 
@@ -59845,6 +59845,9 @@ export function playMinesExplosionSound() {
 export function playMinesCashoutFanfare() {
     try {
         if (typeof window === 'undefined') return;
+        if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.soundEnabled === false) {
+            return;
+        }
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = window.__vortexAudioCtx || new AudioCtx();
@@ -59933,6 +59936,7 @@ export function startMinesGame() {
     // Deduz aposta do saldo de moedas reais do usuário e trava eventual reembolso de depósito
     currentProfile.rewardCoinsBalance = Math.max(0, Math.round((balance - minesCurrentBet) * 100) / 100);
     lockDepositRefundOnGameSpend('diamante');
+    preloadDailyChestCoinSound();
     updateMinesUI();
     updateDailyChestUI();
     renderGamesCategory();
@@ -60164,6 +60168,7 @@ export function cashoutMinesGame(isPerfectWin = false) {
     }
 
     playMinesCashoutFanfare();
+    playCoinRewardSound();
     if (navigator.vibrate) navigator.vibrate([50, 30, 80, 40, 100]);
 
     renderMinesGrid();
@@ -60849,7 +60854,7 @@ export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
     const name = encodeURIComponent(getEggPlazaCurrentUserName());
-    return `egg-plaza-3d.html?v=1.0.423&uid=${uid}&balance=${bal}&name=${name}`;
+    return `egg-plaza-3d.html?v=1.0.424&uid=${uid}&balance=${bal}&name=${name}`;
 }
 
 export function updateEggPlazaParentUI() {
@@ -68179,6 +68184,28 @@ export async function setUserLevel(targetLevel, uid = currentUser?.uid) {
     return getUserLevelInfo(existingDoc ? { ...existingDoc, uid: targetUid, level: safeLevel, xp: newXp } : { uid: targetUid, level: safeLevel, xp: newXp });
 }
 
+export function getValidPinnedShortIds(rawPinnedIds, ownerUid = '') {
+    const rawList = Array.isArray(rawPinnedIds) ? rawPinnedIds : [];
+    const seen = new Set();
+    const posts = Array.isArray(cachedFeedPosts) ? cachedFeedPosts : [];
+    const valid = [];
+    for (const item of rawList) {
+        const idStr = String(item || '').trim();
+        if (!idStr || seen.has(idStr)) continue;
+        seen.add(idStr);
+        const post = posts.find(p => p && String(p.id) === idStr);
+        if (!post) continue;
+        if (ownerUid && String(post.authorUid || '') !== String(ownerUid)) continue;
+        if (classifyChannelPostFormat(post) !== 'shorts') continue;
+        valid.push(idStr);
+    }
+    return valid;
+}
+
+if (typeof window !== 'undefined') {
+    window.getValidPinnedShortIds = getValidPinnedShortIds;
+}
+
 export async function togglePinChannelShort(postId) {
     if (!currentUser?.uid || !postId) return { success: false, reason: 'invalid' };
     const idStr = String(postId);
@@ -68193,9 +68220,7 @@ export async function togglePinChannelShort(postId) {
         return { success: false, reason: 'not_short' };
     }
 
-    const currentPinned = Array.isArray(currentProfile?.channelPinnedShorts)
-        ? currentProfile.channelPinnedShorts.map(String).filter(Boolean)
-        : [];
+    const currentPinned = getValidPinnedShortIds(currentProfile?.channelPinnedShorts, currentUser.uid);
     const alreadyPinned = currentPinned.includes(idStr);
 
     if (!alreadyPinned && currentPinned.length >= MAX_PINNED_SHORTS) {
@@ -68363,8 +68388,8 @@ export function getChannelMediaPostsForUser(uid, tab = 'inicio', playlistFilter 
     const channelItems = userPosts.filter(p => p.type === 'video' || ['short', 'video', 'podcast'].includes(String(p.channelFormat || '').toLowerCase()) || classifyChannelPostFormat(p) === 'podcasts');
 
     const ownerData = userData || getEffectiveChannelUserData(uid);
-    const pinnedIds = (isChannelFeatureUnlocked(ownerData, 'pin_shorts') && Array.isArray(ownerData?.channelPinnedShorts))
-        ? ownerData.channelPinnedShorts.map(String).slice(0, MAX_PINNED_SHORTS)
+    const pinnedIds = isChannelFeatureUnlocked(ownerData, 'pin_shorts')
+        ? getValidPinnedShortIds(ownerData?.channelPinnedShorts, uid).slice(0, MAX_PINNED_SHORTS)
         : [];
     const sortPinnedShortsFirst = (list) => {
         if (!pinnedIds.length) return list;
@@ -75017,6 +75042,21 @@ export async function deleteChannelManagedPost(postId) {
     if (!idStr) return false;
     const deleted = await deletePost(idStr);
     if (!deleted) return false;
+    if (Array.isArray(currentProfile?.channelPinnedShorts) && currentProfile.channelPinnedShorts.map(String).includes(idStr)) {
+        const cleaned = currentProfile.channelPinnedShorts.map(String).filter(id => id && id !== idStr);
+        currentProfile.channelPinnedShorts = cleaned;
+        if (activeChannelUid === currentUser?.uid && activeChannelUserData) {
+            activeChannelUserData.channelPinnedShorts = cleaned;
+        }
+        if (currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+            try {
+                await setDoc(doc(db, 'users', currentUser.uid), {
+                    channelPinnedShorts: cleaned,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (_) {}
+        }
+    }
     if (activeChannelManageEditPostId === idStr) {
         activeChannelManageEditPostId = null;
     }
