@@ -277,6 +277,12 @@ const SCRATCHCARD_PACK_QTY = 10;
 const SCRATCHCARD_PACK_PRICE_BRL = 5.00;
 const SCRATCHCARD_PACK_LABEL = 'Pacote 10 Raspadinhas VORTEX VIP Milionária';
 
+const CHEST_DEPOSIT_PACKS = {
+    10: { amount: 10.00, label: 'Depósito Baú/Tigrinho R$ 10,00' },
+    20: { amount: 20.00, label: 'Depósito Baú/Tigrinho R$ 20,00' },
+    30: { amount: 30.00, label: 'Depósito Baú/Tigrinho R$ 30,00' }
+};
+
 function normalizeChannelMemberFeePercent(raw) {
     if (raw === undefined || raw === null || raw === '') return DEFAULT_CHANNEL_MEMBER_FEE_PERCENT;
     const num = Number(raw);
@@ -717,6 +723,98 @@ async function activateScratchcardPackInFirestore(uid, paymentId, qty = SCRATCHC
 }
 
 /**
+ * Credita depósito em dinheiro real (R$ 10 / R$ 20 / R$ 30) para o Baú / Tigrinho VIP (idempotente)
+ */
+async function activateChestDepositInFirestore(uid, paymentId, amount = 10.00) {
+    if (!uid || !paymentId) return { alreadyCredited: false, skipped: true };
+    const safeUid = String(uid);
+    const safePaymentId = String(paymentId);
+    const resolvedAmount = Math.round((Number(amount) || 0) * 100) / 100;
+    const now = Date.now();
+
+    if (!db) {
+        return {
+            alreadyCredited: false,
+            serverCredited: false,
+            amount: resolvedAmount,
+            newDepositBalance: resolvedAmount,
+            newDepositedTotal: resolvedAmount,
+            refundableDepositBalance: resolvedAmount
+        };
+    }
+
+    try {
+        const payRef = db.collection('chest_deposit_payments').doc(safePaymentId);
+        const existingSnap = await payRef.get();
+        if (existingSnap.exists && existingSnap.data()?.credited === true) {
+            const existing = existingSnap.data() || {};
+            return {
+                alreadyCredited: true,
+                serverCredited: true,
+                amount: Number(existing.amount || resolvedAmount),
+                newDepositBalance: Number(existing.newDepositBalance ?? resolvedAmount),
+                newDepositedTotal: Number(existing.newDepositedTotal ?? resolvedAmount),
+                refundableDepositBalance: Number(existing.refundableDepositBalance ?? resolvedAmount)
+            };
+        }
+
+        const userRef = db.collection('users').doc(safeUid);
+        const userSnap = await userRef.get();
+        const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+        const prevDepositBalance = Math.max(0, Math.round((Number(userData.tigrinhoDepositBalance) || 0) * 100) / 100);
+        const prevDepositedTotal = Math.max(0, Math.round((Number(userData.tigrinhoDepositedTotal) || 0) * 100) / 100);
+        const prevRefundable = Math.max(0, Math.round((Number(userData.refundableDepositBalance) || 0) * 100) / 100);
+
+        const newDepositBalance = Math.round((prevDepositBalance + resolvedAmount) * 100) / 100;
+        const newDepositedTotal = Math.round((prevDepositedTotal + resolvedAmount) * 100) / 100;
+        const newRefundableBalance = Math.round((prevRefundable + resolvedAmount) * 100) / 100;
+
+        await payRef.set({
+            paymentId: safePaymentId,
+            uid: safeUid,
+            amount: resolvedAmount,
+            newDepositBalance,
+            newDepositedTotal,
+            refundableDepositBalance: newRefundableBalance,
+            status: 'approved',
+            credited: true,
+            approvedAt: now
+        }, { merge: true });
+
+        await userRef.set({
+            tigrinhoDepositBalance: newDepositBalance,
+            tigrinhoDepositedTotal: newDepositedTotal,
+            refundableDepositBalance: newRefundableBalance,
+            tigrinhoDepositLocked: false,
+            lastChestDepositPaymentId: safePaymentId,
+            lastChestDepositAt: now
+        }, { merge: true });
+
+        await db.collection('notifications').add({
+            toUid: safeUid,
+            type: 'chest_deposit',
+            title: `Depósito Pix de R$ ${resolvedAmount.toFixed(2).replace('.', ',')} Confirmado! 💰`,
+            message: `Seu depósito foi creditado no saldo do Baú/Tigrinho VIP! Saldo depositado: R$ ${newDepositBalance.toFixed(2).replace('.', ',')}. Você pode reembolsar antes de usar em qualquer jogo.`,
+            read: false,
+            createdAt: now,
+            author: 'VORTEX VIP'
+        }).catch(() => {});
+
+        return {
+            alreadyCredited: false,
+            serverCredited: true,
+            amount: resolvedAmount,
+            newDepositBalance,
+            newDepositedTotal,
+            refundableDepositBalance: newRefundableBalance
+        };
+    } catch (e) {
+        console.error('[CHEST DEPOSIT PIX] Erro ao creditar depósito no Firestore:', e);
+        return { alreadyCredited: false, serverCredited: false, error: e.message };
+    }
+}
+
+/**
  * Ativa Plano PRO (R$ 19,90/mês) ou VIP (R$ 49,90/mês) após pagamento Pix aprovado (idempotente)
  */
 async function activateLivePlanInFirestore(uid, paymentId, tier, amount) {
@@ -1128,6 +1226,12 @@ app.post('/api/mercadopago-webhook', async (req, res) => {
                         const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || SCRATCHCARD_PACK_PRICE_BRL);
                         if (uid && qty > 0) {
                             await activateScratchcardPackInFirestore(uid, paymentId, qty, amount);
+                        }
+                    } else if (mpData.metadata?.type === 'chest_deposit') {
+                        const uid = mpData.metadata?.uid;
+                        const amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
+                        if (uid && amount > 0) {
+                            await activateChestDepositInFirestore(uid, paymentId, amount);
                         }
                     } else {
                         const uid = mpData.metadata?.uid;
@@ -1850,6 +1954,162 @@ app.get('/api/scratchcard-payment-status/:id', async (req, res) => {
     } catch (err) {
         console.error('Erro ao verificar status do pagamento da Raspadinha:', err);
         res.status(500).json({ error: 'Erro ao consultar pagamento das Raspadinhas.' });
+    }
+});
+
+// 5g-4. Criação de Pagamento Pix Real para Depósito do Baú / Tigrinho VIP (R$ 10,00 | R$ 20,00 | R$ 30,00)
+app.post('/api/create-chest-deposit-pix', async (req, res) => {
+    try {
+        const mpAccessToken = requireMercadoPagoAccessToken(res);
+        if (!mpAccessToken) return;
+
+        const { uid, amount, name, cpf, email } = req.body || {};
+        if (!uid) {
+            return res.status(400).json({ error: 'UID do usuário é obrigatório.' });
+        }
+
+        const pack = CHEST_DEPOSIT_PACKS[Number(amount)];
+        if (!pack) {
+            return res.status(400).json({ error: 'Valor de depósito inválido. Escolha R$ 10,00, R$ 20,00 ou R$ 30,00.' });
+        }
+
+        const cleanCpf = String(cpf || '').replace(/\D/g, '');
+        if (cleanCpf.length !== 11) {
+            return res.status(400).json({ error: 'CPF inválido. Informe os 11 dígitos.' });
+        }
+
+        const payerEmail = (email && String(email).includes('@')) ? String(email).trim() : 'cliente@vortex.vip';
+        const nameParts = String(name || 'Usuário VORTEX').trim().split(/\s+/);
+        const firstName = nameParts[0] || 'Usuário';
+        const lastName = nameParts.slice(1).join(' ') || 'VIP';
+
+        const host = req.get('host') || '';
+        const isPublicDomain = host && !host.includes('localhost') && !host.includes('127.0.0.1');
+
+        const paymentPayload = {
+            transaction_amount: pack.amount,
+            description: `${pack.label} - VORTEX VIP`,
+            payment_method_id: 'pix',
+            payer: {
+                email: payerEmail,
+                first_name: firstName,
+                last_name: lastName,
+                identification: {
+                    type: 'CPF',
+                    number: cleanCpf
+                }
+            },
+            ...(isPublicDomain ? { notification_url: `${req.protocol}://${host}/api/mercadopago-webhook` } : {}),
+            metadata: {
+                type: 'chest_deposit',
+                uid: String(uid),
+                amount: pack.amount
+            }
+        };
+
+        const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${mpAccessToken}`,
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': `${uid}_chestdep_${pack.amount}_${Date.now()}`
+            },
+            body: JSON.stringify(paymentPayload)
+        });
+
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            console.error('Erro Mercado Pago Pix Depósito Baú:', mpData);
+            return res.status(mpRes.status).json({
+                error: mpData.message || 'Erro ao gerar Pix de depósito.',
+                details: mpData
+            });
+        }
+
+        const pointOfInteraction = mpData.point_of_interaction || {};
+        const transactionData = pointOfInteraction.transaction_data || {};
+
+        if (db && mpData.id) {
+            db.collection('chest_deposit_payments').doc(String(mpData.id)).set({
+                paymentId: String(mpData.id),
+                uid: String(uid),
+                amount: pack.amount,
+                status: mpData.status || 'pending',
+                credited: false,
+                createdAt: Date.now()
+            }, { merge: true }).catch(() => {});
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            amount: pack.amount,
+            label: pack.label,
+            qr_code: transactionData.qr_code || '',
+            qr_code_base64: transactionData.qr_code_base64 || '',
+            ticket_url: transactionData.ticket_url || ''
+        });
+    } catch (err) {
+        console.error('Erro ao gerar Pix de Depósito Baú:', err);
+        res.status(500).json({ error: 'Erro interno ao gerar pagamento Pix de depósito.' });
+    }
+});
+
+// 5g-5. Consulta de Status do Pix de Depósito do Baú / Tigrinho VIP
+app.get('/api/chest-deposit-payment-status/:id', async (req, res) => {
+    const paymentId = req.params.id;
+    if (!paymentId) return res.status(400).json({ error: 'ID do pagamento não informado.' });
+
+    const mpAccessToken = requireMercadoPagoAccessToken(res);
+    if (!mpAccessToken) return;
+
+    try {
+        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+            headers: {
+                'Authorization': `Bearer ${mpAccessToken}`
+            }
+        });
+        const mpData = await mpRes.json();
+        if (!mpRes.ok) {
+            return res.status(mpRes.status).json(mpData);
+        }
+
+        let uid = mpData.metadata?.uid || '';
+        let amount = Number(mpData.transaction_amount || mpData.metadata?.amount || 0);
+
+        if ((!uid || !amount) && db) {
+            try {
+                const paySnap = await db.collection('chest_deposit_payments').doc(String(paymentId)).get();
+                if (paySnap.exists) {
+                    const pData = paySnap.data() || {};
+                    uid = uid || pData.uid || '';
+                    amount = amount || Number(pData.amount || 0);
+                }
+            } catch (_) {}
+        }
+
+        const isApproved = mpData.status === 'approved';
+        let actRes = null;
+        if (isApproved && uid && amount > 0) {
+            actRes = await activateChestDepositInFirestore(uid, paymentId, amount);
+        }
+
+        res.json({
+            id: mpData.id,
+            status: mpData.status,
+            status_detail: mpData.status_detail,
+            isApproved,
+            uid: uid || null,
+            amount: actRes?.amount || amount,
+            newDepositBalance: actRes?.newDepositBalance ?? null,
+            newDepositedTotal: actRes?.newDepositedTotal ?? null,
+            refundableDepositBalance: actRes?.refundableDepositBalance ?? null,
+            alreadyCredited: Boolean(actRes?.alreadyCredited),
+            serverCredited: Boolean(actRes?.serverCredited)
+        });
+    } catch (err) {
+        console.error('Erro ao verificar status do depósito Baú:', err);
+        res.status(500).json({ error: 'Erro ao consultar pagamento de depósito.' });
     }
 });
 

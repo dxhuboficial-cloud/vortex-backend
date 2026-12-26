@@ -2,7 +2,7 @@
    VORTEX VIP ⚡ - Service Worker Oficial PWA
    ========================================================================== */
 
-const CACHE_NAME = 'vortex-vip-v1.0.421';
+const CACHE_NAME = 'vortex-vip-v1.0.423';
 
 // App Shell enxuto para instalação/atualização rápida em redes móveis (~2MB mais leve);
 // páginas secundárias, ícones extras e sons são armazenados sob demanda pelo cache-first local.
@@ -10,8 +10,8 @@ const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/privacy.html',
-  '/style.css?v=1.0.421',
-  '/script.js?v=1.0.421',
+  '/style.css?v=1.0.423',
+  '/script.js?v=1.0.423',
   '/manifest.json',
   '/icons/vortex-vip-192.png',
   '/icons/ia-quantum-master.jpg',
@@ -76,13 +76,19 @@ function safeCachePut(cache, request, response) {
   }
 }
 
+const STANDALONE_HTML_PATHS = ['/privacy.html', '/terms.html', '/manual.html', '/rules.html', '/egg-plaza-3d.html'];
+
+function isStandaloneHtmlPath(pathname) {
+  return STANDALONE_HTML_PATHS.includes(pathname);
+}
+
 function isAppShellHtmlPath(pathname) {
-  return pathname === '/' || pathname === '/index.html' || pathname === '/privacy.html' || pathname === '/terms.html' || pathname === '/manual.html' || pathname === '/rules.html' || pathname === '/egg-plaza-3d.html';
+  return pathname === '/' || pathname === '/index.html' || isStandaloneHtmlPath(pathname);
 }
 
 function getAppShellFallbackKey(url) {
   if (!url) return '/index.html';
-  if (['/privacy.html', '/terms.html', '/manual.html', '/rules.html', '/egg-plaza-3d.html'].includes(url.pathname)) {
+  if (isStandaloneHtmlPath(url.pathname)) {
     return url.pathname;
   }
   return '/index.html';
@@ -94,6 +100,11 @@ function matchAppShellCache(cache, request, url) {
     const fallbackKey = getAppShellFallbackKey(url);
     return cache.match(fallbackKey).then((fallbackCached) => {
       if (fallbackCached) return fallbackCached;
+      // Páginas HTML independentes (ex: /egg-plaza-3d.html, /terms.html) NUNCA devem cair no index.html ('/'),
+      // pois o index.html possui CSP frame-ancestors 'none' e bloqueia iframes internos.
+      if (url && isStandaloneHtmlPath(url.pathname)) {
+        return null;
+      }
       if (fallbackKey !== '/') return cache.match('/');
       return null;
     });
@@ -104,6 +115,9 @@ function matchAnyAppShellFallback(url) {
   const fallbackKey = getAppShellFallbackKey(url);
   return caches.match(fallbackKey).then((cached) => {
     if (cached) return cached;
+    if (url && isStandaloneHtmlPath(url.pathname)) {
+      return createOfflineFallbackResponse('Offline', 503);
+    }
     if (fallbackKey !== '/') {
       return caches.match('/').then((rootCached) => rootCached || createOfflineFallbackResponse('Offline', 503));
     }
@@ -156,7 +170,8 @@ self.addEventListener('fetch', (event) => {
           }
           return fetch(request).then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
-              safeCachePut(cache, request, networkResponse.clone());
+              const cacheKey = isStandaloneHtmlPath(url.pathname) ? url.pathname : request;
+              safeCachePut(cache, cacheKey, networkResponse.clone());
             }
             return networkResponse;
           });
@@ -176,7 +191,8 @@ self.addEventListener('fetch', (event) => {
           }
           return fetch(request).then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
-              safeCachePut(cache, request, networkResponse.clone());
+              const cacheKey = isStandaloneHtmlPath(url.pathname) ? url.pathname : request;
+              safeCachePut(cache, cacheKey, networkResponse.clone());
             }
             return networkResponse;
           });

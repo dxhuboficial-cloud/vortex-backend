@@ -17529,7 +17529,7 @@ export const QUANTUM_MASTER_API_CONFIG = {
     endpointPath: '/api/v1/chat',
     useCase: 'suporte'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.421';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.423';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -24586,6 +24586,9 @@ export function switchAdminTab(tabName) {
     }
     if (tabName === 'withdrawals') {
         loadAdminWithdrawals().then(() => renderAdminWithdrawals());
+        if (typeof loadAdminDepositRefunds === 'function') {
+            loadAdminDepositRefunds().then(() => renderAdminDepositRefunds());
+        }
     }
     if (tabName === 'channel-payouts') {
         loadAdminChannelPayouts().then(() => renderAdminChannelPayouts());
@@ -27252,7 +27255,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.421';
+export const CURRENT_APP_VERSION = '1.0.423';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -52209,27 +52212,27 @@ export let luckyWheelCurrentAngle = 0;
 export let isLuckyWheelSpinning = false;
 
 export const LUCKY_WHEEL_SLICES = [
-    { label: '+R$ 0,10', type: 'money', value: 0.10, bg: '#00e676', text: '#000', icon: '🪙', weight: 25 },
-    { label: 'Giro Extra', type: 'extra_spin', value: 1, bg: '#ffd600', text: '#000', icon: '🌟', weight: 15 },
-    { label: '+R$ 0,05', type: 'money', value: 0.05, bg: '#00b0ff', text: '#000', icon: '🪙', weight: 25 },
-    { label: '+R$ 0,25', type: 'money', value: 0.25, bg: '#d500f9', text: '#fff', icon: '💎', weight: 4 },
-    { label: 'Tente Mais', type: 'try_again', value: 0, bg: '#37474f', text: '#fff', icon: '🍀', weight: 5 },
+    { label: '+R$ 0,10', type: 'money', value: 0.10, bg: '#00e676', text: '#000', icon: '🪙', weight: 9 },
+    { label: 'Giro Extra', type: 'extra_spin', value: 1, bg: '#ffd600', text: '#000', icon: '🌟', weight: 9 },
+    { label: '+R$ 0,05', type: 'money', value: 0.05, bg: '#00b0ff', text: '#000', icon: '🪙', weight: 10 },
+    { label: '+R$ 0,25', type: 'money', value: 0.25, bg: '#d500f9', text: '#fff', icon: '💎', weight: 7 },
+    { label: 'Tente Mais', type: 'try_again', value: 0, bg: '#37474f', text: '#fff', icon: '🍀', weight: 18 },
     { label: '+R$ 0,15', type: 'money', value: 0.15, bg: '#00c853', text: '#000', icon: '🪙', weight: 8 },
-    { label: '+R$ 0,50', type: 'money', value: 0.50, bg: '#ff9100', text: '#000', icon: '⚡', weight: 2 },
-    { label: '+R$ 0,05', type: 'money', value: 0.05, bg: '#2979ff', text: '#fff', icon: '🪙', weight: 16 }
+    { label: '+R$ 0,50', type: 'money', value: 0.50, bg: '#ff9100', text: '#000', icon: '⚡', weight: 1 },
+    { label: 'R$ 0,00', type: 'zero', value: 0, bg: '#475569', text: '#fff', icon: '💨', weight: 38 }
 ];
 
 export let christmasWheelCurrentAngle = 0;
 export let isChristmasWheelSpinning = false;
 
 export const CHRISTMAS_WHEEL_SLICES = [
-    { id: 'cash_1', label: '🎁 R$ 1,00', type: 'money', value: 1.00, bg: '#dc2626', text: '#ffffff', icon: '🎁', weight: 50 },
-    { id: 'gift_25', label: '🎁 R$ 0,25', type: 'money', value: 0.25, bg: '#15803d', text: '#ffffff', icon: '🎁', weight: 12 },
-    { id: 'spin_2x', label: '🎄 2× Giro', type: 'extra_spin', value: 2, bg: '#eab308', text: '#000000', icon: '🎄', weight: 10 },
-    { id: 'nothing_0', label: '❄️ 0% Nada', type: 'nothing', value: 0, bg: '#334155', text: '#e2e8f0', icon: '❄️', weight: 13.5 },
-    { id: 'gift_50', label: '🎁 R$ 0,50', type: 'money', value: 0.50, bg: '#0284c7', text: '#ffffff', icon: '🎁', weight: 8 },
-    { id: 'spin_3x', label: '🎅 3× Giro', type: 'extra_spin', value: 3, bg: '#f97316', text: '#ffffff', icon: '🎅', weight: 6 },
-    { id: 'mystery_gift', label: '🎁 ???', type: 'mystery_christmas_jackpot', value: 10.00, bg: '#7c3aed', text: '#fde047', icon: '❓', weight: 0.5 }
+    { id: 'cash_1', label: '🎁 R$ 1,00', type: 'money', value: 1.00, bg: '#dc2626', text: '#ffffff', icon: '🎁', weight: 2 },
+    { id: 'gift_25', label: '🎁 R$ 0,25', type: 'money', value: 0.25, bg: '#15803d', text: '#ffffff', icon: '🎁', weight: 16 },
+    { id: 'spin_2x', label: '🎄 2× Giro', type: 'extra_spin', value: 2, bg: '#eab308', text: '#000000', icon: '🎄', weight: 20 },
+    { id: 'nothing_0', label: '❄️ 0% Nada', type: 'nothing', value: 0, bg: '#334155', text: '#e2e8f0', icon: '❄️', weight: 48 },
+    { id: 'gift_50', label: '🎁 R$ 0,50', type: 'money', value: 0.50, bg: '#0284c7', text: '#ffffff', icon: '🎁', weight: 3.8 },
+    { id: 'spin_3x', label: '🎅 3× Giro', type: 'extra_spin', value: 3, bg: '#f97316', text: '#ffffff', icon: '🎅', weight: 10 },
+    { id: 'mystery_gift', label: '🎁 ???', type: 'mystery_christmas_jackpot', value: 10.00, bg: '#7c3aed', text: '#fde047', icon: '❓', weight: 0.2 }
 ];
 
 export const SCRATCHCARD_FREE_DAILY_LIMIT = 3;
@@ -52262,6 +52265,14 @@ export const TIGRINHO_SYMBOLS = [
 ];
 export const TIGRINHO_BLANK_SYMBOL = { id: 'blank', name: 'Vazio', icon: '✦', multiplier: 0, isBlank: true };
 export const TIGRINHO_FORTUNE_CLOSE_CHANCE = 0.45;
+export const CHEST_DEPOSIT_AMOUNTS = [10, 20, 30];
+export const TIGRINHO_MIN_DEPOSIT_TO_PLAY = 20.00;
+export const TIGRINHO_MAX_BET = 5.00;
+export const TIGRINHO_MAX_WIN_CAP_LIMIT = 30.00;
+export const TIGRINHO_MAX_SPINS_PER_WINDOW = 8;
+export const TIGRINHO_WINDOW_BUSINESS_DAYS = 5;
+export const TIGRINHO_IDLE_WIN_EXPIRE_MS = 24 * 60 * 60 * 1000;
+export let adminDepositRefundsList = [];
 let tigrinhoBigWinAnimFrame = null;
 let tigrinhoBigWinTimer = null;
 
@@ -53454,6 +53465,28 @@ window.handleCallSwitchedToVideo = handleCallSwitchedToVideo;
     window.handleTigrinhoWin = handleTigrinhoWin;
     window.evaluateTigrinhoPaylines = evaluateTigrinhoPaylines;
     window.initTigrinhoControls = initTigrinhoControls;
+    window.CHEST_DEPOSIT_AMOUNTS = CHEST_DEPOSIT_AMOUNTS;
+    window.TIGRINHO_MIN_DEPOSIT_TO_PLAY = TIGRINHO_MIN_DEPOSIT_TO_PLAY;
+    window.TIGRINHO_MAX_BET = TIGRINHO_MAX_BET;
+    window.TIGRINHO_MAX_WIN_CAP_LIMIT = TIGRINHO_MAX_WIN_CAP_LIMIT;
+    window.TIGRINHO_MAX_SPINS_PER_WINDOW = TIGRINHO_MAX_SPINS_PER_WINDOW;
+    window.TIGRINHO_WINDOW_BUSINESS_DAYS = TIGRINHO_WINDOW_BUSINESS_DAYS;
+    window.TIGRINHO_IDLE_WIN_EXPIRE_MS = TIGRINHO_IDLE_WIN_EXPIRE_MS;
+    window.countBusinessDaysBetween = countBusinessDaysBetween;
+    window.getTigrinhoActiveWindowSpins = getTigrinhoActiveWindowSpins;
+    window.getTigrinhoRemainingSpins = getTigrinhoRemainingSpins;
+    window.computeTigrinhoWinProbability = computeTigrinhoWinProbability;
+    window.computeTigrinhoMaxWinCap = computeTigrinhoMaxWinCap;
+    window.checkTigrinhoIdleWinExpiration = checkTigrinhoIdleWinExpiration;
+    window.lockDepositRefundOnGameSpend = lockDepositRefundOnGameSpend;
+    window.canRequestDepositRefund = canRequestDepositRefund;
+    window.openChestDepositPixCheckout = openChestDepositPixCheckout;
+    window.updateChestDepositAndRefundUI = updateChestDepositAndRefundUI;
+    window.requestChestDepositRefund = requestChestDepositRefund;
+    window.loadAdminDepositRefunds = loadAdminDepositRefunds;
+    window.renderAdminDepositRefunds = renderAdminDepositRefunds;
+    window.adminApproveDepositRefund = adminApproveDepositRefund;
+    window.adminRejectDepositRefund = adminRejectDepositRefund;
     try {
         Object.defineProperty(window, 'tigrinhoCurrentBet', {
             get: () => tigrinhoCurrentBet,
@@ -55022,8 +55055,9 @@ export function updateDailyChestUI() {
         }
     }
 
-    // 4. Tela de Saque Pix (botões R$ 1 / R$ 5 / R$ 10 + banner de desativado)
+    // 4. Tela de Saque Pix (botões R$ 1 / R$ 5 / R$ 10 + banner de desativado) + Depósito/Reembolso
     updateDailyChestWithdrawAmountUI();
+    updateChestDepositAndRefundUI();
 
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
@@ -57237,7 +57271,7 @@ export async function handleLuckyWheelWin(prize) {
     let resMsg = "";
     let resIcon = prize.icon || "🎉";
 
-    if (prize.type === "money") {
+    if (prize.type === "money" && Number(prize.value) > 0) {
         const prizeVal = Number(prize.value) || 0;
         const currentBal = Number(currentProfile.rewardCoinsBalance) || 0;
         const newBal = Math.round((currentBal + prizeVal) * 100) / 100;
@@ -57253,6 +57287,12 @@ export async function handleLuckyWheelWin(prize) {
             try { navigator.vibrate([100, 50, 100, 50, 200]); } catch (_) {}
         }
         showToast("Roleta da Sorte 🎡", "Parabéns! Você ganhou +" + formatBRLCurrency(prizeVal) + "!", "green");
+    } else if (prize.type === "zero" || (prize.type === "money" && Number(prize.value) <= 0)) {
+        resTitle = "💨 R$ 0,00";
+        resMsg = "Você tirou R$ 0,00 desta vez. Tente novamente no próximo giro!";
+        resIcon = prize.icon || "💨";
+        playGameLossSound();
+        showToast("Roleta da Sorte 🎡", "Você tirou R$ 0,00 desta vez.", "orange");
     } else if (prize.type === "extra_spin") {
         currentProfile.luckyWheelExtraSpins = (currentProfile.luckyWheelExtraSpins || 0) + 1;
         resTitle = "🌟 GIRO EXTRA!";
@@ -58381,10 +58421,368 @@ export function playTigrinhoWinFanfare(isBigWin = false) {
     } catch (_) {}
 }
 
+export function countBusinessDaysBetween(startMs, endMs) {
+    const start = Number(startMs);
+    const end = Number(endMs);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+    const d = new Date(start);
+    d.setHours(0, 0, 0, 0);
+    const endDay = new Date(end);
+    endDay.setHours(0, 0, 0, 0);
+    let count = 0;
+    while (d.getTime() < endDay.getTime()) {
+        d.setDate(d.getDate() + 1);
+        const day = d.getDay();
+        if (day !== 0 && day !== 6) {
+            count++;
+        }
+    }
+    return count;
+}
+
+export function getTigrinhoActiveWindowSpins(nowMs = Date.now()) {
+    const raw = Array.isArray(currentProfile?.tigrinhoSpinTimestamps) ? currentProfile.tigrinhoSpinTimestamps : [];
+    return raw.filter(ts => {
+        const num = Number(ts);
+        return Number.isFinite(num) && countBusinessDaysBetween(num, nowMs) < TIGRINHO_WINDOW_BUSINESS_DAYS;
+    });
+}
+
+export function getTigrinhoRemainingSpins(nowMs = Date.now()) {
+    return Math.max(0, TIGRINHO_MAX_SPINS_PER_WINDOW - getTigrinhoActiveWindowSpins(nowMs).length);
+}
+
+export function computeTigrinhoWinProbability({ betAmount, spinsUsedInWindow = 0, totalDeposited = 0 } = {}) {
+    if (Number(totalDeposited) <= 0) return 0;
+    const bet = Math.max(0.05, Math.min(TIGRINHO_MAX_BET, Number(betAmount) || 0.10));
+    const betRatio = Math.max(0, Math.min(1, (bet - 0.05) / (TIGRINHO_MAX_BET - 0.05)));
+    const raw = 0.48 - (betRatio * 0.24) - (Math.max(0, Number(spinsUsedInWindow) || 0) * 0.025);
+    return Math.round(Math.max(0.06, Math.min(0.50, raw)) * 1000) / 1000;
+}
+
+export function computeTigrinhoMaxWinCap({ totalDeposited = 0 } = {}) {
+    const dep = Number(totalDeposited) || 0;
+    if (dep <= 0) return 0;
+    return Math.min(TIGRINHO_MAX_WIN_CAP_LIMIT, Math.round(dep * 100) / 100);
+}
+
+export function checkTigrinhoIdleWinExpiration(nowMs = Date.now()) {
+    if (!currentProfile) return { expired: false, expiredAmount: 0 };
+    const winBal = Math.round((Number(currentProfile.tigrinhoWinBalance) || 0) * 100) / 100;
+    const lastTs = Number(currentProfile.tigrinhoWinLastUpdatedAt || 0);
+    if (winBal > 0 && lastTs > 0 && (nowMs - lastTs) >= TIGRINHO_IDLE_WIN_EXPIRE_MS) {
+        currentProfile.tigrinhoWinBalance = 0;
+        const hist = Array.isArray(currentProfile.tigrinhoBalanceHistory) ? [...currentProfile.tigrinhoBalanceHistory] : [];
+        hist.unshift({
+            type: 'expired_24h',
+            amount: winBal,
+            balanceAfter: 0,
+            label: 'Saldo Tigrinho zerado (parado por 24h)',
+            at: nowMs
+        });
+        currentProfile.tigrinhoBalanceHistory = hist.slice(0, 20);
+        currentProfile.tigrinhoWinLastUpdatedAt = nowMs;
+        if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && currentUser?.uid) {
+            updateDoc(doc(db, 'users', currentUser.uid), {
+                tigrinhoWinBalance: 0,
+                tigrinhoWinLastUpdatedAt: nowMs,
+                tigrinhoBalanceHistory: currentProfile.tigrinhoBalanceHistory
+            }).catch(() => {});
+        }
+        return { expired: true, expiredAmount: winBal };
+    }
+    return { expired: false, expiredAmount: 0 };
+}
+
+export function lockDepositRefundOnGameSpend(gameName = 'jogo') {
+    if (!currentProfile) return false;
+    const prevRefundable = Math.round((Number(currentProfile.refundableDepositBalance) || 0) * 100) / 100;
+    const alreadyLocked = currentProfile.tigrinhoDepositLocked === true && prevRefundable <= 0;
+    if (alreadyLocked) return false;
+
+    currentProfile.refundableDepositBalance = 0;
+    currentProfile.tigrinhoDepositLocked = true;
+    currentProfile.tigrinhoDepositLockedReason = String(gameName || 'jogo');
+
+    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && currentUser?.uid) {
+        updateDoc(doc(db, 'users', currentUser.uid), {
+            refundableDepositBalance: 0,
+            tigrinhoDepositLocked: true,
+            tigrinhoDepositLockedReason: currentProfile.tigrinhoDepositLockedReason
+        }).catch(() => {});
+    }
+    if (typeof updateChestDepositAndRefundUI === 'function') updateChestDepositAndRefundUI();
+    return true;
+}
+
+export function canRequestDepositRefund() {
+    if (!currentUser || !currentProfile) return false;
+    const refundable = Math.round((Number(currentProfile.refundableDepositBalance) || 0) * 100) / 100;
+    return refundable > 0 && currentProfile.tigrinhoDepositLocked !== true && !currentProfile.hasPendingDepositRefund;
+}
+
+export function openChestDepositPixCheckout(amount) {
+    const amt = Number(amount);
+    if (!CHEST_DEPOSIT_AMOUNTS.includes(amt)) {
+        showToast('Valor Inválido', 'Escolha R$ 10,00, R$ 20,00 ou R$ 30,00 para depositar.', 'orange');
+        return null;
+    }
+    if (!currentUser) {
+        showToast('Login necessário', 'Entre na sua conta para fazer um depósito via Pix.', 'red');
+        return null;
+    }
+    const depositCfg = {
+        kind: 'chest_deposit',
+        amount: amt,
+        title: `Depósito Baú / Tigrinho VIP`,
+        priceLabel: formatBRLCurrency(amt),
+        description: `Valor creditado no saldo depositado do Baú para desbloquear o Tigrinho VIP (mínimo R$ 20,00). Reembolsável antes de gastar em qualquer jogo.`
+    };
+    openLivePixCheckoutModal(depositCfg);
+    return depositCfg;
+}
+
+export function updateChestDepositAndRefundUI() {
+    if (typeof document === 'undefined') return;
+    const depositBal = Math.round((Number(currentProfile?.tigrinhoDepositBalance) || 0) * 100) / 100;
+    const depositedTotal = Math.round((Number(currentProfile?.tigrinhoDepositedTotal) || 0) * 100) / 100;
+    const refundable = Math.round((Number(currentProfile?.refundableDepositBalance) || 0) * 100) / 100;
+    const isPendingRefund = Boolean(currentProfile?.hasPendingDepositRefund);
+    const canRefund = canRequestDepositRefund();
+
+    const chestDepEl = document.getElementById('daily-chest-deposit-balance-val');
+    if (chestDepEl) chestDepEl.textContent = formatBRLCurrency(depositBal);
+
+    const refundBtn = document.getElementById('daily-chest-refund-btn');
+    if (refundBtn) {
+        refundBtn.style.display = canRefund ? 'inline-flex' : 'none';
+        refundBtn.textContent = `↩️ Reembolsar ${formatBRLCurrency(refundable)}`;
+    }
+
+    const reviewBanner = document.getElementById('daily-chest-refund-review-banner');
+    if (reviewBanner) {
+        reviewBanner.style.display = isPendingRefund ? 'flex' : 'none';
+    }
+
+    const lockedHint = document.getElementById('daily-chest-refund-locked-hint');
+    if (lockedHint) {
+        const showLocked = !canRefund && !isPendingRefund && depositedTotal > 0 && currentProfile?.tigrinhoDepositLocked === true;
+        lockedHint.style.display = showLocked ? 'block' : 'none';
+    }
+}
+
+export async function requestChestDepositRefund(options = {}) {
+    if (!currentUser || !currentProfile) {
+        showToast('Aviso', 'Faça login para solicitar reembolso.', 'orange');
+        return { ok: false, reason: 'not_logged_in' };
+    }
+    if (!canRequestDepositRefund()) {
+        showToast('Reembolso Indisponível', 'O reembolso só está disponível para saldo depositado ainda não utilizado em nenhum jogo.', 'orange');
+        return { ok: false, reason: 'not_refundable' };
+    }
+    const amount = Math.round((Number(currentProfile.refundableDepositBalance) || 0) * 100) / 100;
+    const pixKey = String(options.pixKey || currentProfile.pixKey || document.getElementById('chest-pix-key-input')?.value || '').trim();
+    const pixKeyType = String(options.pixKeyType || currentProfile.pixKeyType || document.getElementById('chest-pix-key-type')?.value || 'cpf').toLowerCase();
+    if (!pixKey) {
+        showToast('Chave Pix Necessária', 'Informe sua chave Pix na tela de Saque ou no perfil antes de pedir reembolso.', 'orange');
+        return { ok: false, reason: 'missing_pix_key' };
+    }
+
+    const now = Date.now();
+    const refundData = {
+        uid: currentUser.uid,
+        name: `${currentProfile.name || ''} ${currentProfile.surname || ''}`.trim() || 'Membro',
+        username: currentProfile.username || '',
+        amount,
+        pixKey,
+        pixKeyType,
+        status: 'em_analise',
+        createdAt: now
+    };
+
+    let createdId = `ref_${now}`;
+    if (typeof addDoc === 'function' && typeof collection === 'function' && typeof db !== 'undefined' && db) {
+        try {
+            const refDoc = await addDoc(collection(db, 'deposit_refunds'), refundData);
+            if (refDoc?.id) createdId = refDoc.id;
+        } catch (err) {
+            console.warn('[VORTEX] Erro ao registrar reembolso:', err);
+        }
+    }
+    refundData.id = createdId;
+
+    const prevDepBal = Math.round((Number(currentProfile.tigrinhoDepositBalance) || 0) * 100) / 100;
+    const nextDepBal = Math.max(0, Math.round((prevDepBal - amount) * 100) / 100);
+    currentProfile.tigrinhoDepositBalance = nextDepBal;
+    currentProfile.refundableDepositBalance = 0;
+    currentProfile.hasPendingDepositRefund = true;
+    currentProfile.pendingDepositRefund = refundData;
+
+    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined' && db) {
+        await updateDoc(doc(db, 'users', currentUser.uid), {
+            tigrinhoDepositBalance: nextDepBal,
+            refundableDepositBalance: 0,
+            hasPendingDepositRefund: true,
+            pendingDepositRefund: refundData
+        }).catch(() => {});
+    }
+
+    updateChestDepositAndRefundUI();
+    updateTigrinhoUI();
+    showToast('Reembolso em Análise ⏳', 'Seu pedido de reembolso está em análise pelos administradores da VORTEX VIP ⚡.', 'blue');
+    return { ok: true, id: createdId, refund: refundData };
+}
+
+export async function loadAdminDepositRefunds() {
+    try {
+        if (typeof query !== 'function' || typeof collection !== 'function' || typeof getDocs !== 'function' || typeof db === 'undefined') {
+            return adminDepositRefundsList;
+        }
+        const q = query(collection(db, 'deposit_refunds'), limit(50));
+        const snap = await getDocs(q);
+        adminDepositRefundsList = (snap?.docs || []).map(d => ({ id: d.id, ...d.data() }));
+        adminDepositRefundsList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        return adminDepositRefundsList;
+    } catch (e) {
+        console.warn('[VORTEX] Erro ao carregar reembolsos:', e);
+        return [];
+    }
+}
+
+export function renderAdminDepositRefunds() {
+    const container = document.getElementById('admin-refunds-list');
+    if (!container) return;
+    if (!adminDepositRefundsList.length) {
+        container.innerHTML = '<div class="admin-empty-state"><p>Nenhum pedido de reembolso no momento.</p></div>';
+        return;
+    }
+    container.innerHTML = adminDepositRefundsList.map(item => {
+        const status = item.status || 'em_analise';
+        const isPending = status === 'em_analise' || status === 'pendente';
+        const badge = status === 'aprovado'
+            ? '<span class="admin-badge-resolved">Aprovado ✅</span>'
+            : (status === 'recusado'
+                ? '<span class="admin-badge-rejected">Recusado ❌</span>'
+                : '<span class="admin-badge-pending">Em Análise ⏳</span>');
+        const amtLabel = formatBRLCurrency(Number(item.amount) || 0);
+        return `
+            <div class="admin-withdrawal-card admin-refund-card" data-id="${escapeHTML(item.id || '')}">
+                <div class="admin-withdrawal-header">
+                    <div>
+                        <div class="admin-withdrawal-name">${escapeHTML(item.name || 'Membro')} <span style="color:#94a3b8;font-size:0.8rem;">${escapeHTML(item.username || '')}</span></div>
+                        <div class="admin-withdrawal-username">Chave Pix (${escapeHTML(item.pixKeyType || 'pix')}): ${escapeHTML(item.pixKey || '')}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="admin-withdrawal-amount-badge">${amtLabel}</span>
+                        ${badge}
+                    </div>
+                </div>
+                ${isPending ? `
+                    <div class="admin-withdrawal-actions">
+                        <button type="button" class="admin-reject-withdrawal-btn admin-reject-refund-btn" data-id="${escapeHTML(item.id || '')}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${Number(item.amount) || 0}">Recusar ❌</button>
+                        <button type="button" class="admin-mark-paid-btn admin-approve-refund-btn" data-id="${escapeHTML(item.id || '')}" data-uid="${escapeHTML(item.uid || '')}" data-amount="${Number(item.amount) || 0}">Aprovar Reembolso ✅</button>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('');
+
+    container.querySelectorAll('.admin-approve-refund-btn').forEach(btn => {
+        btn.addEventListener('click', () => adminApproveDepositRefund(btn.dataset.id, btn.dataset.uid, Number(btn.dataset.amount) || 0));
+    });
+    container.querySelectorAll('.admin-reject-refund-btn').forEach(btn => {
+        btn.addEventListener('click', () => adminRejectDepositRefund(btn.dataset.id, btn.dataset.uid, Number(btn.dataset.amount) || 0));
+    });
+}
+
+export async function adminApproveDepositRefund(refundId, userUid, amount = 0) {
+    if (!refundId) return { ok: false };
+    const now = Date.now();
+    const amt = Math.round((Number(amount) || 0) * 100) / 100;
+    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await updateDoc(doc(db, 'deposit_refunds', refundId), { status: 'aprovado', resolvedAt: now }).catch(() => {});
+        if (userUid) {
+            await updateDoc(doc(db, 'users', userUid), {
+                hasPendingDepositRefund: false,
+                pendingDepositRefund: null
+            }).catch(() => {});
+            await addDoc(collection(db, 'notifications'), {
+                toUid: userUid,
+                type: 'deposit_refund_approved',
+                title: 'Reembolso Aprovado! ✅',
+                message: `Seu reembolso de ${formatBRLCurrency(amt)} foi aprovado pela administração da VORTEX VIP!`,
+                amount: amt,
+                read: false,
+                createdAt: now,
+                author: 'Administração VORTEX VIP'
+            }).catch(() => {});
+        }
+    }
+    const found = adminDepositRefundsList.find(r => r.id === refundId);
+    if (found) found.status = 'aprovado';
+    if (currentUser?.uid === userUid && currentProfile) {
+        currentProfile.hasPendingDepositRefund = false;
+        currentProfile.pendingDepositRefund = null;
+        updateChestDepositAndRefundUI();
+    }
+    renderAdminDepositRefunds();
+    showToast('Reembolso Aprovado ✅', `Reembolso de ${formatBRLCurrency(amt)} aprovado!`, 'green');
+    return { ok: true, id: refundId, status: 'aprovado' };
+}
+
+export async function adminRejectDepositRefund(refundId, userUid, amount = 0) {
+    if (!refundId) return { ok: false };
+    const now = Date.now();
+    const found = adminDepositRefundsList.find(r => r.id === refundId);
+    const amt = Math.round((Number(amount || found?.amount) || 0) * 100) / 100;
+    if (typeof updateDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+        await updateDoc(doc(db, 'deposit_refunds', refundId), { status: 'recusado', resolvedAt: now }).catch(() => {});
+        if (userUid) {
+            let baseDep = 0;
+            if (typeof getDoc === 'function') {
+                try {
+                    const uSnap = await getDoc(doc(db, 'users', userUid));
+                    if (uSnap?.exists()) baseDep = Number(uSnap.data()?.tigrinhoDepositBalance) || 0;
+                } catch (_) {}
+            }
+            const restored = Math.round((baseDep + amt) * 100) / 100;
+            await updateDoc(doc(db, 'users', userUid), {
+                tigrinhoDepositBalance: restored,
+                refundableDepositBalance: amt,
+                tigrinhoDepositLocked: false,
+                hasPendingDepositRefund: false,
+                pendingDepositRefund: null
+            }).catch(() => {});
+            await addDoc(collection(db, 'notifications'), {
+                toUid: userUid,
+                type: 'deposit_refund_rejected',
+                title: 'Reembolso Recusado ❌',
+                message: `Seu pedido de reembolso de ${formatBRLCurrency(amt)} foi recusado e o saldo voltou para sua conta.`,
+                amount: amt,
+                read: false,
+                createdAt: now,
+                author: 'Administração VORTEX VIP'
+            }).catch(() => {});
+        }
+    }
+    if (found) found.status = 'recusado';
+    if (currentUser?.uid === userUid && currentProfile) {
+        currentProfile.tigrinhoDepositBalance = Math.round(((Number(currentProfile.tigrinhoDepositBalance) || 0) + amt) * 100) / 100;
+        currentProfile.refundableDepositBalance = amt;
+        currentProfile.tigrinhoDepositLocked = false;
+        currentProfile.hasPendingDepositRefund = false;
+        currentProfile.pendingDepositRefund = null;
+        updateChestDepositAndRefundUI();
+    }
+    renderAdminDepositRefunds();
+    showToast('Reembolso Recusado ❌', `Saldo de ${formatBRLCurrency(amt)} devolvido ao usuário.`, 'orange');
+    return { ok: true, id: refundId, status: 'recusado' };
+}
+
 export function setTigrinhoBet(amount) {
     let val = Number(amount) || 0.10;
     val = Math.round(val * 100) / 100;
-    val = Math.max(0.05, Math.min(5.00, val));
+    val = Math.max(0.05, Math.min(TIGRINHO_MAX_BET, val));
     tigrinhoCurrentBet = val;
     if (typeof window !== 'undefined') {
         window.tigrinhoCurrentBet = val;
@@ -58493,16 +58891,57 @@ export function switchActiveGame(gameId, options = {}) {
 }
 
 export function updateTigrinhoUI() {
-    const balance = Number(currentProfile?.rewardCoinsBalance) || 0;
+    checkTigrinhoIdleWinExpiration();
+    const depositBalance = Math.round((Number(currentProfile?.tigrinhoDepositBalance) || 0) * 100) / 100;
+    const totalDeposited = Math.round((Number(currentProfile?.tigrinhoDepositedTotal) || 0) * 100) / 100;
+    const winBalance = Math.round((Number(currentProfile?.tigrinhoWinBalance) || 0) * 100) / 100;
+    const spinsLeft = getTigrinhoRemainingSpins();
+    const unlocked = totalDeposited >= TIGRINHO_MIN_DEPOSIT_TO_PLAY;
 
     const userBalEl = document.getElementById('tigrinho-user-balance-val');
     if (userBalEl) {
-        userBalEl.textContent = formatBRLCurrency(balance);
+        userBalEl.textContent = formatBRLCurrency(depositBalance);
+    }
+
+    const winBalEl = document.getElementById('tigrinho-win-balance-val');
+    if (winBalEl) {
+        winBalEl.textContent = formatBRLCurrency(winBalance);
     }
 
     const lastWinEl = document.getElementById('tigrinho-last-win-val');
     if (lastWinEl) {
         lastWinEl.textContent = formatBRLCurrency(tigrinhoLastWin);
+    }
+
+    const spinsLimitEl = document.getElementById('tigrinho-spins-limit-val');
+    if (spinsLimitEl) {
+        spinsLimitEl.textContent = `${spinsLeft}/${TIGRINHO_MAX_SPINS_PER_WINDOW} giros (5 dias úteis)`;
+    }
+
+    const unlockPill = document.getElementById('tigrinho-unlock-status-pill');
+    if (unlockPill) {
+        if (unlocked) {
+            unlockPill.className = 'tigrinho-unlock-pill is-unlocked';
+            unlockPill.textContent = `✅ Desbloqueado • Máx. ganho: ${formatBRLCurrency(computeTigrinhoMaxWinCap({ totalDeposited }))}`;
+        } else {
+            const missing = Math.max(0, Math.round((TIGRINHO_MIN_DEPOSIT_TO_PLAY - totalDeposited) * 100) / 100);
+            unlockPill.className = 'tigrinho-unlock-pill is-locked';
+            unlockPill.textContent = `🔒 Deposite ${formatBRLCurrency(missing)} para liberar (mín. R$ 20,00)`;
+        }
+    }
+
+    const historyListEl = document.getElementById('tigrinho-history-list');
+    if (historyListEl) {
+        const hist = Array.isArray(currentProfile?.tigrinhoBalanceHistory) ? currentProfile.tigrinhoBalanceHistory : [];
+        if (hist.length === 0) {
+            historyListEl.innerHTML = '<div class="tigrinho-history-empty">Nenhuma movimentação ainda.</div>';
+        } else {
+            historyListEl.innerHTML = hist.slice(0, 5).map(entry => {
+                const amt = formatBRLCurrency(Number(entry.amount) || 0);
+                const cls = entry.type === 'win' ? 'is-win' : (entry.type === 'expired_24h' ? 'is-expired' : 'is-bet');
+                return `<div class="tigrinho-history-item ${cls}"><span>${escapeHTML(entry.label || '')}</span><strong>${entry.type === 'win' ? '+' : '-'}${amt}</strong></div>`;
+            }).join('');
+        }
     }
 
     const betAmountEl = document.getElementById('tigrinho-bet-amount-text');
@@ -58512,7 +58951,7 @@ export function updateTigrinhoUI() {
 
     const betCoinsEl = document.getElementById('tigrinho-bet-coins-text');
     if (betCoinsEl) {
-        betCoinsEl.textContent = '(' + Math.round(tigrinhoCurrentBet * 100) + ' moedas)';
+        betCoinsEl.textContent = `(máx. R$ 5,00/giro)`;
     }
 
     // Chips de aposta ativa (Tigrinho)
@@ -58526,15 +58965,24 @@ export function updateTigrinhoUI() {
     if (spinBtn) {
         spinBtn.disabled = isTigrinhoSpinning;
         if (spinText) {
-            spinText.textContent = isTigrinhoSpinning ? 'TIGRINHO GIRANDO... 🐯' : 'GIRAR TIGRINHO 🐯';
+            if (isTigrinhoSpinning) {
+                spinText.textContent = 'TIGRINHO GIRANDO... 🐯';
+            } else if (spinsLeft <= 0) {
+                spinText.textContent = 'LIMITE ATINGIDO (8/5 DIAS ÚTEIS)';
+            } else if (!unlocked) {
+                spinText.textContent = 'DEPOSITE R$ 20,00 P/ JOGAR 🔒';
+            } else {
+                spinText.textContent = 'GIRAR TIGRINHO 🐯';
+            }
         }
     }
 
     const demoBar = document.getElementById('tigrinho-demo-bar');
     if (demoBar) {
-        demoBar.style.display = (balance < tigrinhoCurrentBet) ? 'block' : 'none';
+        demoBar.style.display = (!unlocked || depositBalance < tigrinhoCurrentBet) ? 'block' : 'none';
     }
 
+    updateChestDepositAndRefundUI();
     renderGamesCategory();
 
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -58842,27 +59290,64 @@ export function showTigrinhoFloatingWinCounter(targetAmount, totalMultiplier = 1
 }
 
 export async function spinTigrinho(options = {}) {
-    if (isTigrinhoSpinning) return;
+    if (isTigrinhoSpinning) return { ok: false, reason: 'already_spinning' };
 
     if (!currentUser || !currentProfile) {
         showToast('Aviso', 'Faça login para girar o Tigrinho.', 'orange');
-        return;
+        return { ok: false, reason: 'not_logged_in' };
     }
 
-    const balance = Number(currentProfile.rewardCoinsBalance) || 0;
-    const isCurrentAdmin = (typeof isAdmin !== 'undefined' && isAdmin) || currentUser.email === 'dxhub.oficial@gmail.com';
+    checkTigrinhoIdleWinExpiration();
 
-    if (balance < tigrinhoCurrentBet && !isCurrentAdmin) {
-        showToast('Saldo Insuficiente', 'Você precisa de ' + formatBRLCurrency(tigrinhoCurrentBet) + ' para girar. Ganhe moedas na Roleta da Sorte ou no Baú Diário!', 'orange');
+    const nowMs = Number(options?.nowMs || Date.now());
+    const spinsRemaining = getTigrinhoRemainingSpins(nowMs);
+    if (spinsRemaining <= 0) {
+        showToast('Limite Antivício ⏳', `Você atingiu o limite de ${TIGRINHO_MAX_SPINS_PER_WINDOW} giros a cada ${TIGRINHO_WINDOW_BUSINESS_DAYS} dias úteis.`, 'orange');
         updateTigrinhoUI();
-        return;
+        return { ok: false, reason: 'spin_limit_reached' };
     }
 
-    // Desconta a aposta do saldo do usuário
+    const totalDeposited = Math.round((Number(currentProfile.tigrinhoDepositedTotal) || 0) * 100) / 100;
+    if (totalDeposited < TIGRINHO_MIN_DEPOSIT_TO_PLAY) {
+        const missing = Math.round((TIGRINHO_MIN_DEPOSIT_TO_PLAY - totalDeposited) * 100) / 100;
+        const msg = totalDeposited > 0
+            ? `Você depositou ${formatBRLCurrency(totalDeposited)}. Deposite mais ${formatBRLCurrency(missing)} (mínimo R$ 20,00) para desbloquear o Tigrinho VIP!`
+            : `Para jogar no Tigrinho VIP é necessário depositar no mínimo R$ 20,00 em dinheiro real.`;
+        showToast('Depósito Necessário 🔒', msg, 'orange');
+        updateTigrinhoUI();
+        return { ok: false, reason: 'min_deposit_not_met', missing };
+    }
+
+    const depositBalance = Math.round((Number(currentProfile.tigrinhoDepositBalance) || 0) * 100) / 100;
+    if (depositBalance < tigrinhoCurrentBet) {
+        showToast('Saldo Depositado Insuficiente', `Você precisa de ${formatBRLCurrency(tigrinhoCurrentBet)} no saldo depositado do Tigrinho. Faça um depósito de R$ 10,00, R$ 20,00 ou R$ 30,00.`, 'orange');
+        updateTigrinhoUI();
+        return { ok: false, reason: 'insufficient_deposit_balance' };
+    }
+
+    const activeSpinsBefore = getTigrinhoActiveWindowSpins(nowMs);
+    const winProb = computeTigrinhoWinProbability({
+        betAmount: tigrinhoCurrentBet,
+        spinsUsedInWindow: activeSpinsBefore.length,
+        totalDeposited
+    });
+
+    // Desconta a aposta EXCLUSIVAMENTE do saldo depositado (separado do Baú/outros jogos)
     isTigrinhoSpinning = true;
     tigrinhoLastWin = 0;
     if (typeof window !== 'undefined') window.tigrinhoLastWin = 0;
-    currentProfile.rewardCoinsBalance = Math.max(0, Math.round((balance - tigrinhoCurrentBet) * 100) / 100);
+    currentProfile.tigrinhoDepositBalance = Math.max(0, Math.round((depositBalance - tigrinhoCurrentBet) * 100) / 100);
+    currentProfile.tigrinhoSpinTimestamps = [...activeSpinsBefore, nowMs];
+    const hist = Array.isArray(currentProfile.tigrinhoBalanceHistory) ? [...currentProfile.tigrinhoBalanceHistory] : [];
+    hist.unshift({
+        type: 'bet',
+        amount: tigrinhoCurrentBet,
+        balanceAfter: currentProfile.tigrinhoDepositBalance,
+        label: `Aposta no Tigrinho`,
+        at: nowMs
+    });
+    currentProfile.tigrinhoBalanceHistory = hist.slice(0, 20);
+    lockDepositRefundOnGameSpend('tigrinho');
     updateTigrinhoUI();
     updateDailyChestUI();
 
@@ -58888,8 +59373,10 @@ export async function spinTigrinho(options = {}) {
         cell.classList.remove('winning-cell', 'fortune-locked', 'fortune-just-locked', 'fortune-blank', 'fortune-respinning');
     });
 
-    // Chance da Carta da Fortuna do Tigrinho (~12.5% das rodadas)
-    const isFortuneTriggered = (typeof options?.forceFortune === 'boolean') ? options.forceFortune : (Math.random() < 0.125);
+    // Chance da Carta da Fortuna ajustada pela probabilidade dinâmica
+    const isFortuneTriggered = (typeof options?.forceFortune === 'boolean')
+        ? options.forceFortune
+        : (Math.random() < Math.min(0.125, winProb * 0.3));
     if (isFortuneTriggered) {
         stopTigrinhoReelSpinSound();
         playTigrinhoFortuneCardSound();
@@ -59018,12 +59505,31 @@ export async function spinTigrinho(options = {}) {
     stopTigrinhoFortuneCardSound();
     playTigrinhoReelSpinSound();
 
-    // Determina o resultado final dos 3x3 símbolos (giro normal)
-    const finalGrid = [
+    // Determina o resultado final dos 3x3 símbolos (respeitando probabilidade dinâmica por valor e nº de giros)
+    const shouldAllowWin = (typeof options?.forceWin === 'boolean') ? options.forceWin : (Math.random() < winProb);
+    let finalGrid = [
         [getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false)],
         [getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false)],
         [getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false), getRandomTigrinhoSymbol(false)]
     ];
+    if (!shouldAllowWin) {
+        const nonWilds = TIGRINHO_SYMBOLS.filter(s => !s.isWild);
+        const a = nonWilds[4] || nonWilds[0];
+        const b = nonWilds[3] || nonWilds[1];
+        const c = nonWilds[2] || nonWilds[0];
+        const d = nonWilds[1] || nonWilds[0];
+        const e = nonWilds[0];
+        finalGrid = [
+            [a, b, c],
+            [c, d, e],
+            [e, a, b]
+        ];
+    } else if (evaluateTigrinhoPaylines(finalGrid).totalMultiplier <= 0) {
+        const pick = TIGRINHO_SYMBOLS.filter(s => !s.isWild).slice(-1)[0] || TIGRINHO_SYMBOLS[0];
+        finalGrid[0][1] = pick;
+        finalGrid[1][1] = pick;
+        finalGrid[2][1] = pick;
+    }
 
     // Inicia rotação animada dos rolos
     const reelStrips = [
@@ -59113,14 +59619,30 @@ export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
     const winIcon = document.getElementById('tigrinho-win-icon');
 
     if (totalMultiplier > 0) {
-        const winAmount = Math.round((tigrinhoCurrentBet * totalMultiplier) * 100) / 100;
+        const totalDeposited = Math.round((Number(currentProfile?.tigrinhoDepositedTotal) || 0) * 100) / 100;
+        const maxWinCap = computeTigrinhoMaxWinCap({ totalDeposited });
+        const rawWinAmount = Math.round((tigrinhoCurrentBet * totalMultiplier) * 100) / 100;
+        const winAmount = totalDeposited <= 0 ? 0 : Math.min(rawWinAmount, maxWinCap);
         tigrinhoLastWin = winAmount;
         if (typeof window !== 'undefined') {
             window.tigrinhoLastWin = winAmount;
         }
 
-        // Adiciona ao saldo do usuário
-        currentProfile.rewardCoinsBalance = Math.round(((Number(currentProfile.rewardCoinsBalance) || 0) + winAmount) * 100) / 100;
+        // Credita EXCLUSIVAMENTE no saldo separado do Tigrinho (tigrinhoWinBalance), NUNCA em rewardCoinsBalance!
+        if (winAmount > 0 && currentProfile) {
+            const nowTs = Date.now();
+            currentProfile.tigrinhoWinBalance = Math.round(((Number(currentProfile.tigrinhoWinBalance) || 0) + winAmount) * 100) / 100;
+            currentProfile.tigrinhoWinLastUpdatedAt = nowTs;
+            const hist = Array.isArray(currentProfile.tigrinhoBalanceHistory) ? [...currentProfile.tigrinhoBalanceHistory] : [];
+            hist.unshift({
+                type: 'win',
+                amount: winAmount,
+                balanceAfter: currentProfile.tigrinhoWinBalance,
+                label: `Ganho no Tigrinho (${totalMultiplier}x)`,
+                at: nowTs
+            });
+            currentProfile.tigrinhoBalanceHistory = hist.slice(0, 20);
+        }
 
         // Destaca as células vencedoras
         winningCellsSet.forEach(key => {
@@ -59132,40 +59654,48 @@ export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
 
         // Banner de Vitória
         if (winBanner) {
-            let titleText = '💰 VITÓRIA!';
-            let iconText = '🎉';
-            if (totalMultiplier >= 20 || isFullGrid) {
+            let titleText = winAmount > 0 ? '💰 VITÓRIA!' : '⚠️ Sem Depósito Real';
+            let iconText = winAmount > 0 ? '🎉' : 'ℹ️';
+            if (winAmount > 0 && (totalMultiplier >= 20 || isFullGrid)) {
                 titleText = '💥 MEGA JACKPOT DO TIGRE! 🐯🔥';
                 iconText = '👑';
-            } else if (totalMultiplier >= 10) {
+            } else if (winAmount > 0 && totalMultiplier >= 10) {
                 titleText = '🌟 GRANDE VITÓRIA!';
                 iconText = '💎';
-            } else if (totalMultiplier >= 3) {
+            } else if (winAmount > 0 && totalMultiplier >= 3) {
                 titleText = '✨ BOA VITÓRIA!';
                 iconText = '💰';
             }
 
             if (winTitle) winTitle.textContent = titleText;
-            if (winMsg) winMsg.textContent = 'Você ganhou +' + formatBRLCurrency(winAmount) + '! Valor creditado no seu Baú Pix!';
+            if (winMsg) {
+                winMsg.textContent = winAmount > 0
+                    ? `Você ganhou +${formatBRLCurrency(winAmount)} no Saldo do Tigrinho (separado do Baú; zera se ficar 24h parado)!`
+                    : 'Sem depósito em dinheiro real, os ganhos do Tigrinho contam como R$ 0,00.';
+            }
             if (winMult) winMult.textContent = totalMultiplier + 'x';
             if (winIcon) winIcon.textContent = iconText;
             winBanner.style.display = 'flex';
         }
 
-        if (isFullGrid && !isFortuneTriggered) {
-            playTigrinhoFortuneCardSound();
+        if (winAmount > 0) {
+            if (isFullGrid && !isFortuneTriggered) {
+                playTigrinhoFortuneCardSound();
+            }
+            if (isFullGrid) {
+                showTigrinhoFloatingWinCounter(winAmount, totalMultiplier, true, { instant: Boolean(evaluation._instantCounter) });
+            }
+            if (!isFortuneTriggered && !isFullGrid) {
+                playTigrinhoWinFanfare(totalMultiplier >= 10);
+            }
+            playCoinRewardSound();
+            if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                try { navigator.vibrate([100, 50, 150, 50, 250]); } catch (_) {}
+            }
+            showToast('Tigrinho da Fortuna 🐯', 'Parabéns! Ganhou +' + formatBRLCurrency(winAmount) + ' (' + totalMultiplier + 'x)!', 'green');
+        } else {
+            showToast('Tigrinho VIP', 'Sem depósito em dinheiro real os ganhos são R$ 0,00.', 'orange');
         }
-        if (isFullGrid) {
-            showTigrinhoFloatingWinCounter(winAmount, totalMultiplier, true, { instant: Boolean(evaluation._instantCounter) });
-        }
-        if (!isFortuneTriggered && !isFullGrid) {
-            playTigrinhoWinFanfare(totalMultiplier >= 10);
-        }
-        playCoinRewardSound();
-        if (typeof navigator !== 'undefined' && navigator.vibrate) {
-            try { navigator.vibrate([100, 50, 150, 50, 250]); } catch (_) {}
-        }
-        showToast('Tigrinho da Fortuna 🐯', 'Parabéns! Ganhou +' + formatBRLCurrency(winAmount) + ' (' + totalMultiplier + 'x)!', 'green');
     } else {
         tigrinhoLastWin = 0;
         const statusText = document.getElementById('tigrinho-status-text');
@@ -59176,10 +59706,14 @@ export function handleTigrinhoWin(evaluation, isFortuneTriggered = false) {
         }
     }
 
-    // Salvar no Firestore
+    // Salvar saldo separado do Tigrinho no Firestore (nunca mistura com rewardCoinsBalance)
     if (typeof updateDoc === 'function' && typeof db !== 'undefined' && currentUser && currentUser.uid) {
         updateDoc(doc(db, 'users', currentUser.uid), {
-            rewardCoinsBalance: currentProfile.rewardCoinsBalance || 0
+            tigrinhoDepositBalance: currentProfile.tigrinhoDepositBalance || 0,
+            tigrinhoWinBalance: currentProfile.tigrinhoWinBalance || 0,
+            tigrinhoWinLastUpdatedAt: currentProfile.tigrinhoWinLastUpdatedAt || 0,
+            tigrinhoSpinTimestamps: currentProfile.tigrinhoSpinTimestamps || [],
+            tigrinhoBalanceHistory: currentProfile.tigrinhoBalanceHistory || []
         }).catch(err => console.warn('[VORTEX] Erro ao sincronizar saldo do Tigrinho no Firestore:', err));
     }
 
@@ -59214,6 +59748,12 @@ export function initTigrinhoControls() {
     document.getElementById('tigrinho-bet-plus')?.addEventListener('click', () => {
         setTigrinhoBet(tigrinhoCurrentBet + 0.05);
     });
+
+    for (const amt of CHEST_DEPOSIT_AMOUNTS) {
+        document.getElementById(`tigrinho-deposit-${amt}`)?.addEventListener('click', () => openChestDepositPixCheckout(amt));
+        document.getElementById(`chest-deposit-btn-${amt}`)?.addEventListener('click', () => openChestDepositPixCheckout(amt));
+    }
+    document.getElementById('daily-chest-refund-btn')?.addEventListener('click', () => requestChestDepositRefund());
 
     updateTigrinhoUI();
 }
@@ -59390,8 +59930,9 @@ export function startMinesGame() {
         return;
     }
 
-    // Deduz aposta do saldo de moedas reais do usuário
+    // Deduz aposta do saldo de moedas reais do usuário e trava eventual reembolso de depósito
     currentProfile.rewardCoinsBalance = Math.max(0, Math.round((balance - minesCurrentBet) * 100) / 100);
+    lockDepositRefundOnGameSpend('diamante');
     updateMinesUI();
     updateDailyChestUI();
     renderGamesCategory();
@@ -60308,7 +60849,7 @@ export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
     const name = encodeURIComponent(getEggPlazaCurrentUserName());
-    return `egg-plaza-3d.html?v=1.0.421&uid=${uid}&balance=${bal}&name=${name}`;
+    return `egg-plaza-3d.html?v=1.0.423&uid=${uid}&balance=${bal}&name=${name}`;
 }
 
 export function updateEggPlazaParentUI() {
@@ -79630,6 +80171,39 @@ export async function handleSuccessfulLiveCheckoutPayment(paymentId, checkoutOve
             await startLiveReachPromotionRotation(activeLiveSession.id);
         }
         addLiveNotification(`${successTitle} (${planInfo.priceLabel}/mês)`, 'system');
+    } else if (cfg.kind === 'chest_deposit') {
+        const depAmount = Math.round((Number(serverData?.amount || cfg.amount || 0)) * 100) / 100;
+        const alreadyAppliedDep = serverCredited || String(currentProfile.lastChestDepositPaymentId || '') === safePaymentId;
+        const nextDepBal = serverData?.newDepositBalance != null && Number.isFinite(Number(serverData.newDepositBalance))
+            ? Math.round(Number(serverData.newDepositBalance) * 100) / 100
+            : (alreadyAppliedDep ? Math.round((Number(currentProfile.tigrinhoDepositBalance) || 0) * 100) / 100 : Math.round(((Number(currentProfile.tigrinhoDepositBalance) || 0) + depAmount) * 100) / 100);
+        const nextDepTotal = serverData?.newDepositedTotal != null && Number.isFinite(Number(serverData.newDepositedTotal))
+            ? Math.round(Number(serverData.newDepositedTotal) * 100) / 100
+            : (alreadyAppliedDep ? Math.round((Number(currentProfile.tigrinhoDepositedTotal) || 0) * 100) / 100 : Math.round(((Number(currentProfile.tigrinhoDepositedTotal) || 0) + depAmount) * 100) / 100);
+        const nextRefundable = serverData?.refundableDepositBalance != null && Number.isFinite(Number(serverData.refundableDepositBalance))
+            ? Math.round(Number(serverData.refundableDepositBalance) * 100) / 100
+            : (alreadyAppliedDep ? Math.round((Number(currentProfile.refundableDepositBalance) || 0) * 100) / 100 : Math.round(((Number(currentProfile.refundableDepositBalance) || 0) + depAmount) * 100) / 100);
+
+        currentProfile.tigrinhoDepositBalance = nextDepBal;
+        currentProfile.tigrinhoDepositedTotal = nextDepTotal;
+        currentProfile.refundableDepositBalance = nextRefundable;
+        currentProfile.tigrinhoDepositLocked = false;
+        currentProfile.lastChestDepositPaymentId = safePaymentId;
+
+        if (!serverCredited && currentUser?.uid && typeof setDoc === 'function' && typeof doc === 'function' && typeof db !== 'undefined') {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+                tigrinhoDepositBalance: nextDepBal,
+                tigrinhoDepositedTotal: nextDepTotal,
+                refundableDepositBalance: nextRefundable,
+                tigrinhoDepositLocked: false,
+                lastChestDepositPaymentId: safePaymentId,
+                updatedAt: now
+            }, { merge: true }).catch(() => {});
+        }
+        successTitle = `Depósito de ${formatBRLCurrency(depAmount)} Confirmado! 💰`;
+        successMsg = `Saldo depositado no Baú/Tigrinho VIP atualizado para ${formatBRLCurrency(nextDepBal)}. Reembolsável antes de gastar em qualquer jogo.`;
+        updateChestDepositAndRefundUI();
+        updateTigrinhoUI();
     } else if (cfg.kind === 'scratchcard') {
         const addedQty = Math.max(1, Math.round(Number(serverData?.qty || cfg.qty || SCRATCHCARD_PAID_PACK_QTY)));
         const hasServerBalance = serverData?.newBalance != null && Number.isFinite(Number(serverData.newBalance));
@@ -79700,7 +80274,9 @@ function startLivePixStatusPolling(paymentId, checkoutConfig) {
     stopLivePixPolling();
     const endpointBase = checkoutConfig?.kind === 'plan'
         ? '/api/live-plan-payment-status'
-        : (checkoutConfig?.kind === 'scratchcard' ? '/api/scratchcard-payment-status' : '/api/live-coins-payment-status');
+        : (checkoutConfig?.kind === 'scratchcard'
+            ? '/api/scratchcard-payment-status'
+            : (checkoutConfig?.kind === 'chest_deposit' ? '/api/chest-deposit-payment-status' : '/api/live-coins-payment-status'));
     let attempts = 0;
 
     livePixPollingInterval = setInterval(async () => {
@@ -79762,14 +80338,19 @@ export async function generateLiveCheckoutPix() {
     try {
         const isPlan = activeLiveCheckoutConfig.kind === 'plan';
         const isScratchcard = activeLiveCheckoutConfig.kind === 'scratchcard';
+        const isChestDeposit = activeLiveCheckoutConfig.kind === 'chest_deposit';
         const endpoint = isPlan
             ? '/api/create-live-plan-pix'
-            : (isScratchcard ? '/api/create-scratchcard-pix' : '/api/create-live-coins-pix');
+            : (isScratchcard
+                ? '/api/create-scratchcard-pix'
+                : (isChestDeposit ? '/api/create-chest-deposit-pix' : '/api/create-live-coins-pix'));
         const payload = isPlan
             ? { uid: currentUser.uid, tier: activeLiveCheckoutConfig.tier, name, cpf: cpfRaw, email }
             : (isScratchcard
                 ? { uid: currentUser.uid, qty: SCRATCHCARD_PAID_PACK_QTY, name, cpf: cpfRaw, email }
-                : { uid: currentUser.uid, coins: activeLiveCheckoutConfig.coins, name, cpf: cpfRaw, email });
+                : (isChestDeposit
+                    ? { uid: currentUser.uid, amount: Number(activeLiveCheckoutConfig.amount), name, cpf: cpfRaw, email }
+                    : { uid: currentUser.uid, coins: activeLiveCheckoutConfig.coins, name, cpf: cpfRaw, email }));
 
         const response = await fetchApi(endpoint, {
             method: 'POST',

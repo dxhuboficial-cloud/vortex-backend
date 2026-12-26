@@ -48744,6 +48744,192 @@ body.vortex-mobile-opt .vortex-cookie-banner {
     }
 }
 
+/* ==========================================================================
+   TIGRINHO VIP: DEPÓSITO PIX (R$ 10/20/30), REEMBOLSO E HISTÓRICO 24H (v1.0.423)
+   ========================================================================== */
+.tigrinho-meta-row {
+    margin-top: 6px;
+}
+
+.tigrinho-unlock-pill {
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-align: center;
+}
+
+.tigrinho-unlock-pill.is-locked {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.48);
+    color: #fde68a;
+}
+
+.tigrinho-unlock-pill.is-unlocked {
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.48);
+    color: #6ee7b7;
+}
+
+.tigrinho-deposit-box,
+.chest-deposit-refund-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(250, 204, 21, 0.28);
+}
+
+.chest-deposit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.chest-deposit-head strong {
+    color: #facc15;
+    font-size: 0.94rem;
+}
+
+.chest-deposit-sub {
+    font-size: 0.72rem;
+    color: #cbd5e1;
+    line-height: 1.3;
+}
+
+.tigrinho-deposit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.tigrinho-deposit-btn {
+    min-height: 38px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(52, 199, 89, 0.55);
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.tigrinho-deposit-btn:hover {
+    background: rgba(16, 185, 129, 0.3);
+    transform: translateY(-1px);
+}
+
+.chest-refund-btn {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: rgba(14, 165, 233, 0.16);
+    color: #7dd3fc;
+    font-size: 0.82rem;
+    font-weight: 800;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+}
+
+.chest-refund-review-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(250, 204, 21, 0.14);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #fef08a;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.chest-refund-locked-hint {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    text-align: center;
+}
+
+.tigrinho-history-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tigrinho-history-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.tigrinho-history-head small {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #fbbf24;
+}
+
+.tigrinho-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.tigrinho-history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #e2e8f0;
+}
+
+.tigrinho-history-item.is-win strong {
+    color: #4ade80;
+}
+
+.tigrinho-history-item.is-bet strong {
+    color: #f87171;
+}
+
+.tigrinho-history-item.is-expired strong {
+    color: #fbbf24;
+}
+
+.tigrinho-history-empty {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    text-align: center;
+    padding: 6px;
+}
+
+.admin-refunds-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
 
 
 
