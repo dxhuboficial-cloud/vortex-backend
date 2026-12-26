@@ -665,10 +665,12 @@ header h1 span {
 
 @keyframes swordBladePulse {
     0% {
-        stroke-width: 2px;
+        opacity: 0.78;
+        transform: scale(0.97);
     }
     100% {
-        stroke-width: 2.7px;
+        opacity: 1;
+        transform: scale(1.03);
     }
 }
 
@@ -1115,8 +1117,8 @@ header h1 span {
 }
 
 @keyframes bell-pulse {
-    0%, 100% { box-shadow: 0 0 6px rgba(255, 59, 48, 0.3); }
-    50% { box-shadow: 0 0 14px rgba(255, 59, 48, 0.8); }
+    0%, 100% { transform: scale(1); opacity: 0.88; }
+    50% { transform: scale(1.08); opacity: 1; }
 }
 
 .chat-info { flex: 1; overflow: hidden; }
@@ -1281,6 +1283,43 @@ header h1 span {
 
 .fab:hover { transform: scale(1.08); }
 .fab:active { transform: scale(0.92); }
+
+/* Botão Flutuante IA Quantum Master (posicionado logo acima do botão +) */
+.fab-ai-quantum {
+    position: absolute;
+    bottom: max(164px, calc(150px + env(safe-area-inset-bottom, 20px)));
+    right: 22px;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background:
+        linear-gradient(145deg, #16182c, #0a0c18) padding-box,
+        linear-gradient(135deg, #8b5cf6, #38bdf8, #22e6f5) border-box;
+    box-shadow: 0 0 18px rgba(34, 230, 245, 0.42), 0 6px 16px rgba(0, 0, 0, 0.55);
+    color: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    z-index: 201;
+    pointer-events: auto;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.fab-ai-quantum:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 24px rgba(34, 230, 245, 0.65), 0 8px 20px rgba(0, 0, 0, 0.65);
+}
+.fab-ai-quantum:active {
+    transform: scale(0.92);
+}
+.fab-ai-quantum-icon {
+    width: 24px;
+    height: 24px;
+    display: block;
+    pointer-events: none;
+    filter: drop-shadow(0 0 6px rgba(34, 230, 245, 0.45));
+}
 
 /* ==========================================================================
    STORY VIEWER & BOTTOM SHEET DE VISUALIZADORES (AO VIVO)
@@ -3337,7 +3376,7 @@ input.input-invalid:focus {
 .call-user-info h2 { font-size: 1.4rem; font-weight: 600; }
 .call-timer { font-size: 1.1rem; font-weight: 600; color: var(--accent-color); display: none; }
 .call-pulse-avatar { box-shadow: 0 0 35px var(--accent-color); animation: pulseRing 1.8s infinite ease-in-out; }
-@keyframes pulseRing { 0%, 100% { transform: scale(1); box-shadow: 0 0 25px var(--accent-color); } 50% { transform: scale(1.06); box-shadow: 0 0 45px var(--accent-color); } }
+@keyframes pulseRing { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.06); opacity: 1; } }
 
 .call-footer { display: flex; justify-content: space-around; align-items: center; background: rgba(18, 18, 18, 0.85); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); padding: 16px 12px; border-radius: 35px; border: 1px solid rgba(255, 255, 255, 0.08); z-index: 15; }
 .call-action-btn { width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; color: white; border: none; }
@@ -38440,6 +38479,7 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     border-radius: 9999px;
     border: 1px solid rgba(255, 255, 255, 0.035);
     pointer-events: none;
+    will-change: transform, opacity;
     animation: ringBreath 6s ease-in-out infinite;
 }
 .vortex-ring-1 { width: 240px; height: 240px; }
@@ -38480,6 +38520,7 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     border-radius: 9999px;
     background-color: #FFE600;
     box-shadow: 0 0 10px #FFE600;
+    will-change: transform, opacity;
     animation: vortexLoadingPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .vortex-loading-brand-text {
@@ -38536,12 +38577,13 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     min-height: 100dvh;
     padding: 0 24px;
     text-align: center;
-    transition: all 0.7s ease;
+    transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .vortex-loading-emblem-wrap {
     position: relative;
     margin-bottom: 28px;
+    will-change: transform, opacity;
     animation: vortexLoadingFloat 6s ease-in-out infinite;
 }
 .vortex-loading-halo-outer {
@@ -38549,6 +38591,7 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     inset: -12px;
     border-radius: 9999px;
     border: 1px dashed rgba(255, 230, 0, 0.25);
+    will-change: transform, opacity;
     animation: vortexLoadingSpin 24s linear infinite;
 }
 .vortex-loading-halo-inner {
@@ -38556,6 +38599,7 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     inset: -24px;
     border-radius: 9999px;
     border: 1px solid rgba(168, 85, 247, 0.1);
+    will-change: transform, opacity;
     animation: vortexLoadingSpinReverse 32s linear infinite;
 }
 .vortex-loading-emblem-circle {
@@ -38680,7 +38724,6 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     border-radius: 9999px;
     background: linear-gradient(90deg, #fbbf24 0%, #FFE600 50%, #fef08a 100%);
     box-shadow: 0 0 14px rgba(255, 230, 0, 0.75);
-    transition: width 0.2s ease-out;
 }
 .progress-shimmer::after {
     content: '';
@@ -38690,6 +38733,7 @@ body.theme-hacker .daily-chest-withdraw-confirm-btn {
     width: 50%;
     height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+    will-change: transform, opacity;
     animation: shimmer 1.8s infinite ease-in-out;
 }
 .vortex-loading-steps {
@@ -40151,8 +40195,8 @@ html.vortex-env-blocked #maintenance-screen-overlay {
 }
 
 @keyframes liveGlowGold {
-    from { box-shadow: 0 0 18px rgba(255, 215, 0, 0.55); }
-    to { box-shadow: 0 0 34px rgba(255, 215, 0, 0.9), 0 0 54px rgba(255, 174, 0, 0.45); }
+    from { opacity: 0.85; transform: scale(1); }
+    to { opacity: 1; transform: scale(1.02); }
 }
 
 .vortex-live-pk-card.dominando {
@@ -46902,8 +46946,13 @@ body.games-screen-active #main-fab-btn {
     display: none !important;
 }
 
+#chat-window.is-quantum-master-chat #chat-normal-header {
+    display: none !important;
+}
+
 .quantum-master-embed-wrap {
     display: none;
+    flex-direction: column;
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -46912,10 +46961,49 @@ body.games-screen-active #main-fab-btn {
     position: relative;
 }
 
+.quantum-master-embed-topbar {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    width: 100%;
+    padding: 6px 10px;
+    background: #05070e;
+    border-bottom: 1px solid #182b47;
+}
+
+.quantum-master-embed-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(34, 230, 245, 0.28);
+    background: rgba(11, 20, 38, 0.92);
+    color: #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.quantum-master-embed-back-btn:hover {
+    border-color: #22e6f5;
+    color: #22e6f5;
+    background: rgba(34, 230, 245, 0.1);
+}
+
+.quantum-master-embed-back-btn i,
+.quantum-master-embed-back-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
 .quantum-master-embed-frame {
     width: 100%;
-    height: calc(100% + 59px);
-    margin-top: -59px;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    margin-top: 0;
     border: none;
     background: #05070e;
     display: block;
@@ -48267,6 +48355,58 @@ body.games-screen-active #main-fab-btn {
     cursor: pointer;
 }
 
+/* v1.0.420: Lista de vídeos dentro do card da Playlist */
+.channel-playlist-card-videos-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    max-height: 176px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.channel-playlist-card-video-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 6px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #f4f4f5;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.channel-playlist-card-video-item:hover {
+    background: rgba(255, 230, 0, 0.12);
+    border-color: rgba(255, 230, 0, 0.45);
+}
+
+.channel-playlist-card-video-thumb {
+    width: 52px;
+    height: 32px;
+    border-radius: 6px;
+    object-fit: cover;
+    background: #0b0e14;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+.channel-playlist-card-video-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #e4e4e7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 @media (max-width: 640px) {
     .channel-seq-timer-pill {
         font-size: 0.62rem;
@@ -48280,6 +48420,36 @@ body.games-screen-active #main-fab-btn {
         font-size: 0.75rem;
         padding: 9px 6px;
     }
+}
+
+/* ==========================================================================
+   OTIMIZAÇÕES DE RENDERIZAÇÃO, GPU E CONTEÚDO FORA DA TELA (v1.0.420)
+   ========================================================================== */
+.custom-modal-overlay:not(.active),
+.settings-panel:not(.active),
+.feed-screen:not(.active),
+.channel-screen:not(.active),
+.catalog-screen:not(.active),
+.admin-panel:not(.active),
+.games-hub-screen:not(.active) {
+    content-visibility: auto;
+    contain: layout style;
+}
+
+@media (max-width: 768px) {
+    .vortex-loading-ping-pill,
+    .vortex-loading-emblem-circle,
+    .vortex-cookie-banner {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
+
+body.vortex-mobile-opt .vortex-loading-ping-pill,
+body.vortex-mobile-opt .vortex-loading-emblem-circle,
+body.vortex-mobile-opt .vortex-cookie-banner {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
 

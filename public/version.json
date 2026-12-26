@@ -1,6 +1,6 @@
 {
-  "version": "1.0.419",
-  "build": 419,
+  "version": "1.0.420",
+  "build": 420,
   "releaseDate": "2026-12-21",
-  "notes": "Egg Plaza 3D Multiplayer Real (Ranking de Cliques, Ranking de Rebirths, Mercado de Pets e Troca Online) + Correções visuais (Egg Plaza e Histórico IA) + Segurança e precisão de Pagamentos/Assinaturas (token Mercado Pago somente por variável de ambiente, idempotência no Selo VIP, detecção real de bandeira/webhook no cartão e bloqueio de crédito duplo) (v1.0.419)"
+  "notes": "Otimizações de desempenho, velocidade, estabilidade e latência (build minificado dist/, compressão HTTP br/gzip, keep-alive, cache imutável, gtag diferido, modulepreload, splash/LCP acelerado, inicialização em lotes ociosos, animações GPU-composited e anti-CLS) + IA Quantum Master padrão oficial no FAB ✦ + correções de Podcasts e Playlists (v1.0.420)"
 }

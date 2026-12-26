@@ -120,6 +120,22 @@ export function flushBatchedLucideIcons(opts) {
     lucideBatchState.pending = false;
     if (typeof lucideBatchState.rawCreateIcons === 'function') {
         lucideBatchState.executedFlushes++;
+        if (
+            !opts &&
+            typeof window !== 'undefined' &&
+            typeof window.requestIdleCallback === 'function' &&
+            typeof document !== 'undefined'
+        ) {
+            const authScreen = document.getElementById('auth-screen');
+            if (authScreen && authScreen.classList && !authScreen.classList.contains('unlocked')) {
+                lucideBatchState.rawCreateIcons({ root: authScreen });
+                const cookieBanner = document.getElementById('vortex-cookie-banner');
+                if (cookieBanner && cookieBanner.classList?.contains('active')) {
+                    lucideBatchState.rawCreateIcons({ root: cookieBanner });
+                }
+                return undefined;
+            }
+        }
         return lucideBatchState.rawCreateIcons(opts);
     }
     return undefined;
@@ -4539,6 +4555,7 @@ export const deletedUsersSet = new Set();
 
 export function isUserAccountDeleted(uid) {
     if (!uid) return false;
+    if (uid === 'ia_quantum_master' || (typeof isQuantumMasterContact === 'function' && isQuantumMasterContact(uid))) return false;
     return deletedUsersSet.has(uid);
 }
 
@@ -17510,9 +17527,9 @@ export const QUANTUM_MASTER_API_CONFIG = {
     apiBaseUrl: 'https://ia-quantum-master.onrender.com',
     apiUrl: 'https://ia-quantum-master.onrender.com/api/v1/chat',
     endpointPath: '/api/v1/chat',
-    useCase: 'rede-social'
+    useCase: 'suporte'
 };
-export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.419';
+export const QUANTUM_MASTER_AVATAR_SVG_URL = 'icons/ia-quantum-master.jpg?v=1.0.420';
 const QUANTUM_MASTER_MEMORY_KEY = 'vortex_qm_memory_v1';
 let quantumMasterIsTyping = false;
 let quantumMasterChatMode = 'embed';
@@ -17520,10 +17537,12 @@ let quantumMasterChatMode = 'embed';
 export function buildQuantumMasterEmbedUrl(options = {}) {
     const userName = String(options.userName ?? currentProfile?.name ?? '').trim();
     const pairs = {
-        name: String(options.name || 'IA Quantum Master'),
-        useCase: String(options.useCase || QUANTUM_MASTER_API_CONFIG.useCase || 'rede-social'),
-        context: String(options.context || 'Plataforma social VORTEX VIP (DX Hub Digital): chat em tempo real, Feed Reels, Canais com Seja Membro e Super Fã, Lives e Batalhas de PK, Catálogo de lojas e produtos, Baú Diário com saque via Pix, Jogos integrados, Copiar de Segurança (backup vortex1 no Google Drive e ZIP), Planos PRO e Selo VIP, Termos de Uso, Manual e Regras Anti-Ban.'),
-        greeting: String(options.greeting || (userName ? `Fala, ${userName}! Sou a IA Quantum Master oficial do VORTEX VIP. Como posso te ajudar hoje?` : 'Olá! Sou a IA Quantum Master oficial do VORTEX VIP. Como posso te ajudar hoje?')),
+        name: String(options.name || 'VORTEX VIP'),
+        useCase: String(options.useCase || QUANTUM_MASTER_API_CONFIG.useCase || 'suporte'),
+        context: String(options.context || 'VORTEX VIP, plataforma oficial da DX Hub Digital. Ajude os usuários com suporte, dúvidas sobre recursos, planos, segurança, código e vendas.'),
+        greeting: String(options.greeting || (userName
+            ? `Olá, ${userName}! Sou a IA Quantum Master do VORTEX VIP. Envie texto, imagem, vídeo, PDF ou grave um áudio!`
+            : 'Olá! Sou a IA Quantum Master do VORTEX VIP. Envie texto, imagem, vídeo, PDF ou grave um áudio!')),
         color: String(options.color || '#22e6f5')
     };
     if (options.sessionId) {
@@ -17959,16 +17978,13 @@ function listenToContacts() {
 
         if (snapshot.empty && groups.length === 0) {
             chatListEl.innerHTML = '';
-            if (typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) {
-                chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
-            }
             const emptyHint = document.createElement('div');
             emptyHint.className = 'gallery-empty-state';
             emptyHint.style.marginTop = '32px';
             emptyHint.innerHTML = `
                 <i data-lucide="message-square-dashed" class="empty-state-icon"></i>
                 <p>Nenhuma conversa com amigos ainda.</p>
-                <small>Toque na lupa para buscar amigos digitando @${(typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) ? ' ou converse agora com a IA Quantum Master acima!' : '.'}</small>
+                <small>Toque na lupa para buscar amigos digitando @${(typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) ? ' ou toque no botão ✦ da IA Quantum Master!' : '.'}</small>
             `;
             chatListEl.appendChild(emptyHint);
             if (window.lucide) lucide.createIcons();
@@ -17976,9 +17992,6 @@ function listenToContacts() {
         }
 
         chatListEl.innerHTML = '';
-        if (typeof isQuantumMasterEnabled !== 'function' || isQuantumMasterEnabled()) {
-            chatListEl.appendChild(createQuantumMasterContactCard(currentUser.uid));
-        }
 
         snapshot.forEach(docSnap => {
             const contact = docSnap.data();
@@ -20231,7 +20244,8 @@ function refreshDirectChatStatus() {
 export function openDirectChat(contact) {
     if (!contact) return;
     const targetUid = contact.uid || contact.id;
-    if (isUserAccountDeleted(targetUid) || contact.isDeleted || contact.deleted) {
+    const isQmChat = isQuantumMasterContact(contact);
+    if (!isQmChat && (isUserAccountDeleted(targetUid) || contact.isDeleted || contact.deleted)) {
         showToast("Contato Indisponível", "Esta conta foi apagada e não está mais disponível no VORTEX VIP ⚡.", "red");
         return;
     }
@@ -20240,7 +20254,6 @@ export function openDirectChat(contact) {
     const leaveGroupTrigger = document.getElementById('chat-leave-group-trigger');
     if (leaveGroupTrigger) leaveGroupTrigger.style.display = 'none';
 
-    const isQmChat = isQuantumMasterContact(contact);
     if (isQmChat) {
         if (typeof isQuantumMasterEnabled === 'function' && !isQuantumMasterEnabled()) {
             showToast('IA Quantum Master desativada', 'O assistente IA Quantum Master está temporariamente desativado pela administração.', 'yellow');
@@ -26367,7 +26380,7 @@ export function listenToDeletedUsers() {
             if (snapshot && typeof snapshot.forEach === 'function') {
                 snapshot.forEach(docSnap => {
                     const uid = docSnap.id;
-                    if (uid) {
+                    if (uid && uid !== 'ia_quantum_master' && !(typeof isQuantumMasterContact === 'function' && isQuantumMasterContact(uid))) {
                         deletedUsersSet.add(uid);
                         if (currentUser && currentUser.uid === uid) {
                             handleAccountDeletedRealtime(uid);
@@ -26379,7 +26392,7 @@ export function listenToDeletedUsers() {
                 try {
                     snapshot.docChanges().forEach(change => {
                         const uid = change.doc ? change.doc.id : null;
-                        if (!uid) return;
+                        if (!uid || uid === 'ia_quantum_master' || (typeof isQuantumMasterContact === 'function' && isQuantumMasterContact(uid))) return;
                         if (change.type === 'added' || change.type === 'modified') {
                             deletedUsersSet.add(uid);
                             handleAccountDeletedRealtime(uid);
@@ -26398,7 +26411,7 @@ export function listenToDeletedUsers() {
 }
 
 export function handleAccountDeletedRealtime(uid) {
-    if (!uid) return;
+    if (!uid || uid === 'ia_quantum_master' || (typeof isQuantumMasterContact === 'function' && isQuantumMasterContact(uid))) return;
     deletedUsersSet.add(uid);
 
     // 1. Se for o próprio usuário atualmente logado
@@ -27239,7 +27252,7 @@ export function getAdminReports() {
 let pwaDeferredPrompt = null;
 let pwaIsInstalled = false;
 const TRANSPARENT_IMG_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-export const CURRENT_APP_VERSION = '1.0.419';
+export const CURRENT_APP_VERSION = '1.0.420';
 const PLATFORM_RELEASE_CHANNEL_DOC = 'app_release_channel';
 const STORAGE_KEY_APPLIED_BETA_RELEASE = 'vortex_applied_beta_release_id';
 const STORAGE_KEY_APPLIED_PROD_RELEASE = 'vortex_applied_prod_release_id';
@@ -27788,7 +27801,8 @@ export async function triggerPwaInstall() {
 if (typeof window !== 'undefined') {
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+            const registerSw = () => {
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
                 pwaRegistration = reg;
                 console.log('[VORTEX VIP] Service Worker ativo com sucesso! Escopo:', reg.scope);
 
@@ -27821,9 +27835,15 @@ if (typeof window !== 'undefined') {
 
                 // 3. Checar imediatamente se há nova versão no servidor (apenas exibe botão, sem aplicar automaticamente)
                 checkForAppUpdates();
-            }).catch((err) => {
-                console.warn('[VORTEX VIP] Erro ao registrar Service Worker:', err);
-            });
+                }).catch((err) => {
+                    console.warn('[VORTEX VIP] Erro ao registrar Service Worker:', err);
+                });
+            };
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(registerSw, { timeout: 2500 });
+            } else {
+                setTimeout(registerSw, 1800);
+            }
         });
 
         // Recarregar SOMENTE quando o novo worker assumir controle após clique no botão Atualizar
@@ -49404,6 +49424,20 @@ document.getElementById('pin-toggle')?.addEventListener('change', async (e) => {
     if (currentUser) await updateDoc(doc(db, 'users', currentUser.uid), { pinEnabled: e.target.checked }).catch(error => console.error('Erro ao salvar PIN:', error));
 });
 
+document.getElementById('quantum-master-fab-btn')?.addEventListener('click', () => {
+    if (typeof isQuantumMasterEnabled === 'function' && !isQuantumMasterEnabled()) {
+        showToast('IA Indisponível', 'A IA Quantum Master está temporariamente desativada.', 'yellow');
+        return;
+    }
+    playSound(clickSound);
+    openDirectChat(getQuantumMasterContact());
+});
+
+document.getElementById('quantum-master-embed-back-btn')?.addEventListener('click', () => {
+    playSound(clickSound);
+    if (typeof closeChat === 'function') closeChat();
+});
+
 document.getElementById('main-fab-btn')?.addEventListener('click', () => {
     playSound(clickSound);
     document.getElementById('create-group-panel')?.classList.add('active');
@@ -54056,47 +54090,79 @@ if (typeof window !== 'undefined') {
     window.closeAppPermissionsScreen = closeAppPermissionsModal;
     window.initPermissionsManager = initPermissionsManager;
 
+    // Inicializadores críticos (síncronos para navegação, segurança e manutenção)
     initBackNavigation();
-    setupChatEmojiDrawer();
-    setupChatWallpaperModal();
-    setupVipSettingsControls();
-    setupEphemeralMessagesModal();
-    initCatalog();
-    setupProfileLinkValidationListeners();
-    setupProfileWebsitesLinkValidation();
-    setupFeedSearchListeners();
-    setupVigenciaExpirationListeners();
-    setupProductDigitalLinkValidation();
-    setupCompanyButtonLinkValidation();
-    initStoryCaptionAndLinkControls();
-    initBusinessPostControls();
-    initPostTitleAndHashtagsControls();
-    initScheduleControls();
-    initGroupMiniAdminControls();
-    initPrivateAccountControls();
-    initStoreEnabledControls();
-    initMediaProtection();
-    initVortexVideoPlayers();
-    initDailyChestControls();
-    loadDailyChestAdminConfig();
-    initDailyChestAdminControls();
-    initCompanyChatbotControls();
-    initPermissionsManager();
-    initGlobalSecurityUI();
     initPrivacyPolicyUI();
-initLegalGuideUI();
-    initCookieConsentUI();
-    initBetaTesterUI();
-    initGroupCallUI();
-    initLinkSecurityUI();
-    initGamesControls();
-    initBusinessVerificationEvents();
+    initLegalGuideUI();
+    initGlobalSecurityUI();
     loadMaintenanceConfig();
     initMaintenanceControls();
-    loadPlatformEventConfettiConfig();
-    initPlatformEventConfettiControls();
-    loadAISecurityConfig();
-    initAdminAISecurityUI();
+
+    // Demais inicializadores agrupados em lotes ociosos no navegador real para reduzir long tasks / TBT
+    const deferredStartupTasks = [
+        setupChatEmojiDrawer,
+        setupChatWallpaperModal,
+        setupVipSettingsControls,
+        setupEphemeralMessagesModal,
+        initCatalog,
+        setupProfileLinkValidationListeners,
+        setupProfileWebsitesLinkValidation,
+        setupFeedSearchListeners,
+        setupVigenciaExpirationListeners,
+        setupProductDigitalLinkValidation,
+        setupCompanyButtonLinkValidation,
+        initStoryCaptionAndLinkControls,
+        initBusinessPostControls,
+        initPostTitleAndHashtagsControls,
+        initScheduleControls,
+        initGroupMiniAdminControls,
+        initPrivateAccountControls,
+        initStoreEnabledControls,
+        initMediaProtection,
+        initVortexVideoPlayers,
+        initDailyChestControls,
+        loadDailyChestAdminConfig,
+        initDailyChestAdminControls,
+        initCompanyChatbotControls,
+        initPermissionsManager,
+        initCookieConsentUI,
+        initBetaTesterUI,
+        initGroupCallUI,
+        initLinkSecurityUI,
+        initGamesControls,
+        initBusinessVerificationEvents,
+        loadPlatformEventConfettiConfig,
+        initPlatformEventConfettiControls,
+        loadAISecurityConfig,
+        initAdminAISecurityUI
+    ];
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        const CHUNK_SIZE = 4;
+        let idx = 0;
+        const runNextChunk = () => {
+            const end = Math.min(idx + CHUNK_SIZE, deferredStartupTasks.length);
+            for (; idx < end; idx++) {
+                try {
+                    deferredStartupTasks[idx]();
+                } catch (err) {
+                    console.warn('[VORTEX VIP] Aviso no init diferido:', err);
+                }
+            }
+            if (idx < deferredStartupTasks.length) {
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(runNextChunk, { timeout: 600 });
+                } else {
+                    setTimeout(runNextChunk, 0);
+                }
+            }
+        };
+        window.requestIdleCallback(runNextChunk, { timeout: 300 });
+    } else {
+        for (const fn of deferredStartupTasks) {
+            fn();
+        }
+    }
 }
 
 
@@ -59901,7 +59967,7 @@ export function getEggPlazaIframeUrl() {
     const uid = (typeof currentUser !== 'undefined' && currentUser?.uid) ? encodeURIComponent(currentUser.uid) : 'guest';
     const bal = Math.max(0, Number(currentProfile?.rewardCoinsBalance) || 0).toFixed(2);
     const name = encodeURIComponent(getEggPlazaCurrentUserName());
-    return `egg-plaza-3d.html?v=1.0.419&uid=${uid}&balance=${bal}&name=${name}`;
+    return `egg-plaza-3d.html?v=1.0.420&uid=${uid}&balance=${bal}&name=${name}`;
 }
 
 export function updateEggPlazaParentUI() {
@@ -68051,32 +68117,61 @@ export function renderChannelScreen() {
                     ? savedPodcasts
                     : savedPodcasts.filter(pd => pd.id === activeChannelPodcastFilter);
                 if (visiblePodcasts.length > 0 && (isOwner || isChannelActive)) {
+                    const allLinkedPodcastPosts = [];
+                    const seenLinkedPodcastPostIds = new Set();
                     podcastsCardsGrid.style.display = 'grid';
                     podcastsCardsGrid.innerHTML = visiblePodcasts.map(pd => {
                         const safeId = escapeHTML(pd.id);
-                        const videosCount = pd.mediaItems.filter(m => m.type === 'video').length;
-                        const photosCount = pd.mediaItems.filter(m => m.type === 'image').length;
                         const linkedPosts = pd.postIds
                             .map(pid => (Array.isArray(cachedFeedPosts) ? cachedFeedPosts : []).find(p => String(p.id) === String(pid)))
                             .filter(Boolean);
-                        const allMediaEntries = [
-                            ...pd.mediaItems.map(m => ({
+                        linkedPosts.forEach(lp => {
+                            const lpId = String(lp.id || '');
+                            if (lpId && !seenLinkedPodcastPostIds.has(lpId)) {
+                                seenLinkedPodcastPostIds.add(lpId);
+                                allLinkedPodcastPosts.push(lp);
+                            }
+                        });
+                        const seenEntryKeys = new Set();
+                        const allMediaEntries = [];
+                        pd.mediaItems.forEach(m => {
+                            const url = String(m?.url || '').trim();
+                            if (!url || seenEntryKeys.has(`url:${url}`)) return;
+                            seenEntryKeys.add(`url:${url}`);
+                            allMediaEntries.push({
                                 type: m.type === 'video' ? 'video' : 'image',
-                                url: m.url
-                            })),
-                            ...linkedPosts.map(lp => {
-                                const src = lp.mediaUrl || lp.url || lp.imageUrl || lp.videoUrl || '';
-                                if (!src) return null;
-                                return {
-                                    type: lp.type === 'video' ? 'video' : 'image',
-                                    url: src
-                                };
-                            }).filter(Boolean)
-                        ];
-                        const allMediaHtml = allMediaEntries.map((m, mIdx) => m.type === 'video'
-                            ? `<div class="channel-podcast-card-media-item" data-podcast-id="${safeId}" data-media-index="${mIdx}"><video src="${escapeHTML(m.url)}" controls playsinline preload="metadata"></video></div>`
-                            : `<div class="channel-podcast-card-media-item" data-podcast-id="${safeId}" data-media-index="${mIdx}"><img src="${escapeHTML(m.url)}" alt="${escapeHTML(pd.title)}"></div>`
-                        ).join('');
+                                url,
+                                poster: '',
+                                postId: '',
+                                isChunkPending: false,
+                                isCoverChunkPending: false
+                            });
+                        });
+                        linkedPosts.forEach(lp => {
+                            const entry = resolveChannelPostMediaEntry(lp);
+                            if (!entry.playableUrl && !entry.hasChunks) return;
+                            const key = lp.id ? `post:${lp.id}` : `url:${entry.playableUrl}`;
+                            if (seenEntryKeys.has(key) || (entry.playableUrl && seenEntryKeys.has(`url:${entry.playableUrl}`))) return;
+                            seenEntryKeys.add(key);
+                            if (entry.playableUrl) seenEntryKeys.add(`url:${entry.playableUrl}`);
+                            allMediaEntries.push({
+                                type: entry.type,
+                                url: entry.playableUrl,
+                                poster: entry.poster,
+                                postId: String(lp.id || ''),
+                                isChunkPending: entry.isChunkPending,
+                                isCoverChunkPending: entry.isCoverChunkPending
+                            });
+                        });
+                        const videosCount = allMediaEntries.filter(m => m.type === 'video').length;
+                        const photosCount = allMediaEntries.filter(m => m.type === 'image').length;
+                        const allMediaHtml = allMediaEntries.map((m, mIdx) => {
+                            const safePostIdAttr = m.postId ? escapeHTML(m.postId) : '';
+                            if (m.type === 'video') {
+                                return `<div class="channel-podcast-card-media-item" data-podcast-id="${safeId}" data-media-index="${mIdx}"><video ${m.url ? `src="${escapeHTML(m.url)}"` : ''} ${m.poster ? `poster="${escapeHTML(m.poster)}"` : ''} ${m.isCoverChunkPending && safePostIdAttr ? `data-chunk-post-cover="${safePostIdAttr}"` : ''} ${m.isChunkPending && safePostIdAttr ? `data-chunk-post-id="${safePostIdAttr}" data-chunk-type="video"` : ''} controls playsinline preload="metadata"></video></div>`;
+                            }
+                            return `<div class="channel-podcast-card-media-item" data-podcast-id="${safeId}" data-media-index="${mIdx}"><img ${m.url ? `src="${escapeHTML(m.url)}"` : ''} ${m.isChunkPending && safePostIdAttr ? `data-chunk-post-id="${safePostIdAttr}" data-chunk-type="image"` : ''} alt="${escapeHTML(pd.title)}"></div>`;
+                        }).join('');
                         const playSeqBtnHtml = allMediaEntries.length > 0
                             ? `<button type="button" class="channel-seq-play-cta" data-action="play-channel-podcast" data-podcast-id="${safeId}" title="Assistir em sequência">▶ Assistir em sequência</button>`
                             : '';
@@ -68100,6 +68195,9 @@ export function renderChannelScreen() {
                             ${ownerActionsHtml}
                         </article>`;
                     }).join('');
+                    if (allLinkedPodcastPosts.length > 0 && typeof resolvePostChunkedMedia === 'function') {
+                        resolvePostChunkedMedia(podcastsCardsGrid, allLinkedPodcastPosts);
+                    }
                     podcastsCardsGrid.querySelectorAll('.channel-podcast-card').forEach(card => {
                         card.addEventListener('click', (e) => {
                             if (e?.target?.closest?.('[data-action="edit-channel-podcast"], [data-action="delete-channel-podcast"]')) return;
@@ -68149,6 +68247,7 @@ export function renderChannelScreen() {
     // Barra e Cards de Playlists
     const playlistsBar = document.getElementById('channel-playlists-toolbar');
     const playlistsCardsGrid = document.getElementById('channel-playlists-cards-grid');
+    let hideLoosePlaylistGrid = false;
     if (playlistsBar) {
         if (activeChannelTab === 'playlists' && playlistsUnlocked) {
             const savedPlaylists = getChannelPlaylistsForUser(userData);
@@ -68156,6 +68255,12 @@ export function renderChannelScreen() {
             const legacyNames = Array.from(new Set(
                 allChannelVideos.map(p => (p.channelPlaylist || p.personalCategory || '').trim()).filter(Boolean)
             )).filter(name => !savedTitlesLower.has(name.toLowerCase()));
+            const matchedSavedFilter = savedPlaylists.find(pl =>
+                pl.id === activeChannelPlaylistFilter || pl.title === activeChannelPlaylistFilter
+            ) || null;
+            hideLoosePlaylistGrid = savedPlaylists.length > 0 && (
+                activeChannelPlaylistFilter === 'all' || Boolean(matchedSavedFilter)
+            );
             const createPlaylistBtnHtml = (isOwner && isChannelActive)
                 ? `<button type="button" id="channel-create-playlist-btn" class="channel-pill-btn channel-create-playlist-btn" title="Criar nova playlist"><i data-lucide="list-plus"></i><span>+ Criar Playlist</span></button>`
                 : '';
@@ -68185,13 +68290,59 @@ export function renderChannelScreen() {
             });
 
             if (playlistsCardsGrid) {
-                if (savedPlaylists.length > 0 && (isOwner || isChannelActive)) {
+                const visiblePlaylists = activeChannelPlaylistFilter === 'all'
+                    ? savedPlaylists
+                    : (matchedSavedFilter ? [matchedSavedFilter] : savedPlaylists);
+                if (visiblePlaylists.length > 0 && (isOwner || isChannelActive)) {
+                    const allPlaylistCardPosts = [];
+                    const seenPlPostIds = new Set();
                     playlistsCardsGrid.style.display = 'grid';
-                    playlistsCardsGrid.innerHTML = savedPlaylists.map(pl => {
-                        const plCount = getChannelMediaPostsForUser(uid, 'playlists', pl.id, cachedFeedPosts, userData).length;
+                    playlistsCardsGrid.innerHTML = visiblePlaylists.map(pl => {
+                        const plPostsRaw = getChannelMediaPostsForUser(uid, 'playlists', pl.id, cachedFeedPosts, userData);
+                        const orderedPlPosts = [];
+                        const addedOrderIds = new Set();
+                        if (Array.isArray(pl.videoIds)) {
+                            pl.videoIds.forEach(vid => {
+                                const match = plPostsRaw.find(p => String(p.id) === String(vid));
+                                if (match && !addedOrderIds.has(String(match.id))) {
+                                    addedOrderIds.add(String(match.id));
+                                    orderedPlPosts.push(match);
+                                }
+                            });
+                        }
+                        plPostsRaw.forEach(p => {
+                            if (!addedOrderIds.has(String(p.id))) {
+                                addedOrderIds.add(String(p.id));
+                                orderedPlPosts.push(p);
+                            }
+                        });
+                        orderedPlPosts.forEach(p => {
+                            const pIdStr = String(p.id || '');
+                            if (pIdStr && !seenPlPostIds.has(pIdStr)) {
+                                seenPlPostIds.add(pIdStr);
+                                allPlaylistCardPosts.push(p);
+                            }
+                        });
+                        const plCount = orderedPlPosts.length;
                         const isCardActive = activeChannelPlaylistFilter === pl.id || activeChannelPlaylistFilter === pl.title;
                         const safePlId = escapeHTML(pl.id);
                         const coverAttr = pl.coverUrl ? ` style="background-image:url('${escapeHTML(pl.coverUrl)}');"` : '';
+                        const insideVideosHtml = plCount > 0
+                            ? `<div class="channel-playlist-card-videos-preview">
+                                    ${orderedPlPosts.map((v, vIdx) => {
+                                        const entry = resolveChannelPostMediaEntry(v);
+                                        const vIdSafe = escapeHTML(String(v.id || ''));
+                                        const vTitle = String(v.title || v.caption || `Vídeo ${vIdx + 1}`).trim();
+                                        const thumbHtml = entry.type === 'image'
+                                            ? `<img ${entry.playableUrl ? `src="${escapeHTML(entry.playableUrl)}"` : ''} ${entry.isChunkPending && vIdSafe ? `data-chunk-post-id="${vIdSafe}" data-chunk-type="image"` : ''} alt="${escapeHTML(vTitle)}" class="channel-playlist-card-video-thumb">`
+                                            : `<video ${entry.playableUrl ? `src="${escapeHTML(entry.playableUrl)}"` : ''} ${entry.poster ? `poster="${escapeHTML(entry.poster)}"` : ''} ${entry.isCoverChunkPending && vIdSafe ? `data-chunk-post-cover="${vIdSafe}"` : ''} ${entry.isChunkPending && vIdSafe ? `data-chunk-post-id="${vIdSafe}" data-chunk-type="video"` : ''} muted playsinline preload="metadata" class="channel-playlist-card-video-thumb"></video>`;
+                                        return `<button type="button" class="channel-playlist-card-video-item" data-action="play-playlist-item" data-playlist-id="${safePlId}" data-video-index="${vIdx}" title="${escapeHTML(vTitle)}">
+                                            ${thumbHtml}
+                                            <span class="channel-playlist-card-video-title">${escapeHTML(vTitle)}</span>
+                                        </button>`;
+                                    }).join('')}
+                               </div>`
+                            : '';
                         const ownerActionsHtml = (isOwner && isChannelActive)
                             ? `<div class="channel-playlist-card-actions">
                                     <button type="button" class="channel-pill-btn channel-playlist-card-btn" data-action="edit-channel-playlist" data-playlist-id="${safePlId}" title="Renomear ou editar playlist"><i data-lucide="edit-2"></i><span>Renomear</span></button>
@@ -68207,10 +68358,25 @@ export function renderChannelScreen() {
                             <div class="channel-playlist-card-body">
                                 <h4 class="channel-playlist-card-title">${escapeHTML(pl.title)}</h4>
                                 ${pl.description ? `<p class="channel-playlist-card-desc">${escapeHTML(pl.description)}</p>` : ''}
+                                ${insideVideosHtml}
                                 ${ownerActionsHtml}
                             </div>
                         </article>`;
                     }).join('');
+                    if (allPlaylistCardPosts.length > 0 && typeof resolvePostChunkedMedia === 'function') {
+                        resolvePostChunkedMedia(playlistsCardsGrid, allPlaylistCardPosts);
+                    }
+                    playlistsCardsGrid.querySelectorAll('[data-action="play-playlist-item"]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e?.stopPropagation?.();
+                            const pid = btn.dataset?.playlistId || '';
+                            const vIdx = Number(btn.dataset?.videoIndex) || 0;
+                            if (pid) {
+                                playSound(clickSound);
+                                openChannelPlaylistSequence(pid, vIdx, uid);
+                            }
+                        });
+                    });
                     playlistsCardsGrid.querySelectorAll('.channel-playlist-card').forEach(card => {
                         card.addEventListener('click', (e) => {
                             if (e?.target?.closest?.('[data-action]')) return;
@@ -68295,7 +68461,17 @@ export function renderChannelScreen() {
         topCreateBtn.title = isImagesTab ? 'Publicar Imagem' : 'Publicar Vídeo ou Reels';
     }
 
-    // Grade estilo Instagram de Vídeos e Reels
+    // Grade estilo Instagram de Vídeos e Reels (na aba Playlists com cards salvos, os vídeos ficam dentro do card da playlist)
+    if (hideLoosePlaylistGrid) {
+        if (mediaGridEl) {
+            lastRenderedChannelGridKey = '';
+            mediaGridEl.innerHTML = '';
+            mediaGridEl.style.display = 'none';
+        }
+        if (mediaEmptyEl) mediaEmptyEl.style.display = 'none';
+        if (window.lucide) lucide.createIcons();
+        return;
+    }
     const tabItems = getChannelMediaPostsForUser(uid, activeChannelTab, activeChannelPlaylistFilter, cachedFeedPosts, userData);
     renderChannelMediaGrid(tabItems, activeChannelTab, isOwner, isChannelActive, userData);
 }
@@ -69150,10 +69326,24 @@ export function syncChannelPodcastModalCounters() {
         descCounter.textContent = `${descLen}/${CHANNEL_PODCAST_DESC_MAX}`;
         descCounter.classList?.toggle('limit-reached', descLen >= CHANNEL_PODCAST_DESC_MAX);
     }
-    const videosCount = pendingChannelPodcastMedia.filter(m => m.type === 'video').length;
-    const photosCount = pendingChannelPodcastMedia.filter(m => m.type === 'image').length;
+    const pickerEl = document.getElementById('channel-podcast-existing-picker');
+    const checkedExistingEls = Array.from(pickerEl?.querySelectorAll?.('input[type="checkbox"]:checked') || []);
+    let linkedVideosCount = 0;
+    let linkedPhotosCount = 0;
+    checkedExistingEls.forEach(el => {
+        const pid = String(el.value || '');
+        const lp = (Array.isArray(cachedFeedPosts) ? cachedFeedPosts : []).find(p => String(p.id) === pid);
+        if (lp) {
+            const isImg = (typeof isImageFeedPost === 'function' ? isImageFeedPost(lp) : lp.type === 'image') || String(lp.channelFormat || '').toLowerCase() === 'image';
+            if (isImg) linkedPhotosCount++;
+            else linkedVideosCount++;
+        }
+    });
+    const videosCount = pendingChannelPodcastMedia.filter(m => m.type === 'video').length + linkedVideosCount;
+    const photosCount = pendingChannelPodcastMedia.filter(m => m.type === 'image').length + linkedPhotosCount;
+    const totalMediaCount = pendingChannelPodcastMedia.length + checkedExistingEls.length;
     if (mediaCounter) {
-        mediaCounter.textContent = `${pendingChannelPodcastMedia.length} ${pendingChannelPodcastMedia.length === 1 ? 'mídia' : 'mídias'} • ${videosCount} ${videosCount === 1 ? 'vídeo' : 'vídeos'} • ${photosCount} ${photosCount === 1 ? 'foto' : 'fotos'}`;
+        mediaCounter.textContent = `${totalMediaCount} ${totalMediaCount === 1 ? 'mídia' : 'mídias'} • ${videosCount} ${videosCount === 1 ? 'vídeo' : 'vídeos'} • ${photosCount} ${photosCount === 1 ? 'foto' : 'fotos'}`;
     }
 }
 
@@ -69325,6 +69515,9 @@ export function openChannelPodcastModal(podcastId = null) {
                     <span>${item.type === 'video' ? '🎬' : '🖼️'} ${escapeHTML(label)}</span>
                 </label>`;
             }).join('');
+            pickerEl.querySelectorAll?.('input[type="checkbox"]').forEach(cb => {
+                cb.addEventListener('change', syncChannelPodcastModalCounters);
+            });
         }
     }
 
@@ -69559,9 +69752,67 @@ function pauseAndClearActiveSequenceMedia() {
     channelSequencePlayerState.activeMediaEl = null;
 }
 
+export function resolveChannelPostMediaEntry(post) {
+    if (!post || typeof post !== 'object') {
+        return {
+            type: 'video',
+            rawUrl: '',
+            playableUrl: '',
+            poster: '',
+            hasChunks: false,
+            isChunkPending: false,
+            isCoverChunkPending: false
+        };
+    }
+
+    const postId = String(post.id || '').trim();
+    const isImage = (typeof isImageFeedPost === 'function' ? isImageFeedPost(post) : post.type === 'image')
+        || String(post.channelFormat || '').toLowerCase() === 'image';
+    const type = isImage ? 'image' : 'video';
+
+    let rawUrl = String(post.mediaData || '').trim();
+    if (!rawUrl && post.hasChunks && postId && typeof mediaChunkCache !== 'undefined' && mediaChunkCache?.get) {
+        rawUrl = String(mediaChunkCache.get(`posts_${postId}`) || '').trim();
+    }
+    if (!rawUrl && isImage && typeof getPostImagesList === 'function') {
+        const imgs = getPostImagesList(post);
+        if (Array.isArray(imgs) && imgs.length > 0) {
+            const first = imgs[0];
+            rawUrl = String(typeof first === 'string' ? first : (first?.mediaData || first?.data || first?.url || first?.src || '')).trim();
+        }
+    }
+    if (!rawUrl && isImage && Array.isArray(post.images) && post.images.length > 0) {
+        const firstImg = post.images[0];
+        rawUrl = String(typeof firstImg === 'string' ? firstImg : (firstImg?.mediaData || firstImg?.data || firstImg?.url || firstImg?.src || '')).trim();
+    }
+    if (!rawUrl) {
+        rawUrl = String(post.mediaUrl || post.url || post.videoUrl || post.imageUrl || '').trim();
+    }
+
+    const cleanRaw = rawUrl ? rawUrl.replace(/#t=[0-9,.]+$/, '') : '';
+    const playableUrl = (type === 'video' && cleanRaw && typeof createBlobUrlFromData === 'function')
+        ? String(createBlobUrlFromData(cleanRaw) || cleanRaw).trim()
+        : cleanRaw;
+
+    const coverFromHelper = (type === 'video' && typeof getPostVideoCover === 'function')
+        ? String(getPostVideoCover(post) || '').trim()
+        : '';
+    const poster = coverFromHelper || String(post.thumbnailUrl || post.poster || '').trim();
+    const hasChunks = Boolean(post.hasChunks && postId);
+
+    return {
+        type,
+        rawUrl: cleanRaw,
+        playableUrl,
+        poster,
+        hasChunks,
+        isChunkPending: Boolean(hasChunks && !cleanRaw),
+        isCoverChunkPending: Boolean(type === 'video' && post.hasVideoCoverChunks && !poster && postId)
+    };
+}
+
 function resolveSequencePostUrl(post) {
-    if (!post || typeof post !== 'object') return '';
-    return String(post.mediaUrl || post.url || post.videoUrl || post.imageUrl || '').trim();
+    return resolveChannelPostMediaEntry(post).playableUrl;
 }
 
 export function buildChannelPlaylistSequenceItems(uid, playlistId, userData = null, postsSource = cachedFeedPosts) {
@@ -69592,14 +69843,17 @@ export function buildChannelPlaylistSequenceItems(uid, playlistId, userData = nu
 
     const items = [];
     orderedPosts.forEach((post, idx) => {
-        const url = resolveSequencePostUrl(post);
-        if (!url) return;
+        const entry = resolveChannelPostMediaEntry(post);
+        if (!entry.playableUrl && !entry.hasChunks) return;
+        const postIdStr = String(post.id || '');
         items.push({
-            id: String(post.id || `pl_vid_${idx}`),
-            postId: String(post.id || ''),
+            id: postIdStr || `pl_vid_${idx}`,
+            postId: postIdStr,
             type: 'video',
-            url,
-            poster: String(post.thumbnailUrl || post.poster || '').trim(),
+            url: entry.playableUrl,
+            poster: entry.poster,
+            hasChunks: entry.hasChunks,
+            chunkPostId: entry.hasChunks ? postIdStr : '',
             title: String(post.title || post.caption || `Vídeo ${idx + 1}`).trim(),
             caption: String(post.caption || post.description || '').trim()
         });
@@ -69623,6 +69877,7 @@ export function buildChannelPodcastSequenceItems(uid, podcastId, userData = null
 
     const items = [];
     const seenUrls = new Set();
+    const seenPostIds = new Set();
     (Array.isArray(podcast.mediaItems) ? podcast.mediaItems : []).forEach((m, idx) => {
         const url = String(m?.url || '').trim();
         if (!url || seenUrls.has(url)) return;
@@ -69634,6 +69889,8 @@ export function buildChannelPodcastSequenceItems(uid, podcastId, userData = null
             type,
             url,
             poster: '',
+            hasChunks: false,
+            chunkPostId: '',
             title: String(m.name || (type === 'video' ? `Vídeo ${items.length + 1}` : `Foto ${items.length + 1}`)).trim(),
             caption: podcast.description || ''
         });
@@ -69643,17 +69900,22 @@ export function buildChannelPodcastSequenceItems(uid, podcastId, userData = null
     (Array.isArray(podcast.postIds) ? podcast.postIds : []).forEach((pid, idx) => {
         const lp = sourcePosts.find(p => String(p.id) === String(pid));
         if (!lp) return;
-        const url = resolveSequencePostUrl(lp);
-        if (!url || seenUrls.has(url)) return;
-        seenUrls.add(url);
-        const type = lp.type === 'video' ? 'video' : 'image';
+        const postIdStr = String(lp.id || '');
+        if (postIdStr && seenPostIds.has(postIdStr)) return;
+        const entry = resolveChannelPostMediaEntry(lp);
+        if (!entry.playableUrl && !entry.hasChunks) return;
+        if (entry.playableUrl && seenUrls.has(entry.playableUrl)) return;
+        if (postIdStr) seenPostIds.add(postIdStr);
+        if (entry.playableUrl) seenUrls.add(entry.playableUrl);
         items.push({
-            id: String(lp.id || `pd_post_${idx}`),
-            postId: String(lp.id || ''),
-            type,
-            url,
-            poster: String(lp.thumbnailUrl || lp.poster || '').trim(),
-            title: String(lp.title || lp.caption || (type === 'video' ? `Vídeo ${items.length + 1}` : `Foto ${items.length + 1}`)).trim(),
+            id: postIdStr || `pd_post_${idx}`,
+            postId: postIdStr,
+            type: entry.type,
+            url: entry.playableUrl,
+            poster: entry.poster,
+            hasChunks: entry.hasChunks,
+            chunkPostId: entry.hasChunks ? postIdStr : '',
+            title: String(lp.title || lp.caption || (entry.type === 'video' ? `Vídeo ${items.length + 1}` : `Foto ${items.length + 1}`)).trim(),
             caption: String(lp.caption || podcast.description || '').trim()
         });
     });
@@ -69795,11 +70057,15 @@ export function playChannelSequenceItem(index) {
     if (mediaSlot) {
         mediaSlot.innerHTML = '';
         if (item.type === 'video') {
+            const initialVideoUrl = (item.url && /^data:video\//i.test(item.url) && typeof createBlobUrlFromData === 'function')
+                ? String(createBlobUrlFromData(item.url.replace(/#t=[0-9,.]+$/, '')) || item.url)
+                : String(item.url || '');
+            const needsChunkLoad = !initialVideoUrl && item.hasChunks && item.chunkPostId && typeof loadMediaWithChunks === 'function';
             if (typeof document.createElement === 'function') {
                 const videoEl = document.createElement('video');
                 videoEl.id = 'channel-seq-active-video';
                 videoEl.className = 'channel-seq-media-el';
-                videoEl.src = item.url;
+                if (initialVideoUrl) videoEl.src = initialVideoUrl;
                 videoEl.controls = true;
                 videoEl.autoplay = true;
                 videoEl.playsInline = true;
@@ -69816,27 +70082,86 @@ export function playChannelSequenceItem(index) {
                 });
                 mediaSlot.appendChild?.(videoEl);
                 channelSequencePlayerState.activeMediaEl = videoEl;
-                try {
-                    const p = videoEl.play?.();
-                    if (p && typeof p.catch === 'function') p.catch(() => {});
-                } catch (_) {}
+                if (initialVideoUrl) {
+                    try {
+                        const p = videoEl.play?.();
+                        if (p && typeof p.catch === 'function') p.catch(() => {});
+                    } catch (_) {}
+                }
+                if (needsChunkLoad) {
+                    if (timerPill) timerPill.textContent = '⏳ Carregando vídeo...';
+                    loadMediaWithChunks('posts', item.chunkPostId).then(fullData => {
+                        if (!fullData) {
+                            if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx && timerPill) {
+                                timerPill.textContent = '⚠️ Não foi possível carregar o vídeo';
+                            }
+                            return;
+                        }
+                        const resolvedUrl = (typeof createBlobUrlFromData === 'function')
+                            ? String(createBlobUrlFromData(String(fullData).replace(/#t=[0-9,.]+$/, '')) || fullData)
+                            : String(fullData);
+                        item.url = resolvedUrl;
+                        if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx) {
+                            videoEl.src = resolvedUrl;
+                            if (timerPill) timerPill.textContent = '🎬 Vídeo • Pula ao terminar';
+                            try {
+                                const p = videoEl.play?.();
+                                if (p && typeof p.catch === 'function') p.catch(() => {});
+                            } catch (_) {}
+                        }
+                    }).catch(() => {
+                        if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx && timerPill) {
+                            timerPill.textContent = '⚠️ Erro ao carregar vídeo';
+                        }
+                    });
+                } else if (timerPill) {
+                    timerPill.textContent = '🎬 Vídeo • Pula ao terminar';
+                }
             } else {
-                mediaSlot.innerHTML = `<video id="channel-seq-active-video" class="channel-seq-media-el" src="${escapeHTML(item.url)}" controls autoplay playsinline></video>`;
+                mediaSlot.innerHTML = `<video id="channel-seq-active-video" class="channel-seq-media-el" ${initialVideoUrl ? `src="${escapeHTML(initialVideoUrl)}"` : ''} controls autoplay playsinline></video>`;
+                if (timerPill) timerPill.textContent = needsChunkLoad ? '⏳ Carregando vídeo...' : '🎬 Vídeo • Pula ao terminar';
             }
-            if (timerPill) timerPill.textContent = '🎬 Vídeo • Pula ao terminar';
         } else {
+            const initialImgUrl = String(item.url || '');
+            const needsImgChunkLoad = !initialImgUrl && item.hasChunks && item.chunkPostId && typeof loadMediaWithChunks === 'function';
             if (typeof document.createElement === 'function') {
                 const imgEl = document.createElement('img');
                 imgEl.id = 'channel-seq-active-image';
                 imgEl.className = 'channel-seq-media-el';
-                imgEl.src = item.url;
+                if (initialImgUrl) imgEl.src = initialImgUrl;
                 imgEl.alt = item.title || 'Foto do podcast';
                 mediaSlot.appendChild?.(imgEl);
                 channelSequencePlayerState.activeMediaEl = imgEl;
+                if (needsImgChunkLoad) {
+                    if (timerPill) timerPill.textContent = '⏳ Carregando foto...';
+                    loadMediaWithChunks('posts', item.chunkPostId).then(fullData => {
+                        if (!fullData) {
+                            if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx && timerPill) {
+                                timerPill.textContent = '⚠️ Não foi possível carregar a foto';
+                            }
+                            return;
+                        }
+                        item.url = String(fullData);
+                        if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx) {
+                            imgEl.src = item.url;
+                            startChannelSequencePhotoTimer(CHANNEL_SEQUENCE_PHOTO_DURATION_MS);
+                        }
+                    }).catch(() => {
+                        if (channelSequencePlayerState.isOpen && channelSequencePlayerState.currentIndex === safeIdx && timerPill) {
+                            timerPill.textContent = '⚠️ Erro ao carregar foto';
+                        }
+                    });
+                } else {
+                    startChannelSequencePhotoTimer(CHANNEL_SEQUENCE_PHOTO_DURATION_MS);
+                }
             } else {
-                mediaSlot.innerHTML = `<img id="channel-seq-active-image" class="channel-seq-media-el" src="${escapeHTML(item.url)}" alt="${escapeHTML(item.title || 'Foto do podcast')}">`;
+                mediaSlot.innerHTML = `<img id="channel-seq-active-image" class="channel-seq-media-el" ${initialImgUrl ? `src="${escapeHTML(initialImgUrl)}"` : ''} alt="${escapeHTML(item.title || 'Foto do podcast')}">`;
+                if (needsImgChunkLoad) {
+                    if (timerPill) timerPill.textContent = '⏳ Carregando foto...';
+                } else {
+                    startChannelSequencePhotoTimer(CHANNEL_SEQUENCE_PHOTO_DURATION_MS);
+                }
             }
-            startChannelSequencePhotoTimer(CHANNEL_SEQUENCE_PHOTO_DURATION_MS);
         }
     }
     return true;
@@ -74653,6 +74978,7 @@ if (typeof window !== 'undefined') {
     window.buildChannelPlaylistSequenceItems = buildChannelPlaylistSequenceItems;
     window.buildChannelPodcastSequenceItems = buildChannelPodcastSequenceItems;
     window.openChannelSequencePlayer = openChannelSequencePlayer;
+    window.resolveChannelPostMediaEntry = resolveChannelPostMediaEntry;
     window.openChannelPlaylistSequence = openChannelPlaylistSequence;
     window.openChannelPodcastSequence = openChannelPodcastSequence;
     window.playChannelSequenceItem = playChannelSequenceItem;
@@ -75050,7 +75376,7 @@ function renderVortexLoadingBackgroundFrame() {
         return;
     }
     const nowTs = Date.now();
-    if (isMobilePerformanceMode() && (nowTs - vortexLoadingLastFrameTs) < 33) {
+    if (isMobilePerformanceMode() && (nowTs - vortexLoadingLastFrameTs) < 50) {
         if (typeof requestAnimationFrame === 'function') {
             vortexLoadingState.animFrameId = requestAnimationFrame(renderVortexLoadingBackgroundFrame);
         }
@@ -75163,7 +75489,7 @@ export function dismissVortexLoadingScreen({ withWarp = true, showWelcomeToast =
             }
         };
         if (delayMs > 0 || (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function')) {
-            vortexLoadingState.fadeHideTimer = setTimeout(finalizeDisplayNone, 320);
+            vortexLoadingState.fadeHideTimer = setTimeout(finalizeDisplayNone, 180);
             unrefVortexLoadingHandle(vortexLoadingState.fadeHideTimer);
         } else {
             finalizeDisplayNone();
@@ -75287,7 +75613,8 @@ export function startVortexLoadingScreen({ showScreen = true } = {}) {
                 renderVortexLoadingBackgroundFrame();
             }
         };
-        vortexLoadingState.canvasDelayTimer = setTimeout(startCanvasLoop, 120);
+        const canvasDelayMs = isMobilePerformanceMode() ? 350 : 120;
+        vortexLoadingState.canvasDelayTimer = setTimeout(startCanvasLoop, canvasDelayMs);
         unrefVortexLoadingHandle(vortexLoadingState.canvasDelayTimer);
     }
 
@@ -75319,6 +75646,10 @@ export function startVortexLoadingScreen({ showScreen = true } = {}) {
 
 export function markVortexLoadingAuthSettled() {
     vortexLoadingState.authSettled = true;
+    if (!vortexLoadingState.isLooping && !vortexLoadingState.dismissed && vortexLoadingState.initialized) {
+        updateVortexLoadingUI(100);
+        dismissVortexLoadingScreen({ withWarp: false, showWelcomeToast: false, delayMs: 0 });
+    }
 }
 
 export function initVortexLoadingScreen() {
@@ -83722,17 +84053,18 @@ export function isQuantumMasterEnabled() {
 export function applyQuantumMasterPlatformEnabledState() {
     const enabled = isQuantumMasterEnabled();
     const chatListEl = document.getElementById('chat-conversations-list');
-    if (chatListEl && currentUser) {
+    if (chatListEl) {
         const existingCard = chatListEl.querySelector(`.chat-card[data-uid="${QUANTUM_MASTER_CONTACT_UID}"]`);
-        if (!enabled && existingCard) {
+        if (existingCard) {
             existingCard.remove();
-        } else if (enabled && !existingCard) {
-            chatListEl.prepend(createQuantumMasterContactCard(currentUser.uid));
-            if (typeof applyPinnedSortToChatList === 'function') applyPinnedSortToChatList();
         }
     }
     if (!enabled && isQuantumMasterContact(activeChatContact)) {
         if (typeof closeChat === 'function') closeChat();
+    }
+    const fabAiBtn = document.getElementById('quantum-master-fab-btn');
+    if (fabAiBtn && fabAiBtn.style) {
+        fabAiBtn.style.display = enabled ? 'flex' : 'none';
     }
     const pill = document.getElementById('admin-qm-enabled-status-pill');
     const txt = document.getElementById('admin-qm-enabled-status-text');
@@ -83744,8 +84076,8 @@ export function applyQuantumMasterPlatformEnabledState() {
     }
     if (txt) {
         txt.textContent = enabled
-            ? 'A IA Quantum Master está visível no topo das conversas e disponível para todos os usuários.'
-            : 'A IA Quantum Master está oculta da lista de conversas e bloqueada temporariamente para todos os usuários.';
+            ? 'A IA Quantum Master está disponível pelo botão flutuante ✦ para todos os usuários.'
+            : 'A IA Quantum Master está oculta e bloqueada temporariamente para todos os usuários.';
     }
     if (btn) {
         btn.textContent = enabled ? 'Desativar IA na Plataforma' : 'Ativar IA na Plataforma';

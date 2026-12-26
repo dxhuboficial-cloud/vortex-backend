@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
+    "build": "node scripts/build-dist.mjs",
     "test": "node --test tests/app.test.js"
   },
   "dependencies": {
@@ -12,5 +13,8 @@
     "express": "^4.21.2",
     "firebase": "^12.18.0",
     "firebase-admin": "^13.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 dotenv.config();
@@ -104,7 +105,64 @@ app.use((req, res, next) => {
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
+
+// Compressão HTTP leve nativa (Brotli / Gzip) sem dependências extras
+const COMPRESSIBLE_CONTENT_TYPE_RE = /^(text\/|application\/(json|javascript|xml|xhtml\+xml)|image\/svg\+xml)/i;
+app.use((req, res, next) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    const useBr = /\bbr\b/i.test(acceptEncoding) && typeof zlib.brotliCompressSync === 'function';
+    const useGzip = /\bgzip\b/i.test(acceptEncoding);
+    if ((!useBr && !useGzip) || req.method === 'HEAD') return next();
+
+    const origSend = res.send.bind(res);
+    res.send = (body) => {
+        try {
+            if (res.headersSent || res.getHeader('Content-Encoding')) {
+                return origSend(body);
+            }
+            const ct = String(res.getHeader('Content-Type') || '');
+            if (ct.includes('text/event-stream')) return origSend(body);
+            let buf = null;
+            if (Buffer.isBuffer(body)) {
+                buf = body;
+            } else if (typeof body === 'string') {
+                buf = Buffer.from(body, 'utf8');
+            } else if (body && typeof body === 'object') {
+                if (!ct) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                buf = Buffer.from(JSON.stringify(body), 'utf8');
+            }
+            const finalCt = String(res.getHeader('Content-Type') || '');
+            if (!buf || buf.length <= 1024 || !COMPRESSIBLE_CONTENT_TYPE_RE.test(finalCt)) {
+                return origSend(body);
+            }
+            const compressed = useBr
+                ? zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+                : zlib.gzipSync(buf, { level: 6 });
+            res.setHeader('Content-Encoding', useBr ? 'br' : 'gzip');
+            res.setHeader('Vary', 'Accept-Encoding');
+            res.removeHeader('Content-Length');
+            return origSend(compressed);
+        } catch (_) {
+            return origSend(body);
+        }
+    };
+    next();
+});
+
+const DIST_STATIC_DIR = path.join(__dirname, 'dist');
+const PUBLIC_STATIC_DIR = path.join(__dirname, 'public');
+const STATIC_ROOT = fs.existsSync(path.join(DIST_STATIC_DIR, 'index.html')) ? DIST_STATIC_DIR : PUBLIC_STATIC_DIR;
+
+app.use(express.static(STATIC_ROOT, {
+    setHeaders: (res, filePath) => {
+        const normalized = filePath.replace(/\\/g, '/').toLowerCase();
+        if (normalized.endsWith('/sw.js') || normalized.endsWith('/manifest.json') || normalized.endsWith('/version.json') || normalized.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        } else if (normalized.endsWith('.js') || normalized.endsWith('.css') || normalized.endsWith('.ico') || normalized.includes('/icons/') || normalized.includes('/sounds/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+    }
+}));
 
 /**
  * Função utilitária para ativar VIP de 30 dias para um usuário no Firestore
@@ -2396,14 +2454,18 @@ app.post('/api/quantum-master-chat', async (req, res) => {
 
 // Fallback SPA
 app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    const activeRoot = fs.existsSync(path.join(DIST_STATIC_DIR, 'index.html')) ? DIST_STATIC_DIR : PUBLIC_STATIC_DIR;
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    res.sendFile(path.join(activeRoot, 'index.html'));
 });
 
 // Exporta app para Cloud Functions ou inicia servidor se executado diretamente
 export default app;
 
 if (process.env.NODE_ENV !== 'test') {
-    app.listen(PORT, () => {
-        console.log(`⚡ VORTEX VIP Server rodando na porta ${PORT}: http://localhost:${PORT}`);
+    const server = app.listen(PORT, () => {
+        console.log(`⚡ VORTEX VIP Server rodando na porta ${PORT}: http://localhost:${PORT} (static: ${path.basename(STATIC_ROOT)}/)`);
     });
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
 }

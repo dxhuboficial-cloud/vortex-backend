@@ -7,13 +7,39 @@
     <meta name="description" content="VORTEX VIP - Plataforma Exclusiva de Mensagens em Tempo Real com Máxima Segurança, Chamadas de Áudio e Vídeo HD, Feed Exclusivo, Stories e Loja Virtual.">
     <link rel="canonical" href="https://menssagem-dx.web.app/">
     <meta name="google-site-verification" content="YktjR80J1WSegjq_3GrdBxuhVNJtQxbDk8TOGH01OdU" />
-    <!-- Google tag (gtag.js) - Google Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-KB9V9Y79VF"></script>
+    <!-- Google tag (gtag.js) - Carregamento diferido para zero bloqueio de TBT/LCP -->
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
         gtag('config', 'G-KB9V9Y79VF');
+        (function(){
+            var gtagLoaded = false;
+            var loadGtag = function() {
+                if (gtagLoaded) return;
+                gtagLoaded = true;
+                var s = document.createElement('script');
+                s.src = 'https://www.googletagmanager.com/gtag/js?id=G-KB9V9Y79VF';
+                s.async = true;
+                s.fetchPriority = 'low';
+                (document.head || document.documentElement).appendChild(s);
+            };
+            ['pointerdown','keydown','scroll'].forEach(function(evt){
+                window.addEventListener(evt, loadGtag, { once: true, passive: true });
+            });
+            var scheduleIdle = function() {
+                if (typeof requestIdleCallback === 'function') {
+                    requestIdleCallback(loadGtag, { timeout: 4000 });
+                } else {
+                    setTimeout(loadGtag, 4000);
+                }
+            };
+            if (document.readyState === 'complete') {
+                scheduleIdle();
+            } else {
+                window.addEventListener('load', scheduleIdle, { once: true });
+            }
+        })();
     </script>
 
     <!-- Metadados de Compartilhamento Social & Open Graph (WhatsApp, Instagram, Facebook, Telegram, Twitter) -->
@@ -44,18 +70,26 @@
     <meta itemprop="image" content="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
     <link rel="image_src" type="image/png" href="https://menssagem-dx.web.app/icons/vortex-vip-512.png">
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.419">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.419">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.419">
-    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.419">
-    <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345) -->
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.420">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/vortex-vip-192.png?v=1.0.420">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.420">
+    <link rel="shortcut icon" href="icons/vortex-vip-192.png?v=1.0.420">
+    <!-- Preconnects de Rede para Reduzir Latência no Celular (v1.0.345 / v1.0.420) -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vortex-backend-qnl9.onrender.com" crossorigin>
     <link rel="dns-prefetch" href="https://www.gstatic.com">
     <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+    <link rel="dns-prefetch" href="https://vortex-backend-qnl9.onrender.com">
     <link rel="dns-prefetch" href="https://unpkg.com">
     <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <!-- Modulepreload para quebrar a árvore de dependência crítica ES Module -->
+    <link rel="modulepreload" href="script.js?v=1.0.420">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js" crossorigin>
     <!-- CSS Crítico Above-the-Fold Inline (FCP/LCP instantâneo no celular e zero FOUC/CLS) -->
     <style id="vortex-critical-css">
         :root{--bg-color:#050505;--card-bg:#141414;--accent-color:#fff01f;--text-main:#ffffff;--text-dim:#8e8e93;}
@@ -82,8 +116,14 @@
         .danger-btn{background:rgba(255,59,48,0.15);border:1px solid #ff3b30;color:#ff3b30;padding:8px 16px;border-radius:10px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
         .auth-loading-msg{display:none;margin-top:15px;font-size:0.8rem;color:var(--accent-color);}
         .auth-legal-footer{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);font-size:0.76rem;color:#94a3b8;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;width:100%;}
+        .auth-legal-links-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;}
         .auth-privacy-link{color:#39ff14;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:8px;background:rgba(57,255,20,0.08);border:1px solid rgba(57,255,20,0.2);}
-        .vortex-loading-screen{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background-color:#06060A;color:#ffffff;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;user-select:none;-webkit-user-select:none;z-index:999990;opacity:1;transition:opacity 0.32s ease,visibility 0.32s ease;}
+        .auth-privacy-link i,.auth-privacy-link svg{width:14px;height:14px;flex-shrink:0;}
+        .auth-cookies-link{background:transparent;border:none;padding:0;font:inherit;color:#39ff14;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}
+        .auth-cookies-link i,.auth-cookies-link svg{width:14px;height:14px;flex-shrink:0;}
+        .vortex-cookie-banner{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom,16px));max-width:720px;margin:0 auto;z-index:99980;display:none;flex-direction:column;gap:12px;padding:16px 18px;border-radius:18px;background:rgba(11,14,24,0.96);border:1px solid rgba(57,255,20,0.35);box-shadow:0 18px 48px rgba(0,0,0,0.72),0 0 24px rgba(57,255,20,0.14);color:#f8fafc;contain:layout style paint;}
+        .vortex-cookie-banner.active{display:flex;}
+        .vortex-loading-screen{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background-color:#06060A;color:#ffffff;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;user-select:none;-webkit-user-select:none;z-index:999990;opacity:1;transition:opacity 0.18s ease,visibility 0.18s ease;}
         .vortex-loading-screen.is-hiding{opacity:0;pointer-events:none;}
         .vortex-loading-screen.is-hidden{display:none;opacity:0;pointer-events:none;}
         #vortex-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block;}
@@ -112,7 +152,7 @@
         .vortex-loading-progress-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:500;margin-bottom:8px;padding:0 2px;}
         .vortex-loading-phase-label{color:#a1a1aa;}.vortex-loading-percentage{color:#FFE600;font-weight:700;font-variant-numeric:tabular-nums;}
         .vortex-loading-progress-track{position:relative;width:100%;height:8px;background-color:#14141F;border-radius:9999px;overflow:hidden;border:1px solid rgba(255,255,255,0.06);padding:1px;}
-        .vortex-loading-progress-fill{position:relative;height:100%;width:0;border-radius:9999px;background:linear-gradient(90deg,#fbbf24 0%,#FFE600 50%,#fef08a 100%);transition:width 0.2s ease-out;}
+        .vortex-loading-progress-fill{position:relative;height:100%;width:0;border-radius:9999px;background:linear-gradient(90deg,#fbbf24 0%,#FFE600 50%,#fef08a 100%);}
         .vortex-loading-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;}
         .vortex-loading-step{height:4px;border-radius:9999px;background-color:rgba(255,255,255,0.1);}
         .vortex-loading-step.is-active{background-color:#FFE600;}
@@ -133,11 +173,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
     <!-- Folha de Estilos Principal Carregada de Forma Não Bloqueante (v1.0.345) -->
-    <link rel="preload" href="style.css?v=1.0.419" as="style">
-    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.419" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
-    <noscript><link rel="stylesheet" href="style.css?v=1.0.419"></noscript>
+    <link rel="preload" href="style.css?v=1.0.420" as="style">
+    <link id="vortex-main-stylesheet" rel="stylesheet" href="style.css?v=1.0.420" media="print" onload="this.media='all';document.documentElement.classList.add('vortex-styles-ready')">
+    <noscript><link rel="stylesheet" href="style.css?v=1.0.420"></noscript>
     <!-- PWA Web App Manifest & Metadados de Instalação -->
-    <link rel="manifest" href="manifest.json?v=1.0.419" id="app-manifest-link">
+    <link rel="manifest" href="manifest.json?v=1.0.420" id="app-manifest-link">
     <meta name="theme-color" content="#39ff14" id="app-theme-color-meta">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#39ff14" id="app-theme-color-meta-dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#39ff14" id="app-theme-color-meta-light">
@@ -146,8 +186,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VORTEX VIP">
-    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.419">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.419">
+    <link rel="apple-touch-icon" href="icons/vortex-vip-192.png?v=1.0.420">
+    <link rel="apple-touch-icon" sizes="512x512" href="icons/vortex-vip-512.png?v=1.0.420">
     <!-- Sincronização Dinâmica da Barra de Status + Loaders Sob Demanda (Mercado Pago & Lucide) -->
     <script>
         (function() {
@@ -221,6 +261,9 @@
                         s.fetchPriority = 'low';
                         s.onload = function() {
                             if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                                if (typeof window.installBatchedLucideCreateIcons === 'function') {
+                                    try { window.installBatchedLucideCreateIcons(); } catch (e) {}
+                                }
                                 try { window.lucide.createIcons(); } catch (e) {}
                             }
                             resolve(window.lucide || null);
@@ -413,7 +456,7 @@
         </div>
 
         <div class="vortex-loading-footer">
-            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.419</div>
+            <div class="vortex-loading-footer-version">VORTEX VIP &bull; v1.0.420</div>
 
             <div class="vortex-loading-footer-actions">
                 <button type="button" id="replay-btn" class="vortex-loading-footer-btn">
@@ -1467,6 +1510,14 @@
                 </a>
             </nav>
 
+            <!-- Botão Flutuante IA Quantum Master (acima do botão +) -->
+            <button type="button" class="fab-ai-quantum" id="quantum-master-fab-btn" aria-label="Conversar com IA Quantum Master" title="IA Quantum Master — Texto, imagem, vídeo, PDF e áudio">
+                <svg class="fab-ai-quantum-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                    <path fill="currentColor" d="M11 2l1.9 5.6L18.5 9.5l-5.6 1.9L11 17l-1.9-5.6L3.5 9.5l5.6-1.9L11 2z"/>
+                    <path fill="#22e6f5" d="M18.2 14.2l.95 2.65 2.65.95-2.65.95-.95 2.65-.95-2.65-2.65-.95 2.65-.95.95-2.65z"/>
+                </svg>
+            </button>
+
             <!-- Botão Flutuante (Criar Grupo) -->
             <button class="fab" id="main-fab-btn" aria-label="Criar novo grupo" title="Criar Novo Grupo">
                 <i data-lucide="plus"></i>
@@ -1828,7 +1879,13 @@
 
             <div id="message-container" class="message-container"></div>
             <div id="quantum-master-embed-wrap" class="quantum-master-embed-wrap" style="display: none;">
-                <iframe id="quantum-master-embed-frame" class="quantum-master-embed-frame" title="IA Quantum Master • VORTEX VIP" allow="clipboard-write"></iframe>
+                <div class="quantum-master-embed-topbar">
+                    <button type="button" id="quantum-master-embed-back-btn" class="quantum-master-embed-back-btn" aria-label="Voltar para conversas" title="Voltar">
+                        <i data-lucide="arrow-left"></i>
+                        <span>Voltar</span>
+                    </button>
+                </div>
+                <iframe id="quantum-master-embed-frame" class="quantum-master-embed-frame" title="IA Quantum Master — VORTEX VIP" allow="microphone; camera; clipboard-write"></iframe>
             </div>
 
             <div id="reply-preview-bar" class="reply-preview-bar">
@@ -5185,7 +5242,7 @@
                     </section>
                 </div>
 
-                <!-- 16. Aba Painel de Análise, Controle & Denúncias da IA Quantum Master (v1.0.419) -->
+                <!-- 16. Aba Painel de Análise, Controle & Denúncias da IA Quantum Master (v1.0.420) -->
                 <div id="admin-view-quantum-ai" class="admin-view">
                     <div class="admin-qm-header-bar">
                         <div>
@@ -8518,7 +8575,7 @@
                     <div id="legal-guide-pane-terms" class="legal-guide-pane active">
                         <div class="privacy-policy-modal-badge-row">
                             <span class="privacy-modal-pill"><i data-lucide="scale"></i> DxHub Tecnologia</span>
-                            <span class="privacy-modal-pill cyan"><i data-lucide="check-circle-2"></i> v1.0.419</span>
+                            <span class="privacy-modal-pill cyan"><i data-lucide="check-circle-2"></i> v1.0.420</span>
                             <span class="privacy-modal-pill yellow"><i data-lucide="globe"></i> Brasil / LGPD</span>
                         </div>
                         <div class="privacy-modal-sections-list">
@@ -9701,7 +9758,7 @@
             </div>
         </div>
 
-        <!-- Tela Própria: Player em Sequência Automática para Playlists e Podcasts (v1.0.419) -->
+        <!-- Tela Própria: Player em Sequência Automática para Playlists e Podcasts (v1.0.420) -->
         <div id="channel-sequence-player-modal" class="channel-overlay channel-sequence-screen" style="display:none;" aria-hidden="true">
             <div class="gallery-header channel-topbar channel-seq-topbar">
                 <button type="button" id="close-channel-sequence-player" class="gallery-back-icon" title="Voltar" aria-label="Voltar">
@@ -9719,7 +9776,7 @@
                 </div>
             </div>
 
-            <div id="channel-seq-progress-bars" class="channel-seq-progress-bars" aria-label="Progresso da sequência"></div>
+            <div id="channel-seq-progress-bars" class="channel-seq-progress-bars" role="group" aria-label="Progresso da sequência"></div>
 
             <div class="channel-seq-scroll-body">
                 <div class="channel-seq-container">
@@ -10143,7 +10200,7 @@
                                     <span>Adicionar Capa da Live *</span>
                                 </button>
                                 <div id="live-cover-preview" class="vortex-live-cover-preview" style="display: none;">
-                                    <img id="live-cover-preview-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="Capa da Live">
+                                    <img id="live-cover-preview-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="Capa da Live" width="320" height="180">
                                     <button type="button" id="live-cover-remove-btn" class="vortex-live-cover-remove-btn" aria-label="Remover capa da Live">&times;</button>
                                 </div>
                             </div>
@@ -10596,6 +10653,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=1.0.419" defer></script>
+    <script type="module" src="script.js?v=1.0.420" defer></script>
 </body>
 </html>
